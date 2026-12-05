@@ -2,7 +2,7 @@
 
 **One entry point. Only the capabilities your application needs.**
 
-The lightweight Rust facade for Aevotum's shared authorization components. The current preview exposes project metadata, public namespaces, and Cargo feature wiring. Cryptographic operations, agreement workflows, and RPC adapters are under development.
+The lightweight Rust facade for Aevotum's shared authorization components. The current preview exposes canonical intent encoding, domain-separated identifiers, project metadata and Cargo feature wiring. Signature operations, agreement workflows and RPC adapters are under development.
 
 ## Add it to an application
 
@@ -27,7 +27,7 @@ fn main() {
 
 | Selection | Public surface | Current behavior |
 |---|---|---|
-| No default or optional features | `core` and SDK metadata | Depends only on `aevotum-core` |
+| No default or optional features | `core` and SDK metadata | Canonical encoding and SHA3-384 IDs through `aevotum-core`; no network or storage runtime |
 | `verify` · default | `policy`, `evidence` | Re-exports component namespaces; verification operations are forthcoming |
 | `signing` | `signing` | Exposes the provider namespace; excludes Vault storage |
 | `agreements` | `agreements`, plus `verify` | Reserves the agreement API namespace |
@@ -39,14 +39,43 @@ Features select APIs and dependencies. They never authorize skipping a required 
 
 ## Inspect and validate
 
+The `aevotum_sdk::core` module exposes `Intent`, its four payload variants,
+`encode_intent`, `decode_intent`, `encode_policy`, and typed IDs. The encoding
+entry points return `CanonicalIntent` with immutable `as_bytes()`, `intent()`
+and `id()` accessors. `key_id`, `policy_digest`, `subject_id`,
+`recovery_commitment`, `target_digest`, `registry_digest` and `genesis_digest`
+use distinct SHA3-384 domains. `encode_key_pop` constructs a proof-of-possession
+message for a future signature provider.
+
+A canonical message is format-checked, not authorized. The decoder rejects
+unsupported versions, unknown fields and suites, duplicate fields,
+nonminimal encoding, unordered sets and oversized inputs. It does not check
+signatures, current balances, epochs or nonces. The preview has no successful
+authorization API.
+
+`to_diagnostic_json()` displays the full canonical field map: unsigned integers
+are decimal strings, byte strings are `{"bytes":"hex"}`, and map keys are
+decimal field numbers. This preserves all 64-bit values. Sign the canonical
+bytes, never the JSON display or the intent ID.
+
 Run from the repository root:
 
 ```bash
 python3 scripts/dev.py cargo run --locked -p aevotum-sdk --example features --no-default-features
 python3 scripts/dev.py cargo run --locked -p aevotum-sdk --example features --features agreements,signing
+python3 scripts/dev.py cargo run --locked -p aevotum-sdk --example encoding --no-default-features
 python3 scripts/check_sdk_features.py
 ```
 
-The matrix uses an isolated consumer outside the workspace. It checks the default profile and all 16 explicit combinations, rejects disabled exports, and inspects the resolved dependency graph. These are packaging and compile-time checks; protocol behavior receives its own tests as implementation proceeds.
+Inspect an existing binary intent file with:
+
+```bash
+python3 scripts/dev.py cargo run --locked -p aevotum-cli -- intent inspect path/to/intent.cbor
+```
+
+The inspector limits input to 128 KiB and labels its JSON output
+`canonical_encoding_only`. It performs no signing, submission or ledger change.
+
+The matrix uses an isolated consumer outside the workspace. It checks the default profile and all 16 explicit combinations, executes the encoding example, rejects disabled exports, and inspects resolved dependencies and provider features. Core regression tests cover format rejection, digest binding and synthetic known answers; signature and authorization validation remain separate.
 
 The SDK composes shared implementations. Applications should not need to understand the internal crate layout to use the public entry point.

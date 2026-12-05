@@ -16,7 +16,7 @@
 ---
 
 > **Project stage · Research preview**  
-> The Rust workspace, lightweight SDK facade, feature boundaries, and development checks are available today. Cryptographic operations, recovery workflows, and the settlement network are under development.
+> Canonical intent encoding, SHA3-384 identifiers, the lightweight SDK facade, and development checks are available today. Signature verification, recovery execution, and the settlement network are under development.
 
 ## The long game
 
@@ -75,7 +75,7 @@ Aevotum starts with long-term asset control and reaches into a broader question:
 
 | Component | Role | Current stage |
 |---|---|---|
-| **Aevotum SDK** | A lightweight entry point for application developers, with opt-in functionality. | Facade and feature wiring available |
+| **Aevotum SDK** | A lightweight entry point for application developers, with opt-in functionality. | Canonical encoding, identifiers and feature wiring available |
 | **Aevotum Vault** | Offline authorization, long-term custody, and recovery tooling. | Component scaffold |
 | **Aevotum Security Scanner** | Evidence-based discovery of cryptographic dependencies and migration obstacles. | Component scaffold |
 | **Aevotum Network** | A settlement and authorization layer for ordered, verifiable state transitions. | Component scaffold |
@@ -107,6 +107,10 @@ python3 scripts/dev.py cargo run --locked -p aevotum-cli -- status
 python3 scripts/dev.py cargo run --locked -p aevotum-sdk \
   --example features --no-default-features
 
+# Construct and decode a synthetic canonical intent without optional features.
+python3 scripts/dev.py cargo run --locked -p aevotum-sdk \
+  --example encoding --no-default-features
+
 # Run formatting, Clippy, tests, and the SDK feature matrix.
 python3 scripts/check.py
 ```
@@ -131,7 +135,7 @@ features = ["verify", "agreements"]
 | `agreements` | The agreement namespace; also enables `verify`. |
 | `client` | The optional client namespace, reserved for future RPC adapters. |
 
-Feature wiring is available; business operations are added as their underlying components mature. The SDK does not depend on the complete node, Vault application, Scanner, or CLI. See the [SDK guide](crates/sdk/README.md) for precise API status and build profiles.
+The always-available `core` entry point provides bounded encoding, decoding and domain-separated IDs. A canonical message establishes format validity; it does not establish authorization or ledger acceptance. The SDK does not depend on the complete node, Vault application, Scanner, or CLI. See the [SDK guide](crates/sdk/README.md) for API usage and build profiles.
 
 ## Engineering for trust
 

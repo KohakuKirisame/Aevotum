@@ -21,6 +21,10 @@ EXPORTS = {
     "client": "client",
 }
 FORBIDDEN_PRODUCTS = {"aevotum-node", "aevotum-vault", "aevotum-scanner", "aevotum-cli"}
+CORE_DEPENDENCIES = {
+    "minicbor", "sha3", "digest", "crypto-common", "hybrid-array", "typenum",
+    "keccak", "cfg-if", "cpufeatures", "libc", "sponge-cursor",
+}
 
 
 def main():
@@ -75,8 +79,12 @@ def main():
                 "    let _ = aevotum_sdk::core::PROJECT_NAME;\n"
                 "    let _ = aevotum_sdk::SDK_VERSION;\n"
                 "    let _ = aevotum_sdk::IMPLEMENTATION_STAGE;\n"
+                '    exercise_encoding().expect("canonical encoding consumer");\n'
                 "}\n"
             )
+            example = (ROOT / "crates/sdk/examples/encoding.rs").read_text()
+            example = "\n".join(line for line in example.splitlines() if not line.startswith("//!"))
+            program += example.replace("fn main()", "fn exercise_encoding()")
             source.write_text(program)
             metadata = invoke("metadata", "--format-version", "1", "--offline")
             if metadata.returncode:
@@ -97,16 +105,19 @@ def main():
             actual = {packages[key] for key in reachable}
             if actual & FORBIDDEN_PRODUCTS:
                 raise SystemExit(f"{label}: SDK must not depend on product applications")
-            expected = {"aevotum-sdk", "aevotum-core"}
+            expected = {"aevotum-sdk", "aevotum-core"} | CORE_DEPENDENCIES
             if "verify" in active:
                 expected.update({"aevotum-policy", "aevotum-evidence"})
             if "signing" in active:
                 expected.add("aevotum-crypto")
-            # This exact scaffold graph also rejects accidental application/runtime
-            # dependencies. Update it deliberately when a provider is integrated.
+            # Keep the precise offline codec/hash graph; reject added runtimes.
             if actual != expected:
                 raise SystemExit(f"{label}: unexpected dependency graph: {sorted(actual)}")
-            positive = invoke("check", "--quiet", "--offline", "--locked")
+            for name, features in {"minicbor": {"alloc"}, "sha3": set()}.items():
+                provider_id = next(key for key, package in packages.items() if package == name)
+                if set(nodes[provider_id]["features"]) != features:
+                    raise SystemExit(f"{label}: unexpected {name} features")
+            positive = invoke("run", "--quiet", "--offline", "--locked")
             if positive.returncode:
                 raise SystemExit(f"{label}: consumer failed\n{positive.stderr}")
             absent = []
@@ -124,12 +135,13 @@ def main():
                 "resolved_features": sorted(active),
                 "dependencies": sorted(actual),
                 "disabled_exports_rejected": sorted(absent),
+                "encoding_example_executed": True,
             })
 
     output = ROOT / "artifacts" / "sdk-feature-matrix" / "results.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps({
-        "scope": "SDK packaging and compile-time boundaries; no protocol verification",
+        "scope": "SDK packaging, canonical encoding execution and compile-time boundaries; no authorization verification",
         "toolchain": env["RUSTUP_TOOLCHAIN"],
         "sdk_manifest_sha256": hashlib.sha256(sdk_manifest.read_bytes()).hexdigest(),
         "profiles": results,

@@ -1,8 +1,8 @@
 //! A single entry point for Aevotum application developers.
 //!
-//! The facade currently exposes project metadata and feature-gated namespaces.
-//! Protocol verification, signing, agreements, and RPC operations are under
-//! development; no operation is represented as implemented here.
+//! The facade exposes canonical encoding and identifiers through `core`, plus
+//! project metadata and feature-gated namespaces. Signature verification,
+//! signing, agreements, and RPC operations are under development.
 //!
 //! # Features
 //!
