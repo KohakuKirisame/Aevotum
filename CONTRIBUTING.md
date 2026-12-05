@@ -28,3 +28,16 @@ Count distinct participants, preserve every required signature component, and ke
 Describe what changed, why it changed, and how it was checked. Identify which results are implementation tests, bounded model checks, or proofs. Tests should exercise behavior and failure boundaries.
 
 The SDK feature matrix runs through `scripts/check.py`. Update its dependency expectations deliberately when integrating a provider, while preserving the exclusion of full product applications and the offline default.
+
+## Licensing and dependencies
+
+Aevotum is licensed under [Apache-2.0](LICENSE). Contributions intentionally submitted for inclusion are provided under the same license, as described in Section 5. Retain applicable copyright and third-party notices.
+
+Every workspace crate inherits `license.workspace = true`. The bootstrap installs the exact `cargo-deny` version recorded in `Cargo.toml`. The standard checks and GitHub Actions run the dependency license policy in [deny.toml](deny.toml).
+
+```bash
+# Run the license gate independently.
+python3 scripts/check_licenses.py
+```
+
+The gate covers all workspace members and features, including development, build, and target-specific dependencies, with the committed lockfile. It also checks unpublished workspace crates. Apache-2.0, MIT, and BlueOak-1.0.0 are allowed; `minicbor` uses BlueOak-1.0.0. A dependency's SPDX expression must be satisfiable using the allowed licenses. Review other licenses before changing the policy, and preserve the required third-party notices when distributing software.

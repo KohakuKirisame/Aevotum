@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install the pinned toolchain under .tools without changing shell profiles."""
+"""Install pinned Rust and cargo-deny under .tools without changing shell profiles."""
 
 import hashlib
 import platform
@@ -8,6 +8,7 @@ import tomllib
 import urllib.request
 
 from dev import ROOT, rust_environment
+from check_licenses import cargo_deny_version, installed_cargo_deny_version
 
 
 def main():
@@ -45,7 +46,15 @@ def main():
         [str(rustup), "toolchain", "install", version, "--profile", "minimal", "--component", "clippy", "--component", "rustfmt"],
         cwd=ROOT, env=env, check=True,
     )
-    print(f"Ready: Rust {version}. Use python3 scripts/dev.py cargo ...", flush=True)
+    deny_version = cargo_deny_version()
+    if installed_cargo_deny_version() != deny_version:
+        print(f"Installing cargo-deny {deny_version} locally", flush=True)
+        subprocess.run(
+            [str(ROOT / ".tools" / "cargo" / "bin" / "cargo"), "install", "cargo-deny",
+             "--locked", "--version", f"={deny_version}"],
+            cwd=ROOT, env=env, check=True,
+        )
+    print(f"Ready: Rust {version}, cargo-deny {deny_version}. Use python3 scripts/dev.py cargo ...", flush=True)
 
 
 if __name__ == "__main__":

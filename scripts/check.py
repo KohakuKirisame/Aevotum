@@ -8,9 +8,11 @@ import sys
 import tomllib
 
 from dev import ROOT, run_tool
+from check_licenses import check_workspace_licenses
 
 
 def static_checks():
+    check_workspace_licenses()
     manifest = tomllib.loads((ROOT / "Cargo.toml").read_text())
     seen = set()
     for member in manifest["workspace"]["members"]:
@@ -47,6 +49,7 @@ def main():
     subprocess.run([sys.executable, str(ROOT / "scripts/check_public_tree.py")], cwd=ROOT, check=True)
     if args.static_only:
         return
+    subprocess.run([sys.executable, str(ROOT / "scripts/check_licenses.py")], cwd=ROOT, check=True)
     commands = [
         ["fmt", "--all", "--", "--check"],
         ["clippy", "--workspace", "--all-targets", "--all-features", "--locked", "--", "-D", "warnings"],

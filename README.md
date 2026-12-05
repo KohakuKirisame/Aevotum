@@ -3,7 +3,7 @@
   <br />
   <p><strong>Hold for the long horizon. Verify across generations.</strong></p>
   <p>Post-quantum cryptography for assets, agreements, and trust that outlast any one algorithm.</p>
-  <p><code>PQC-FIRST</code> &nbsp; <code>CRYPTO-AGILE</code> &nbsp; <code>RUST 2024</code> &nbsp; <code>RESEARCH PREVIEW</code></p>
+  <p><code>PQC-FIRST</code> &nbsp; <code>CRYPTO-AGILE</code> &nbsp; <code>RUST 2024</code> &nbsp; <code>RESEARCH PREVIEW</code> &nbsp; <a href="LICENSE"><code>APACHE-2.0</code></a></p>
   <p>
     <a href="#the-long-game">The vision</a> ·
     <a href="#one-foundation-many-worlds">Use cases</a> ·
@@ -97,7 +97,7 @@ One repository keeps the implementation coherent. Internal crates keep responsib
 From a local checkout, with Python 3.11+, Git, and a native linker available:
 
 ```bash
-# Install the pinned Rust toolchain inside this checkout.
+# Install pinned Rust and cargo-deny inside this checkout.
 python3 scripts/bootstrap.py
 
 # Inspect the current implementation stage.
@@ -111,11 +111,11 @@ python3 scripts/dev.py cargo run --locked -p aevotum-sdk \
 python3 scripts/dev.py cargo run --locked -p aevotum-sdk \
   --example encoding --no-default-features
 
-# Run formatting, Clippy, tests, and the SDK feature matrix.
+# Run license checks, formatting, Clippy, tests, and the SDK feature matrix.
 python3 scripts/check.py
 ```
 
-The bootstrap keeps the toolchain under `.tools/` and leaves shell startup files unchanged.
+The bootstrap keeps Rust and the pinned license checker under `.tools/` and leaves shell startup files unchanged.
 
 ### Bring only what you need
 
@@ -146,6 +146,12 @@ The always-available `core` entry point provides bounded encoding, decoding and 
 - **Claims that follow evidence.** Keep implemented behavior, design targets, model checks, and proofs clearly identified.
 
 Contributions that sharpen these foundations are especially valuable: strict encoding, adversarial test cases, cryptographic interoperability, small and reviewable APIs, and independent verification. See [Contributing](CONTRIBUTING.md).
+
+## License
+
+Aevotum is licensed under the **[Apache License, Version 2.0](LICENSE)**. You can use, modify, and integrate the software into commercial and open-source applications under its terms. See [NOTICE](NOTICE) for attribution.
+
+All workspace crates use `Apache-2.0`. Third-party dependencies retain their own licenses. The dependency policy in [deny.toml](deny.toml) runs locally and in CI with a pinned `cargo-deny` version; it checks all features, development and build dependencies, and target-specific dependencies. Run it independently with `python3 scripts/check_licenses.py`.
 
 <details>
 <summary><strong>Inside the workspace</strong></summary>

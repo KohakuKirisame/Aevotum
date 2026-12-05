@@ -18,7 +18,11 @@ version = "0.1.0-dev"
 edition = "2024"
 rust-version = "1.100"
 authors = ["KohakuKirisame <f.cao@students.uu.nl>"]
+license = "Apache-2.0"
 publish = false
+
+[workspace.metadata.tools]
+cargo-deny = "0.22.3"
 
 [workspace.dependencies]
 aevotum-core = { path = "crates/core" }

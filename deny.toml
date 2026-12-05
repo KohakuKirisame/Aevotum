@@ -1,0 +1,14 @@
+# Check the complete workspace, including every feature and target-specific dependency.
+[graph]
+all-features = true
+exclude-dev = false
+
+[licenses]
+allow = ["Apache-2.0", "MIT", "BlueOak-1.0.0"]
+confidence-threshold = 0.95
+include-dev = true
+include-build = true
+
+# publish = false is a release setting, not a license-check exemption.
+[licenses.private]
+ignore = false

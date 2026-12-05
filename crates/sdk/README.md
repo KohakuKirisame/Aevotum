@@ -79,3 +79,7 @@ The inspector limits input to 128 KiB and labels its JSON output
 The matrix uses an isolated consumer outside the workspace. It checks the default profile and all 16 explicit combinations, executes the encoding example, rejects disabled exports, and inspects resolved dependencies and provider features. Core regression tests cover format rejection, digest binding and synthetic known answers; signature and authorization validation remain separate.
 
 The SDK composes shared implementations. Applications should not need to understand the internal crate layout to use the public entry point.
+
+## License
+
+Licensed under the [Apache License, Version 2.0](../../LICENSE). See [NOTICE](../../NOTICE) for attribution. Third-party dependencies retain their respective licenses.
