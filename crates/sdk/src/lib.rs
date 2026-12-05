@@ -1,13 +1,13 @@
 //! A single entry point for Aevotum application developers.
 //!
-//! The facade exposes canonical encoding and identifiers through `core`, plus
-//! project metadata and feature-gated namespaces. Signature verification,
-//! signing, agreements, and RPC operations are under development.
+//! The facade exposes canonical encoding, identifiers and real signature
+//! primitives. Policy authorization, agreements, and RPC operations are under
+//! development.
 //!
 //! # Features
 //!
-//! - `verify` (default): policy and evidence namespaces for offline verification.
-//! - `signing`: the cryptographic provider namespace, without Vault storage.
+//! - `verify` (default): signature verification plus policy/evidence namespaces.
+//! - `signing`: real signature providers and caller-supplied entropy, without Vault storage.
 //! - `agreements`: an agreement namespace; also enables `verify`.
 //! - `client`: a namespace reserved for optional network client adapters.
 //!
@@ -26,6 +26,13 @@ pub use aevotum_core::{IMPLEMENTATION_STAGE, PROJECT_NAME};
 /// Version of the SDK package in this checkout.
 pub const SDK_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// Raw signature primitives, available with `verify` independently of `signing`.
+/// These functions do not evaluate policies or ledger state.
+#[cfg(feature = "verify")]
+pub use aevotum_crypto::{
+    CryptoError, verify as verify_signature, verify_intent as verify_intent_signature,
+};
+
 /// Policy evaluation namespace, available with `verify`.
 #[cfg(feature = "verify")]
 pub use aevotum_policy as policy;
@@ -34,8 +41,7 @@ pub use aevotum_policy as policy;
 #[cfg(feature = "verify")]
 pub use aevotum_evidence as evidence;
 
-/// Cryptographic provider namespace, available with `signing`.
-/// Provider operations are under development; this does not include a keystore.
+/// Cryptographic provider namespace, available with `signing`, without a keystore.
 #[cfg(feature = "signing")]
 pub use aevotum_crypto as signing;
 

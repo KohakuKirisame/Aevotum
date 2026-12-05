@@ -3,3 +3,6 @@ Copyright 2026 KohakuKirisame and contributors.
 
 Licensed under the Apache License, Version 2.0. See LICENSE.
 Third-party dependencies retain their respective licenses and notices.
+
+unicode-ident 1.0.27 includes Unicode data under Unicode License v3.
+Its MIT and Unicode notices are retained in third-party/unicode-ident-1.0.27/.

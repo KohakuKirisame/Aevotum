@@ -11,7 +11,7 @@ readme = "README.md"
 
 [features]
 default = ["verify"]
-verify = ["dep:aevotum-policy", "dep:aevotum-evidence"]
+verify = ["dep:aevotum-policy", "dep:aevotum-evidence", "dep:aevotum-crypto"]
 signing = ["dep:aevotum-crypto"]
 agreements = ["verify"]
 client = []

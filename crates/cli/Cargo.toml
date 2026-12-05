@@ -12,7 +12,7 @@ name = "aevotum"
 path = "src/main.rs"
 
 [dependencies]
-aevotum-sdk.workspace = true
+aevotum-sdk = { workspace = true, features = ["verify"] }
 
 [lints]
 workspace = true

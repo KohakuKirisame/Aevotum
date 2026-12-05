@@ -16,7 +16,7 @@
 ---
 
 > **Project stage · Research preview**  
-> Canonical intent encoding, SHA3-384 identifiers, the lightweight SDK facade, and development checks are available today. Signature verification, recovery execution, and the settlement network are under development.
+> Canonical encoding, SHA3-384 identifiers, ML-DSA-65 and SLH-DSA-SHA2-192s signing and signature verification are available through the SDK. Policy authorization, recovery execution and the settlement network are under development.
 
 ## The long game
 
@@ -75,7 +75,7 @@ Aevotum starts with long-term asset control and reaches into a broader question:
 
 | Component | Role | Current stage |
 |---|---|---|
-| **Aevotum SDK** | A lightweight entry point for application developers, with opt-in functionality. | Canonical encoding, identifiers and feature wiring available |
+| **Aevotum SDK** | A lightweight entry point for application developers, with opt-in functionality. | Canonical encoding, identifiers and real signature primitives available |
 | **Aevotum Vault** | Offline authorization, long-term custody, and recovery tooling. | Component scaffold |
 | **Aevotum Security Scanner** | Evidence-based discovery of cryptographic dependencies and migration obstacles. | Component scaffold |
 | **Aevotum Network** | A settlement and authorization layer for ordered, verifiable state transitions. | Component scaffold |
@@ -130,8 +130,8 @@ features = ["verify", "agreements"]
 
 | Feature | Purpose |
 |---|---|
-| `verify` · default | Policy and evidence namespaces for offline verification. |
-| `signing` | The cryptographic provider namespace, without importing Vault storage. |
+| `verify` · default | Real signature verification, plus policy and evidence namespaces. |
+| `signing` | Key generation and signing with caller-supplied entropy; no Vault storage. |
 | `agreements` | The agreement namespace; also enables `verify`. |
 | `client` | The optional client namespace, reserved for future RPC adapters. |
 

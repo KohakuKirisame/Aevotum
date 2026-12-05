@@ -9,6 +9,12 @@ confidence-threshold = 0.95
 include-dev = true
 include-build = true
 
+# unicode-ident includes Unicode tables under Unicode-3.0. Review a new
+# version before extending this exception; retain the notices below.
+[[licenses.exceptions]]
+crate = "unicode-ident@1.0.27"
+allow = ["MIT", "Unicode-3.0"]
+
 # publish = false is a release setting, not a license-check exemption.
 [licenses.private]
 ignore = false

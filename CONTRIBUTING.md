@@ -41,3 +41,9 @@ python3 scripts/check_licenses.py
 ```
 
 The gate covers all workspace members and features, including development, build, and target-specific dependencies, with the committed lockfile. It also checks unpublished workspace crates. Apache-2.0, MIT, and BlueOak-1.0.0 are allowed; `minicbor` uses BlueOak-1.0.0. A dependency's SPDX expression must be satisfiable using the allowed licenses. Review other licenses before changing the policy, and preserve the required third-party notices when distributing software.
+
+An exact-version exception permits Unicode-3.0 for `unicode-ident` 1.0.27,
+an SLH-DSA build dependency. Its expression is `(MIT OR Apache-2.0) AND
+Unicode-3.0`; we use the MIT arm and retain both notices in
+[third-party/unicode-ident-1.0.27](third-party/unicode-ident-1.0.27/README.md).
+Review the notice requirements again before extending the exception.

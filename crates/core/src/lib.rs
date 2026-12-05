@@ -21,4 +21,4 @@ pub use wire::validate_cbor;
 pub const PROJECT_NAME: &str = "Aevotum";
 
 /// The current repository capability level.
-pub const IMPLEMENTATION_STAGE: &str = "canonical-encoding";
+pub const IMPLEMENTATION_STAGE: &str = "signature-primitives";

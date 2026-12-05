@@ -19,11 +19,20 @@ EXPORTS = {
     "signing": "signing",
     "agreements": "agreements",
     "client": "client",
+    "verify_signature": "verify",
+    "verify_intent_signature": "verify",
+    "CryptoError": "verify",
 }
 FORBIDDEN_PRODUCTS = {"aevotum-node", "aevotum-vault", "aevotum-scanner", "aevotum-cli"}
 CORE_DEPENDENCIES = {
     "minicbor", "sha3", "digest", "crypto-common", "hybrid-array", "typenum",
     "keccak", "cfg-if", "cpufeatures", "libc", "sponge-cursor",
+}
+CRYPTO_DEPENDENCIES = {
+    "autocfg", "base64ct", "block-buffer", "cmov", "const-oid", "ctutils", "der",
+    "hmac", "ml-dsa", "module-lattice", "num-traits", "pkcs8", "proc-macro2",
+    "quote", "rand_core", "sha2", "shake", "signature", "slh-dsa", "spki", "syn",
+    "unicode-ident", "zerocopy", "zerocopy-derive", "zeroize",
 }
 
 
@@ -50,6 +59,14 @@ def main():
     with tempfile.TemporaryDirectory(prefix="aevotum-sdk-consumer-") as temporary:
         consumer = Path(temporary)
         (consumer / "src").mkdir()
+        fixtures = consumer / "public-signatures"
+        fixture_run = subprocess.run(
+            [cargo, "run", "--quiet", "--offline", "--locked", "-p", "aevotum-crypto",
+             "--example", "signatures", "--", str(fixtures)],
+            cwd=ROOT, env=env, text=True, capture_output=True, timeout=120,
+        )
+        if fixture_run.returncode:
+            raise SystemExit(f"Public signature fixture generation failed\n{fixture_run.stderr}")
         manifest = consumer / "Cargo.toml"
         source = consumer / "src" / "main.rs"
 
@@ -85,6 +102,32 @@ def main():
             example = (ROOT / "crates/sdk/examples/encoding.rs").read_text()
             example = "\n".join(line for line in example.splitlines() if not line.startswith("//!"))
             program += example.replace("fn main()", "fn exercise_encoding()")
+            if "verify" in active:
+                program = program.replace('    exercise_encoding()', '    exercise_verification();\n    exercise_encoding()', 1)
+                program += "\nfn exercise_verification() {\n"
+                program += f"    let directory = std::path::Path::new({json.dumps(str(fixtures), ensure_ascii=False)});\n"
+                program += '''
+    for suite in [1u16, 2u16] {
+        let load = |field: &str| std::fs::read(directory.join(format!("{suite}-{field}.bin"))).unwrap();
+        let key = load("pk"); let message = load("message"); let context = load("context"); let mut signature = load("signature");
+        aevotum_sdk::verify_signature(suite, &key, &message, &context, &signature).unwrap();
+        signature[0] ^= 1;
+        assert_eq!(aevotum_sdk::verify_signature(suite, &key, &message, &context, &signature), Err(aevotum_sdk::CryptoError::SignatureInvalid));
+    }
+}
+'''
+            if "signing" in active:
+                program = program.replace('    exercise_encoding()', '    exercise_signing();\n    exercise_encoding()', 1)
+                program += '''
+fn exercise_signing() {
+    // Public, synthetic compile-probe seed. Never used for real assets or storage.
+    let key = aevotum_sdk::signing::SecretKey::from_seed(aevotum_sdk::core::Suite::MlDsa65, &[0x5a; 32]).unwrap();
+    let message = b"synthetic SDK probe";
+    let context = aevotum_sdk::core::SIGNING_CONTEXT;
+    let signature = key.sign_deterministic(message, context).unwrap();
+    aevotum_sdk::signing::verify(1, &key.public_key(), message, context, &signature).unwrap();
+}
+'''
             source.write_text(program)
             metadata = invoke("metadata", "--format-version", "1", "--offline")
             if metadata.returncode:
@@ -108,8 +151,8 @@ def main():
             expected = {"aevotum-sdk", "aevotum-core"} | CORE_DEPENDENCIES
             if "verify" in active:
                 expected.update({"aevotum-policy", "aevotum-evidence"})
-            if "signing" in active:
-                expected.add("aevotum-crypto")
+            if "signing" in active or "verify" in active:
+                expected.update({"aevotum-crypto"} | CRYPTO_DEPENDENCIES)
             # Keep the precise offline codec/hash graph; reject added runtimes.
             if actual != expected:
                 raise SystemExit(f"{label}: unexpected dependency graph: {sorted(actual)}")
@@ -117,6 +160,11 @@ def main():
                 provider_id = next(key for key, package in packages.items() if package == name)
                 if set(nodes[provider_id]["features"]) != features:
                     raise SystemExit(f"{label}: unexpected {name} features")
+            if "signing" in active or "verify" in active:
+                for name, features in {"ml-dsa": {"alloc", "rand_core", "zeroize"}, "slh-dsa": {"zeroize"}, "zeroize": {"alloc"}, "rand_core": set()}.items():
+                    provider_id = next(key for key, package in packages.items() if package == name)
+                    if set(nodes[provider_id]["features"]) != features:
+                        raise SystemExit(f"{label}: unexpected {name} features")
             positive = invoke("run", "--quiet", "--offline", "--locked")
             if positive.returncode:
                 raise SystemExit(f"{label}: consumer failed\n{positive.stderr}")
@@ -136,12 +184,14 @@ def main():
                 "dependencies": sorted(actual),
                 "disabled_exports_rejected": sorted(absent),
                 "encoding_example_executed": True,
+                "both_suites_verified_without_signing_requirement": "verify" in active,
+                "signing_roundtrip_executed": "signing" in active,
             })
 
     output = ROOT / "artifacts" / "sdk-feature-matrix" / "results.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps({
-        "scope": "SDK packaging, canonical encoding execution and compile-time boundaries; no authorization verification",
+        "scope": "SDK packaging, canonical encoding, real signature primitives and compile-time boundaries; no policy authorization",
         "toolchain": env["RUSTUP_TOOLCHAIN"],
         "sdk_manifest_sha256": hashlib.sha256(sdk_manifest.read_bytes()).hexdigest(),
         "profiles": results,

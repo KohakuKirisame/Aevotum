@@ -2,7 +2,7 @@
 
 **One entry point. Only the capabilities your application needs.**
 
-The lightweight Rust facade for Aevotum's shared authorization components. The current preview exposes canonical intent encoding, domain-separated identifiers, project metadata and Cargo feature wiring. Signature operations, agreement workflows and RPC adapters are under development.
+The lightweight Rust facade for Aevotum's shared authorization components. The current preview provides canonical encoding, domain-separated identifiers, and real ML-DSA-65 / SLH-DSA-SHA2-192s signature primitives. Policy authorization, agreement workflows and RPC adapters are under development.
 
 ## Add it to an application
 
@@ -28,8 +28,8 @@ fn main() {
 | Selection | Public surface | Current behavior |
 |---|---|---|
 | No default or optional features | `core` and SDK metadata | Canonical encoding and SHA3-384 IDs through `aevotum-core`; no network or storage runtime |
-| `verify` · default | `policy`, `evidence` | Re-exports component namespaces; verification operations are forthcoming |
-| `signing` | `signing` | Exposes the provider namespace; excludes Vault storage |
+| `verify` · default | `verify_signature`, `verify_intent_signature`, `CryptoError`, `policy`, `evidence` | Both real signature suites; policy/evidence workflows remain under development |
+| `signing` | `signing` | Key generation, seed import/export, deterministic and randomized signing; excludes Vault storage |
 | `agreements` | `agreements`, plus `verify` | Reserves the agreement API namespace |
 | `client` | `client` | Reserves the RPC namespace; currently adds no network runtime |
 
@@ -45,7 +45,7 @@ entry points return `CanonicalIntent` with immutable `as_bytes()`, `intent()`
 and `id()` accessors. `key_id`, `policy_digest`, `subject_id`,
 `recovery_commitment`, `target_digest`, `registry_digest` and `genesis_digest`
 use distinct SHA3-384 domains. `encode_key_pop` constructs a proof-of-possession
-message for a future signature provider.
+message for the signature provider.
 
 A canonical message is format-checked, not authorized. The decoder rejects
 unsupported versions, unknown fields and suites, duplicate fields,
@@ -79,6 +79,50 @@ The inspector limits input to 128 KiB and labels its JSON output
 The matrix uses an isolated consumer outside the workspace. It checks the default profile and all 16 explicit combinations, executes the encoding example, rejects disabled exports, and inspects resolved dependencies and provider features. Core regression tests cover format rejection, digest binding and synthetic known answers; signature and authorization validation remain separate.
 
 The SDK composes shared implementations. Applications should not need to understand the internal crate layout to use the public entry point.
+
+## Signatures and key material
+
+`verify_signature(suite_id, public_key, full_message, context, signature)`
+returns `Result<(), CryptoError>`. Suite 1 is ML-DSA-65; suite 2 is
+SLH-DSA-SHA2-192s. It checks the raw standard encodings and pure-message
+signature, without reading policy or ledger state. It is available with the
+default `verify` feature even when `signing` is disabled.
+`verify_intent_signature` takes a `CanonicalIntent` and fixes the N0 context.
+
+With `signing`, use `signing::SecretKey::generate(suite, rng)` with a caller-owned
+`TryCryptoRng`; the SDK never chooses an implicit random source. An application
+can supply `getrandom::SysRng` (`getrandom` with its `sys_rng` feature).
+`sign_with_rng` signs the full message with explicit context;
+`sign_deterministic` is the standard optional deterministic variant.
+`sign_intent_deterministic` fixes `AEVOTUM/N0/v1`, and
+`sign_key_pop_deterministic` binds the key and uses `AEVOTUM/KEY_POP/v1`.
+
+`from_seed` and `export_seed` use 32-byte ML-DSA seeds or 72-byte SLH-DSA seeds
+(`SK.seed || SK.prf || PK.seed`, 24 bytes each). These are sensitive seed
+formats, not expanded private keys. Keys and exported buffers have redacted
+Debug output and zeroize owned secret data on drop; callers protect their own
+copies. Every key-generation call must receive fresh, independently sourced
+entropy. Files, passwords and backup management remain application concerns.
+
+The raw verifier limits messages to 128 KiB and context to 255 bytes, checks
+exact public-key/signature lengths, and rejects unknown suites before expensive
+work. This preview uses RustCrypto `ml-dsa 0.1.2` and `slh-dsa 0.2.0`; those
+providers report no independent audit. Native smoke tests cover a 2 MiB worker
+stack on the development platform; smaller stacks and WASM remain unvalidated.
+The SDK does not spawn worker threads on the caller's behalf.
+
+To verify public binary inputs from another implementation:
+
+```bash
+python3 scripts/dev.py cargo run --locked -p aevotum-cli -- \
+  crypto verify 1 public-key.bin message.bin context.bin signature.bin
+```
+
+The result is labeled `signature_primitive_only`. No authorization claim or
+state update follows from a valid primitive signature. Public regression tests
+and the external-consumer matrix exercise both suites and rejection paths;
+the matrix also verifies that the default SDK excludes OS entropy adapters,
+network/storage runtimes and product applications.
 
 ## License
 

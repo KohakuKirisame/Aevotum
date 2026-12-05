@@ -86,3 +86,42 @@ fn file_boundary_rejects_malformed_and_oversized_input() {
         assert_eq!(String::from_utf8(result.stderr).unwrap().trim(), error);
     }
 }
+
+#[test]
+fn primitive_bridge_rejects_unknown_suite_before_opening_files() {
+    let result = Command::new(env!("CARGO_BIN_EXE_aevotum"))
+        .args([
+            "crypto",
+            "verify",
+            "3",
+            "missing-key",
+            "missing-message",
+            "missing-context",
+            "missing-signature",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(2));
+    assert!(result.stdout.is_empty());
+    assert_eq!(
+        String::from_utf8(result.stderr).unwrap().trim(),
+        "UNKNOWN_SUITE"
+    );
+}
+
+#[test]
+fn primitive_bridge_bounds_public_key_files_before_other_inputs() {
+    let oversized = InputFile::new(&vec![0; 1953]);
+    let result = Command::new(env!("CARGO_BIN_EXE_aevotum"))
+        .args(["crypto", "verify", "1"])
+        .arg(&oversized.0)
+        .args(["missing-message", "missing-context", "missing-signature"])
+        .output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(2));
+    assert!(result.stdout.is_empty());
+    assert_eq!(
+        String::from_utf8(result.stderr).unwrap().trim(),
+        "RESOURCE_LIMIT"
+    );
+}

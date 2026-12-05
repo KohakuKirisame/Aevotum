@@ -17,12 +17,20 @@ fn main() -> ExitCode {
             );
             println!("Stage: {}", aevotum_sdk::IMPLEMENTATION_STAGE);
             println!(
-                "Implemented: canonical encoding, domain-separated IDs and SDK feature boundaries."
+                "Implemented: canonical encoding, domain-separated IDs, real signature primitives and SDK feature boundaries."
             );
-            println!("Next: signature providers and authorization state transitions.");
+            println!("Next: policy authorization and recovery state transitions.");
         }
         [command, action, path] if command == "intent" && action == "inspect" => {
             if let Err(error) = inspect(path) {
+                eprintln!("{error}");
+                return ExitCode::from(2);
+            }
+        }
+        [command, action, suite, key, message, context, signature]
+            if command == "crypto" && action == "verify" =>
+        {
+            if let Err(error) = verify_primitive(suite, key, message, context, signature) {
                 eprintln!("{error}");
                 return ExitCode::from(2);
             }
@@ -38,7 +46,42 @@ fn main() -> ExitCode {
 fn print_help() {
     println!("Aevotum CLI (research preview)");
     println!("Usage: aevotum [status | intent inspect <file.cbor> | --version | --help]");
+    println!(
+        "       aevotum crypto verify <suite> <public-key.bin> <message.bin> <context.bin> <signature.bin>"
+    );
     println!("Getting started: README.md");
+}
+
+fn read_bounded(path: &str, maximum: usize) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    let mut input = Vec::new();
+    std::fs::File::open(path)?
+        .take(maximum as u64 + 1)
+        .read_to_end(&mut input)?;
+    if input.len() > maximum {
+        return Err(aevotum_sdk::CryptoError::ResourceLimit.into());
+    }
+    Ok(input)
+}
+
+fn verify_primitive(
+    suite: &str,
+    key: &str,
+    message: &str,
+    context: &str,
+    signature: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let id: u16 = suite
+        .parse()
+        .map_err(|_| aevotum_sdk::CryptoError::UnknownSuite)?;
+    let suite = aevotum_sdk::core::Suite::try_from(u64::from(id))
+        .map_err(|_| aevotum_sdk::CryptoError::UnknownSuite)?;
+    let key = read_bounded(key, suite.public_key_bytes())?;
+    let message = read_bounded(message, aevotum_sdk::core::MAX_INTENT_BYTES)?;
+    let context = read_bounded(context, 255)?;
+    let signature = read_bounded(signature, suite.signature_bytes())?;
+    aevotum_sdk::verify_signature(id, &key, &message, &context, &signature)?;
+    println!("{{\"scope\":\"signature_primitive_only\",\"suite_id\":{id},\"valid\":true}}");
+    Ok(())
 }
 
 fn inspect(path: &str) -> Result<(), Box<dyn std::error::Error>> {
