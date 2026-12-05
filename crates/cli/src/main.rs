@@ -9,7 +9,11 @@ fn main() -> ExitCode {
             println!("aevotum {}", env!("CARGO_PKG_VERSION"));
         }
         [command] if command == "status" => {
-            println!("Aevotum | Proposal v{}", aevotum_sdk::PROPOSAL_REVISION);
+            println!(
+                "{} | SDK {}",
+                aevotum_sdk::PROJECT_NAME,
+                aevotum_sdk::SDK_VERSION
+            );
             println!("Stage: {}", aevotum_sdk::IMPLEMENTATION_STAGE);
             println!("Implemented: SDK feature boundaries, workspace metadata and CLI status.");
             println!("Next: canonical encoding, crypto providers, recovery state machine.");
@@ -25,5 +29,5 @@ fn main() -> ExitCode {
 fn print_help() {
     println!("Aevotum CLI (scaffold)");
     println!("Usage: aevotum [status | --version | --help]");
-    println!("Development plan: docs/plans/first-90-days.md");
+    println!("Getting started: README.md");
 }

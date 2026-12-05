@@ -1,0 +1,181 @@
+<div align="center">
+  <img src="assets/brand/aevotum-banner.svg" alt="Aevotum — ownership beyond algorithms" width="100%" />
+  <br />
+  <p><strong>Hold for the long horizon. Verify across generations.</strong></p>
+  <p>Post-quantum cryptography for assets, agreements, and trust that outlast any one algorithm.</p>
+  <p><code>PQC-FIRST</code> &nbsp; <code>CRYPTO-AGILE</code> &nbsp; <code>RUST 2024</code> &nbsp; <code>RESEARCH PREVIEW</code></p>
+  <p>
+    <a href="#the-long-game">The vision</a> ·
+    <a href="#one-foundation-many-worlds">Use cases</a> ·
+    <a href="#start-building">Quick start</a> ·
+    <a href="crates/sdk/README.md">SDK</a> ·
+    <a href="assets/brand/README.md">Brand assets</a>
+  </p>
+</div>
+
+---
+
+> **Project stage · Research preview**  
+> The Rust workspace, lightweight SDK facade, feature boundaries, and development checks are available today. Cryptographic operations, recovery workflows, and the settlement network are under development.
+
+## The long game
+
+**Algorithms have lifetimes. Ownership deserves a future.**
+
+Aevotum is building a foundation for commitments that must survive changing keys, changing organizations, and changing cryptography. The ambition is simple: what you authorize today should remain intelligible and verifiable to someone you have never met, years from now.
+
+Post-quantum signatures are the starting point. **Crypto agility is the long game.**
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h3>✧ Quantum-era foundations</h3>
+      <p>Explore authorization built on standardized post-quantum signatures, with heterogeneous signature families and explicit policy semantics.</p>
+    </td>
+    <td width="33%" valign="top">
+      <h3>∞ Continuity of control</h3>
+      <p>Keep a stable identity while keys evolve. Bind recovery to independently established authority and preserve the history behind each transition.</p>
+    </td>
+    <td width="33%" valign="top">
+      <h3>↗ Cryptography in motion</h3>
+      <p>Make algorithm migration a first-class protocol concern: versioned suites, clear activation rules, and evidence that can cross generations.</p>
+    </td>
+  </tr>
+</table>
+
+### Designed for a world that will not stand still
+
+| Design pillar | What it is built to enable |
+|---|---|
+| **Post-quantum authorization** | ML-DSA-65 and SLH-DSA-SHA2-192s as the initial signature targets, drawing on lattice-based and hash-based cryptography. |
+| **Heterogeneous signatures** | An explicit AND policy: every required component must verify before a participant contributes authority. |
+| **Precommitted recovery** | Independently registered recovery authority, with versioned transitions and a clearly defined freeze boundary. |
+| **Cryptographic agility** | Replace keys and algorithms through explicit lifecycle rules while preserving the meaning of authorization. |
+| **Portable evidence** | Bring the intent, authorization history, and verification material together so applications can evaluate a claim independently. |
+| **End-to-end thinking** | Extend the analysis from wallets to validator credentials, consensus evidence, state proofs, and interoperability. |
+
+These are the target architecture. The initial signature standards are [NIST FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) and [NIST FIPS 205](https://csrc.nist.gov/pubs/fips/205/final).
+
+## One foundation, many worlds
+
+Aevotum starts with long-term asset control and reaches into a broader question: **who had the authority to make this commitment, and can we still verify it?**
+
+| Application | The opportunity |
+|---|---|
+| **Long-term custody & treasuries** | Build for key succession, independent recovery, and assets that remain under clearly defined control. |
+| **Digital agreements** | Bind multiple parties to the same document version and preserve cryptographically verifiable signing evidence. |
+| **Credentials & attestations** | Follow an issuer's authority through key rotation, status updates, and revocation. |
+| **Software & model releases** | Authenticate release manifests and maintain a verifiable chain of publishing authority. |
+| **Organizational approvals** | Express roles, thresholds, and intent across teams and generations of custodians. |
+| **Devices & services** | Give long-lived identities a path for evolving credentials and authorization. |
+
+**A wallet is one application. A durable trust layer opens many more.**
+
+## Four products. One shared core.
+
+| Component | Role | Current stage |
+|---|---|---|
+| **Aevotum SDK** | A lightweight entry point for application developers, with opt-in functionality. | Facade and feature wiring available |
+| **Aevotum Vault** | Offline authorization, long-term custody, and recovery tooling. | Component scaffold |
+| **Aevotum Security Scanner** | Evidence-based discovery of cryptographic dependencies and migration obstacles. | Component scaffold |
+| **Aevotum Network** | A settlement and authorization layer for ordered, verifiable state transitions. | Component scaffold |
+
+```mermaid
+flowchart LR
+    Apps[Wallets · Agreements · Credentials] --> SDK[Aevotum SDK]
+    Vault[Aevotum Vault] --> SDK
+    SDK --> Core[Shared authorization core]
+    Scanner[Security Scanner] --> Core
+    Network[Aevotum Network] --> Core
+    SDK -. optional RPC client .-> Network
+```
+
+One repository keeps the implementation coherent. Internal crates keep responsibilities precise. The SDK keeps the application interface approachable.
+
+## Start building
+
+From a local checkout, with Python 3.11+, Git, and a native linker available:
+
+```bash
+# Install the pinned Rust toolchain inside this checkout.
+python3 scripts/bootstrap.py
+
+# Inspect the current implementation stage.
+python3 scripts/dev.py cargo run --locked -p aevotum-cli -- status
+
+# Explore the SDK's smallest build profile.
+python3 scripts/dev.py cargo run --locked -p aevotum-sdk \
+  --example features --no-default-features
+
+# Run formatting, Clippy, tests, and the SDK feature matrix.
+python3 scripts/check.py
+```
+
+The bootstrap keeps the toolchain under `.tools/` and leaves shell startup files unchanged.
+
+### Bring only what you need
+
+The SDK currently uses a local path dependency. Adjust the path for your application:
+
+```toml
+[dependencies]
+aevotum-sdk = {
+  path = "../Aevotum/crates/sdk",
+  default-features = false,
+  features = ["verify", "agreements"]
+}
+```
+
+| Feature | Purpose |
+|---|---|
+| `verify` · default | Policy and evidence namespaces for offline verification. |
+| `signing` | The cryptographic provider namespace, without importing Vault storage. |
+| `agreements` | The agreement namespace; also enables `verify`. |
+| `client` | The optional client namespace, reserved for future RPC adapters. |
+
+Feature wiring is available; business operations are added as their underlying components mature. The SDK does not depend on the complete node, Vault application, Scanner, or CLI. See the [SDK guide](crates/sdk/README.md) for precise API status and build profiles.
+
+## Engineering for trust
+
+- **Deterministic by construction.** Keep state transitions separate from clocks, network access, and storage adapters.
+- **No silent downgrade.** Feature selection never relaxes a signature requirement or authorization rule.
+- **Explicit trust.** Distinguish a valid signature, valid authority, a trusted history, and a fresh view of state.
+- **Reproducible boundaries.** Test the default SDK profile, all 16 explicit feature combinations, disabled exports, and resolved dependencies from an external consumer.
+- **Claims that follow evidence.** Keep implemented behavior, design targets, model checks, and proofs clearly identified.
+
+Contributions that sharpen these foundations are especially valuable: strict encoding, adversarial test cases, cryptographic interoperability, small and reviewable APIs, and independent verification. See [Contributing](CONTRIBUTING.md).
+
+<details>
+<summary><strong>Inside the workspace</strong></summary>
+
+| Crate | Responsibility |
+|---|---|
+| `aevotum-sdk` | Public facade and optional feature wiring |
+| `aevotum-core` | Shared types, encoding, and domain separation |
+| `aevotum-crypto` | Cryptographic provider boundary |
+| `aevotum-policy` | Authorization policies and deterministic transitions |
+| `aevotum-evidence` | Verification material and historical evidence |
+| `aevotum-vault` | Offline signing and custody adapters |
+| `aevotum-scanner` | Read-only cryptographic inventory |
+| `aevotum-node` | Execution and storage adapters |
+| `aevotum-cli` | Developer-facing command line |
+
+</details>
+
+<details>
+<summary><strong>A vow across time</strong></summary>
+
+Aevotum brings together the ideas of an age and a vow. Its inspiration comes from *Puella Magi Madoka Magica*: wishes, the weight of a promise, and choices carried across time.
+
+The emblem joins an **A**, a looping hourglass, an orbital arc, and a small wish-star. Violet gives it depth, rose carries the promise, and gold marks the point where intent becomes a commitment.
+
+[SVG and PNG logo assets](assets/brand/README.md) are included for light and dark backgrounds.
+
+</details>
+
+---
+
+<div align="center">
+  <strong>Vows across time. Trust across generations.</strong><br />
+  <sub>AEVOTUM</sub>
+</div>

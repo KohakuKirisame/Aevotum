@@ -72,7 +72,8 @@ def main():
             program = "".join(f"use aevotum_sdk::{name} as _;\n" for name in imports)
             program += (
                 "fn main() {\n"
-                "    let _ = aevotum_sdk::core::PROPOSAL_REVISION;\n"
+                "    let _ = aevotum_sdk::core::PROJECT_NAME;\n"
+                "    let _ = aevotum_sdk::SDK_VERSION;\n"
                 "    let _ = aevotum_sdk::IMPLEMENTATION_STAGE;\n"
                 "}\n"
             )

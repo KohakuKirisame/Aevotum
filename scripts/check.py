@@ -21,11 +21,13 @@ def static_checks():
         seen.add(package["name"])
         if not any((path / "src" / name).is_file() for name in ("lib.rs", "main.rs")):
             raise SystemExit(f"Missing crate source: {member}")
-    for relative in ("README.md", "AGENTS.md", "docs/plans/first-90-days.md", "crates/sdk/README.md"):
+    for relative in ("README.md", "CONTRIBUTING.md", "crates/sdk/README.md", "assets/brand/README.md"):
         text = (ROOT / relative).read_text()
         if len(re.findall(r"^```", text, re.MULTILINE)) % 2:
             raise SystemExit(f"Unclosed code fence: {relative}")
-        for target in re.findall(r"\]\(([^)]+)\)", text):
+        targets = re.findall(r"\]\(([^)]+)\)", text)
+        targets += re.findall(r'(?:src|href)="([^"]+)"', text)
+        for target in targets:
             if "://" in target or target.startswith("#"):
                 continue
             file_part = target.split("#", 1)[0]
@@ -42,6 +44,7 @@ def main():
     parser.add_argument("--static-only", action="store_true")
     args = parser.parse_args()
     static_checks()
+    subprocess.run([sys.executable, str(ROOT / "scripts/check_public_tree.py")], cwd=ROOT, check=True)
     if args.static_only:
         return
     commands = [

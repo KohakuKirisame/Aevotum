@@ -1,5 +1,5 @@
 fn main() {
-    println!("Aevotum SDK; Proposal {}", aevotum_sdk::PROPOSAL_REVISION);
+    println!("Aevotum SDK {}", aevotum_sdk::SDK_VERSION);
     println!(
         "Implementation stage: {}",
         aevotum_sdk::IMPLEMENTATION_STAGE

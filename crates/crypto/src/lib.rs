@@ -1,1 +1,1 @@
-//! Signature-provider boundary. Cryptographic operations will be added after the provider gate in W03.
+//! Signature-provider boundary. Cryptographic operations are under development.
