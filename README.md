@@ -118,12 +118,10 @@ The bootstrap keeps the toolchain under `.tools/` and leaves shell startup files
 The SDK currently uses a local path dependency. Adjust the path for your application:
 
 ```toml
-[dependencies]
-aevotum-sdk = {
-  path = "../Aevotum/crates/sdk",
-  default-features = false,
-  features = ["verify", "agreements"]
-}
+[dependencies.aevotum-sdk]
+path = "../Aevotum/crates/sdk"
+default-features = false
+features = ["verify", "agreements"]
 ```
 
 | Feature | Purpose |
