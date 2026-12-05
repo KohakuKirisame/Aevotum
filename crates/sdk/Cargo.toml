@@ -1,0 +1,25 @@
+[package]
+name = "aevotum-sdk"
+description = "Lightweight public facade for Aevotum authorization components"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+readme = "README.md"
+
+[features]
+default = ["verify"]
+verify = ["dep:aevotum-policy", "dep:aevotum-evidence"]
+signing = ["dep:aevotum-crypto"]
+agreements = ["verify"]
+client = []
+
+[dependencies]
+aevotum-core.workspace = true
+aevotum-crypto = { workspace = true, optional = true }
+aevotum-policy = { workspace = true, optional = true }
+aevotum-evidence = { workspace = true, optional = true }
+
+[lints]
+workspace = true

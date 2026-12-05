@@ -4,6 +4,7 @@
 import argparse
 import re
 import subprocess
+import sys
 import tomllib
 
 from dev import ROOT, run_tool
@@ -20,7 +21,7 @@ def static_checks():
         seen.add(package["name"])
         if not any((path / "src" / name).is_file() for name in ("lib.rs", "main.rs")):
             raise SystemExit(f"Missing crate source: {member}")
-    for relative in ("README.md", "AGENTS.md", "docs/plans/first-90-days.md"):
+    for relative in ("README.md", "AGENTS.md", "docs/plans/first-90-days.md", "crates/sdk/README.md"):
         text = (ROOT / relative).read_text()
         if len(re.findall(r"^```", text, re.MULTILINE)) % 2:
             raise SystemExit(f"Unclosed code fence: {relative}")
@@ -45,14 +46,15 @@ def main():
         return
     commands = [
         ["fmt", "--all", "--", "--check"],
-        ["clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings"],
-        ["test", "--workspace", "--locked"],
+        ["clippy", "--workspace", "--all-targets", "--all-features", "--locked", "--", "-D", "warnings"],
+        ["test", "--workspace", "--all-features", "--locked"],
     ]
     for command in commands:
         print("cargo " + " ".join(command), flush=True)
         result = run_tool("cargo", command)
         if result:
             raise SystemExit(result)
+    subprocess.run([sys.executable, str(ROOT / "scripts/check_sdk_features.py")], cwd=ROOT, check=True)
 
 
 if __name__ == "__main__":

@@ -11,7 +11,7 @@ name = "aevotum"
 path = "src/main.rs"
 
 [dependencies]
-aevotum-core.workspace = true
+aevotum-sdk.workspace = true
 
 [lints]
 workspace = true

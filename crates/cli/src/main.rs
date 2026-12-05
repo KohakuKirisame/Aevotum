@@ -9,9 +9,9 @@ fn main() -> ExitCode {
             println!("aevotum {}", env!("CARGO_PKG_VERSION"));
         }
         [command] if command == "status" => {
-            println!("Aevotum | Proposal v{}", aevotum_core::PROPOSAL_REVISION);
-            println!("Stage: {}", aevotum_core::IMPLEMENTATION_STAGE);
-            println!("Implemented: workspace metadata and CLI status.");
+            println!("Aevotum | Proposal v{}", aevotum_sdk::PROPOSAL_REVISION);
+            println!("Stage: {}", aevotum_sdk::IMPLEMENTATION_STAGE);
+            println!("Implemented: SDK feature boundaries, workspace metadata and CLI status.");
             println!("Next: canonical encoding, crypto providers, recovery state machine.");
         }
         _ => {
