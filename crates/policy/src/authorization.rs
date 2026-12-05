@@ -96,11 +96,14 @@ struct Job<'a> {
     pop_message: Option<Vec<u8>>,
 }
 
-fn check_context(context: &VerificationContext, message: &ChainContext) -> Result<(), Error> {
-    if context.registered_subjects.len() > 2 {
+pub(crate) fn check_context(
+    context: &VerificationContext,
+    message: &ChainContext,
+) -> Result<(), Error> {
+    if context.registered_subjects.len() > MAX_SUBJECTS {
         return Err(Error::InvalidState);
     }
-    if context.registered_subjects.len() == 2
+    if context.registered_subjects.len() == MAX_SUBJECTS
         && context.registered_subjects[0] == context.registered_subjects[1]
     {
         return Err(Error::InvalidState);
@@ -182,7 +185,7 @@ fn prepare<'a>(
         if context.registered_subjects.contains(&create.subject_id) {
             return Err(Error::SubjectExists);
         }
-        if context.registered_subjects.len() == 2 {
+        if context.registered_subjects.len() == MAX_SUBJECTS {
             return Err(Error::ResourceLimit);
         }
         check_time(context, intent)?;
@@ -278,13 +281,13 @@ fn prepare<'a>(
             if spend.amount == 0 || spend.from_subject == spend.to_subject {
                 return Err(Error::InvalidAmount);
             }
-            if intent.fee_payer != Some(subject) || intent.exact_fee != 1 {
+            if intent.fee_payer != Some(subject) || intent.exact_fee != N0_SPEND_FEE {
                 return Err(Error::FeeMismatch);
             }
             sequence.checked_add(1).ok_or(Error::ArithmeticOverflow)?;
             spend
                 .amount
-                .checked_add(1)
+                .checked_add(N0_SPEND_FEE)
                 .ok_or(Error::ArithmeticOverflow)?;
             None
         }
@@ -293,8 +296,8 @@ fn prepare<'a>(
                 return Err(Error::RecoveryCommitmentMismatch);
             }
             if intent.fee_payer != Some(subject)
-                || intent.exact_fee != 2
-                || begin.completion_fee != 3
+                || intent.exact_fee != N0_RECOVERY_BEGIN_FEE
+                || begin.completion_fee != N0_RECOVERY_COMPLETE_FEE
             {
                 return Err(Error::FeeMismatch);
             }
@@ -310,30 +313,14 @@ fn prepare<'a>(
                 .ok_or(Error::ArithmeticOverflow)?;
             context
                 .height
-                .checked_add(20)
+                .checked_add(N0_RECOVERY_DELAY_BLOCKS)
                 .ok_or(Error::ArithmeticOverflow)?;
             validate_configuration(&begin.next_payment_policy, &begin.next_recovery_descriptor)?;
             if begin.next_recovery_descriptor.recovery_version != next_version {
                 return Err(Error::InvalidPolicy);
             }
-            if recovery_commitment(
-                &intent.context.chain_id,
-                subject,
-                &begin.next_recovery_descriptor,
-            )? != begin.next_recovery_commitment
-            {
-                return Err(Error::RecoveryCommitmentMismatch);
-            }
-            let digest = target_digest(
-                subject,
-                next_epoch,
-                &begin.next_payment_policy,
-                &begin.next_recovery_descriptor,
-                begin.next_recovery_commitment,
-            )?;
-            if digest != begin.target_digest {
-                return Err(Error::RecoveryTargetMismatch);
-            }
+            check_begin_bindings(&intent.context.chain_id, subject, next_epoch, begin)?;
+            let digest = begin.target_digest;
             Some(Target {
                 subject,
                 payment: &begin.next_payment_policy,
@@ -357,7 +344,7 @@ fn prepare<'a>(
     })
 }
 
-fn input_limits(canonical_bytes: usize, witnesses: &WitnessSet) -> Result<(), Error> {
+pub(crate) fn input_limits(canonical_bytes: usize, witnesses: &WitnessSet) -> Result<(), Error> {
     let count = witnesses
         .authorization
         .len()
@@ -503,7 +490,7 @@ fn run_jobs(jobs: &[Job<'_>], ordinary_message: &[u8]) -> Result<(), Error> {
 }
 
 /// Checks CREATE, SPEND and RECOVERY_BEGIN authorization. RECOVERY_COMPLETE
-/// remains unsupported here until the pending-record transition is implemented.
+/// is handled by apply using the accepted pending record, not this snapshot API.
 /// No caller-supplied validity flags or verifier callbacks are accepted.
 pub fn verify_authorization(
     context: &VerificationContext,
@@ -531,6 +518,39 @@ pub fn verify_authorization(
         binding: prepared.binding,
         signature_checks: jobs.len(),
     })
+}
+
+/// Shared preflight used by the reducer before balance accounting and signatures.
+pub(crate) fn preflight(
+    context: &VerificationContext,
+    current: Option<&AuthoritySnapshot>,
+    canonical: &CanonicalIntent,
+) -> Result<(), Error> {
+    prepare(context, current, canonical).map(|_| ())
+}
+
+pub(crate) fn check_begin_bindings(
+    chain_id: &[u8; 32],
+    subject: SubjectId,
+    next_epoch: u64,
+    begin: &RecoveryBegin,
+) -> Result<(), Error> {
+    if recovery_commitment(chain_id, subject, &begin.next_recovery_descriptor)?
+        != begin.next_recovery_commitment
+    {
+        return Err(Error::RecoveryCommitmentMismatch);
+    }
+    if target_digest(
+        subject,
+        next_epoch,
+        &begin.next_payment_policy,
+        &begin.next_recovery_descriptor,
+        begin.next_recovery_commitment,
+    )? != begin.target_digest
+    {
+        return Err(Error::RecoveryTargetMismatch);
+    }
+    Ok(())
 }
 
 /// Validates bootstrap configuration and every genesis PoP against a caller's

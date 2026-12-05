@@ -107,7 +107,12 @@ def main():
                 policy_example = "\n".join(line for line in policy_example.splitlines() if not line.startswith("//!"))
                 policy_example = policy_example.split("\nfn main()", 1)[0]
                 program += "\nmod policy_probe {\n" + policy_example + "\n}\n"
+                transition_example = (ROOT / "crates/sdk/examples/transitions.rs").read_text()
+                transition_example = "\n".join(line for line in transition_example.splitlines() if not line.startswith("//!"))
+                transition_example = transition_example.split("\nfn main()", 1)[0]
+                program += "\nmod transition_probe {\n" + transition_example + "\n}\n"
                 fixture_path = json.dumps(str(ROOT / "crates/policy/tests/fixtures"), ensure_ascii=False)
+                program = program.replace('    exercise_encoding()', f'    transition_probe::exercise_transitions(std::path::Path::new({fixture_path})).unwrap();\n    exercise_encoding()', 1)
                 program = program.replace('    exercise_encoding()', f'    policy_probe::exercise_authorization(std::path::Path::new({fixture_path})).unwrap();\n    exercise_encoding()', 1)
                 program = program.replace('    exercise_encoding()', '    exercise_verification();\n    exercise_encoding()', 1)
                 program += "\nfn exercise_verification() {\n"
@@ -192,13 +197,14 @@ fn exercise_signing() {
                 "encoding_example_executed": True,
                 "both_suites_verified_without_signing_requirement": "verify" in active,
                 "policy_authorization_without_signing_requirement": "verify" in active,
+                "local_transitions_without_signing_requirement": "verify" in active,
                 "signing_roundtrip_executed": "signing" in active,
             })
 
     output = ROOT / "artifacts" / "sdk-feature-matrix" / "results.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps({
-        "scope": "SDK packaging, canonical encoding, real signature primitives, policy authorization on synthetic trusted snapshots and compile-time boundaries; no ledger execution",
+        "scope": "SDK packaging, encoding, real signatures, policy authorization, pure local ledger transitions and compile-time boundaries; no independent interpreter or distributed finality",
         "toolchain": env["RUSTUP_TOOLCHAIN"],
         "sdk_manifest_sha256": hashlib.sha256(sdk_manifest.read_bytes()).hexdigest(),
         "profiles": results,

@@ -2,7 +2,7 @@
 
 **One entry point. Only the capabilities your application needs.**
 
-The lightweight Rust facade for Aevotum's shared authorization components. The current preview provides canonical encoding, domain-separated identifiers, and real ML-DSA-65 / SLH-DSA-SHA2-192s signature primitives. N0 participant thresholds and registration authorization are also available. Ledger execution, agreement workflows and RPC adapters are under development.
+The lightweight Rust facade for Aevotum's shared authorization components. The current preview provides canonical encoding, domain-separated identifiers, and real ML-DSA-65 / SLH-DSA-SHA2-192s signature primitives. N0 participant thresholds and registration authorization are also available. Pure local CREATE / SPEND / RECOVERY_BEGIN / RECOVERY_COMPLETE transitions are available. Independent replay tooling, agreement workflows and RPC adapters are under development.
 
 ## Add it to an application
 
@@ -28,7 +28,7 @@ fn main() {
 | Selection | Public surface | Current behavior |
 |---|---|---|
 | No default or optional features | `core` and SDK metadata | Canonical encoding and SHA3-384 IDs through `aevotum-core`; no network or storage runtime |
-| `verify` · default | `verify_signature`, `verify_intent_signature`, `CryptoError`, `policy`, `evidence` | Real signatures, member AND / thresholds and registration authorization; evidence workflows remain under development |
+| `verify` · default | `verify_signature`, `verify_intent_signature`, `CryptoError`, `policy`, `evidence` | Real signatures, authorization, registration and local ledger transitions; evidence workflows remain under development |
 | `signing` | `signing` | Key generation, seed import/export, deterministic and randomized signing; excludes Vault storage |
 | `agreements` | `agreements`, plus `verify` | Reserves the agreement API namespace |
 | `client` | `client` | Reserves the RPC namespace; currently adds no network runtime |
@@ -50,8 +50,8 @@ message for the signature provider.
 A canonical message is format-checked, not authorized. The decoder rejects
 unsupported versions, unknown fields and suites, duplicate fields,
 nonminimal encoding, unordered sets and oversized inputs. It does not check
-signatures, current balances, epochs or nonces. Policy authorization is available separately through `policy`; ledger execution
-remains under development.
+signatures, current balances, epochs or nonces. Policy authorization and pure ledger transitions are available separately
+through `policy`.
 
 `to_diagnostic_json()` displays the full canonical field map: unsigned integers
 are decimal strings, byte strings are `{"bytes":"hex"}`, and map keys are
@@ -151,9 +151,10 @@ digest and verifies every bootstrap PoP; it does not initialize balances.
 A successful call constructs an immutable `AuthorizedIntent`. Its `recheck`
 method checks current context, validity, existence, policy, epoch and the
 relevant nonce before execution. Recovery checks use `recovery_seq` independently
-of payment nonce. Balance sufficiency, reserved fees, atomic writes and recovery
-completion belong to the forthcoming reducer; RECOVERY_COMPLETE returns
-`UNSUPPORTED_OPERATION` through this authorization-only API.
+of payment nonce. Balance sufficiency, reserved fees and atomic next-state
+construction are checked by `apply`. RECOVERY_COMPLETE uses the ledger's accepted
+pending record through `apply`; the snapshot-only authorization API continues
+to return `UNSUPPORTED_OPERATION` for completion.
 
 Witness arrays are sorted by `(role, participant_id, suite, key_id)`. Use
 `core::encode_witnesses` / `decode_witnesses` for the canonical envelope. At most
@@ -174,6 +175,50 @@ The example has an explicit synthetic trust anchor and exercises complete and
 incomplete double signatures, a bad extra component, registration PoPs and
 stale-capability rejection. The external-consumer matrix runs this same example
 under every configuration containing `verify` and checks the dependency graph.
+
+## Pure local ledger transitions
+
+Initialize `policy::LedgerState::from_genesis(&verified_genesis, &registry)` after
+`verify_genesis` has checked the explicit trust anchor and every bootstrap PoP.
+`Registry::n0_v1()` identifies the fixed two-suite registry. State fields are
+private; `account`, `accounts`, `chain`, `height` and `fee_pool` provide immutable
+views. There is no unchecked snapshot-import constructor.
+
+`policy::apply(&state, &canonical, &witnesses, height, &registry)` returns a
+`Transition` containing the complete `next_state`, intent ID and signature cost.
+It reads current authorization on every call. `apply_encoded` first bounds and
+decodes the intent and witness envelopes. On any failure, the input state stays
+unchanged; the caller commits only a successful returned state.
+
+CREATE installs a zero-balance account. SPEND charges 1 and increments only the
+sender's payment nonce. BEGIN charges 2, reserves 3, consumes the independent
+recovery sequence and locks the complete next-generation target. Pending
+accounts accept incoming funds while rejecting outgoing payments and another
+BEGIN. After 20 local heights, COMPLETE installs the stored target, consumes
+only the reserved 3, increments the epoch, and preserves both monotonic
+sequences. The supply invariant is balances + reserves + fee pool = 1,000,000.
+
+Advance the host height with `advance_height(&state, to_height)`. The u128 input
+allows explicit rejection above u64::MAX; repeated and decreasing heights also
+fail. `apply` requires the supplied height to match that stored host height.
+Completion can be relayed without signatures because its authority comes from
+the previously accepted pending record. Changing its references, target or fee,
+completing early, or completing twice fails atomically.
+
+These are local library transitions. The host owns event ordering, persistence
+and per-height attempt budgets (4 MiB, 64 operations, 1,024 signature checks),
+including rejected attempts. Aggregate admission, a persistent executor and
+independent semantic replay have separate delivery gates. No network, clock,
+storage adapter or signer is needed by the reducer or default SDK.
+
+```bash
+python3 scripts/dev.py cargo run --locked -p aevotum-sdk \
+  --example transitions --no-default-features --features verify
+```
+
+The synthetic example exercises frozen-target recovery, incoming funds, early
+and duplicate completion, old-key rejection and exact final balances. All SDK
+profiles containing `verify` execute it in an external consumer.
 
 ## License
 

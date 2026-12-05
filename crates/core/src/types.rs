@@ -9,6 +9,12 @@ pub const MAX_PARTICIPANTS: usize = 8;
 pub const MAX_KEYS_PER_PARTICIPANT: usize = 2;
 pub const MAX_OPERATION_BYTES: usize = 1_048_576;
 pub const MAX_WITNESSES: usize = 48;
+pub const MAX_SUBJECTS: usize = 2;
+pub const N0_TOTAL_SUPPLY: u64 = 1_000_000;
+pub const N0_SPEND_FEE: u64 = 1;
+pub const N0_RECOVERY_BEGIN_FEE: u64 = 2;
+pub const N0_RECOVERY_COMPLETE_FEE: u64 = 3;
+pub const N0_RECOVERY_DELAY_BLOCKS: u64 = 20;
 pub const SIGNING_CONTEXT: &[u8] = b"AEVOTUM/N0/v1";
 pub const KEY_POP_CONTEXT: &[u8] = b"AEVOTUM/KEY_POP/v1";
 

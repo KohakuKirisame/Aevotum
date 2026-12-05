@@ -13,18 +13,22 @@ errors! {
     ResourceLimit => ("limits", "RESOURCE_LIMIT"),
     MalformedEncoding => ("decode", "MALFORMED_ENCODING"),
     NoncanonicalEncoding => ("decode", "NONCANONICAL_ENCODING"),
+    UnsupportedVersion => ("envelope", "UNSUPPORTED_VERSION"),
     UnsupportedOperation => ("envelope", "UNSUPPORTED_OPERATION"),
     WrongDomain => ("envelope", "WRONG_DOMAIN"),
     WrongContext => ("envelope", "WRONG_CONTEXT"),
     RegistryMismatch => ("envelope", "REGISTRY_MISMATCH"),
     InvalidValidityRange => ("envelope", "INVALID_VALIDITY_RANGE"),
+    InvalidHeight => ("state", "INVALID_HEIGHT"),
     SubjectExists => ("state", "SUBJECT_EXISTS"),
     UnknownSubject => ("state", "UNKNOWN_SUBJECT"),
     InvalidState => ("state", "INVALID_STATE"),
     AuthorizationRefMismatch => ("state", "AUTHORIZATION_REF_MISMATCH"),
     AccountFrozen => ("state", "ACCOUNT_FROZEN"),
     AlreadyPending => ("state", "ALREADY_PENDING"),
+    NoPendingRecovery => ("state", "NO_PENDING_RECOVERY"),
     StaleEpoch => ("state", "STALE_EPOCH"),
+    RecoveryTooEarly => ("state", "RECOVERY_TOO_EARLY"),
     NotYetValid => ("state", "NOT_YET_VALID"),
     Expired => ("state", "EXPIRED"),
     ReplayedNonce => ("state", "REPLAYED_NONCE"),
@@ -36,6 +40,7 @@ errors! {
     InvalidAmount => ("accounting", "INVALID_AMOUNT"),
     FeeMismatch => ("accounting", "FEE_MISMATCH"),
     ArithmeticOverflow => ("accounting", "ARITHMETIC_OVERFLOW"),
+    InsufficientBalance => ("accounting", "INSUFFICIENT_BALANCE"),
     UnknownSuite => ("structure", "UNKNOWN_SUITE"),
     InvalidPolicy => ("structure", "INVALID_POLICY"),
     DuplicateParticipant => ("structure", "DUPLICATE_PARTICIPANT"),
@@ -77,3 +82,11 @@ impl fmt::Display for Error {
     }
 }
 impl std::error::Error for Error {}
+
+impl Error {
+    /// Declaration order follows the N0 rejection table. Used only when bounded
+    /// independent preflight checks discover defects in multiple stages.
+    pub(crate) fn precedence(self) -> usize {
+        self as usize
+    }
+}

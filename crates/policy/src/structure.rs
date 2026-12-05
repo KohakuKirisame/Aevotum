@@ -35,7 +35,7 @@ pub fn validate_configuration(
     let policy = &recovery.recovery_policy;
     if policy.threshold != 2
         || policy.participants.len() != 3
-        || recovery.delay_blocks != 20
+        || recovery.delay_blocks != N0_RECOVERY_DELAY_BLOCKS
         || recovery.target_constraint != 1
         || policy.participants.iter().any(|p| {
             p.all_of.len() != 2

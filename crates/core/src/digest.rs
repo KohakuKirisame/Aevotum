@@ -147,16 +147,24 @@ fn genesis_value(config: &GenesisConfig) -> Result<Value, Error> {
         uint(4_194_304u64),
         uint(64u8),
         uint(1_024u64),
-        uint(2u8),
+        uint(MAX_SUBJECTS as u64),
     ]);
     Ok(record(vec![
         uint(1u8),
         bytes(&config.chain_id),
         registry_value(),
         limits,
-        Value::Array(vec![uint(0u8), uint(1u8), uint(2u8), uint(3u8)]),
-        uint(1_000_000u64),
-        record(vec![create_value(&config.bootstrap)?, uint(1_000_000u64)]),
+        Value::Array(vec![
+            uint(0u8),
+            uint(N0_SPEND_FEE),
+            uint(N0_RECOVERY_BEGIN_FEE),
+            uint(N0_RECOVERY_COMPLETE_FEE),
+        ]),
+        uint(N0_TOTAL_SUPPLY),
+        record(vec![
+            create_value(&config.bootstrap)?,
+            uint(N0_TOTAL_SUPPLY),
+        ]),
     ]))
 }
 

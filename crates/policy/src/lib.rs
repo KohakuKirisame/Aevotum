@@ -1,13 +1,18 @@
-//! N0 policy authorization against an explicitly trusted state snapshot.
-//! Every submitted component and all target-key PoPs must verify. This crate
-//! does not authenticate imported state, execute balances, or establish finality.
+//! N0 authorization and deterministic local ledger transitions.
+//! Every required component verifies before an atomic next state is returned.
+//! Imported state authentication and distributed finality are separate concerns.
 
 mod authorization;
 mod error;
+mod ledger;
 mod structure;
 use aevotum_core::*;
 pub use authorization::{AuthorizedIntent, VerifiedGenesis, verify_authorization, verify_genesis};
 pub use error::Error;
+pub use ledger::{
+    Account, LedgerState, PendingRecovery, Registry, Transition, advance_height, apply,
+    apply_encoded,
+};
 pub use structure::{validate_configuration, validate_policy};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

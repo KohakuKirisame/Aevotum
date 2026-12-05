@@ -17,9 +17,11 @@ fn main() -> ExitCode {
             );
             println!("Stage: {}", aevotum_sdk::IMPLEMENTATION_STAGE);
             println!(
-                "Implemented: canonical encoding, domain-separated IDs, real signatures, policy authorization and SDK feature boundaries."
+                "Implemented: canonical encoding, domain-separated IDs, real signatures, authorization, pure local transitions and SDK feature boundaries."
             );
-            println!("Next: balance accounting and recovery state transitions.");
+            println!(
+                "Next: bounded models, independent semantic replay and local execution adapters."
+            );
         }
         [command, action, path] if command == "intent" && action == "inspect" => {
             if let Err(error) = inspect(path) {

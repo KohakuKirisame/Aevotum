@@ -16,7 +16,7 @@
 ---
 
 > **Project stage · Research preview**  
-> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. Recovery execution and the settlement network are under development.
+> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The SDK also executes deterministic local payments and frozen-target recovery. Independent replay tooling and the settlement network are under development.
 
 ## The long game
 
@@ -75,7 +75,7 @@ Aevotum starts with long-term asset control and reaches into a broader question:
 
 | Component | Role | Current stage |
 |---|---|---|
-| **Aevotum SDK** | A lightweight entry point for application developers, with opt-in functionality. | Encoding, signatures, member AND / thresholds, and registration authorization |
+| **Aevotum SDK** | A lightweight entry point for application developers, with opt-in functionality. | Encoding, signatures, authorization and pure local ledger transitions |
 | **Aevotum Vault** | Offline authorization, long-term custody, and recovery tooling. | Component scaffold |
 | **Aevotum Security Scanner** | Evidence-based discovery of cryptographic dependencies and migration obstacles. | Component scaffold |
 | **Aevotum Network** | A settlement and authorization layer for ordered, verifiable state transitions. | Component scaffold |
@@ -115,6 +115,10 @@ python3 scripts/dev.py cargo run --locked -p aevotum-sdk \
 python3 scripts/dev.py cargo run --locked -p aevotum-sdk \
   --example authorization --no-default-features --features verify
 
+# Run a synthetic payment and recovery sequence using the offline SDK.
+python3 scripts/dev.py cargo run --locked -p aevotum-sdk \
+  --example transitions --no-default-features --features verify
+
 # Run license checks, formatting, Clippy, tests, and the SDK feature matrix.
 python3 scripts/check.py
 ```
@@ -134,7 +138,7 @@ features = ["verify", "agreements"]
 
 | Feature | Purpose |
 |---|---|
-| `verify` · default | Real signatures, policy authorization and registration checks; evidence namespace. |
+| `verify` · default | Real signatures, authorization and local transitions; evidence namespace. |
 | `signing` | Key generation and signing with caller-supplied entropy; no Vault storage. |
 | `agreements` | The agreement namespace; also enables `verify`. |
 | `client` | The optional client namespace, reserved for future RPC adapters. |
@@ -146,8 +150,16 @@ counts distinct participants toward the threshold. It verifies all submitted
 components, including those beyond the threshold, and every new key's
 operation-bound proof of possession. An `AuthorizedIntent` binds the immutable
 intent and relevant epoch, policy and nonce; its `recheck` method detects stale
-authorization against current caller-trusted state. Balance accounting, atomic
-state transitions and recovery completion remain under development.
+authorization against current caller-trusted state. The reducer reads its current
+derived ledger state, verifies authorization, and returns a complete next state.
+BEGIN reserves the completion fee and freezes its target; pending accounts can
+receive funds but cannot spend. COMPLETE installs only the accepted target and
+charges only the reserve. Any failed operation leaves its input state unchanged.
+
+Ledger state starts from explicitly trusted, verified genesis. Local height and
+operation order are supplied by the host; no wall clock, network or secret store
+is read by the reducer. These library transitions do not establish distributed
+finality or provide an independent replay implementation.
 
 ## Engineering for trust
 

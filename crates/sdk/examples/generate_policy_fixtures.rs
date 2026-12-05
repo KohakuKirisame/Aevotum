@@ -3,9 +3,9 @@
 use aevotum_sdk::{core::*, signing::SecretKey};
 use std::{fs, io::Write, path::Path};
 
-type Keys = Vec<SecretKey>;
+pub(crate) type Keys = Vec<SecretKey>;
 
-fn configuration(base: u8, version: u64) -> (Policy, RecoveryDescriptor, Keys) {
+pub(crate) fn configuration(base: u8, version: u64) -> (Policy, RecoveryDescriptor, Keys) {
     let mut keys = Vec::new();
     let mut make = |suite: Suite, label: u8| {
         // PUBLIC SYNTHETIC seed; no generated or user secret is written to disk.
@@ -56,7 +56,12 @@ fn configuration(base: u8, version: u64) -> (Policy, RecoveryDescriptor, Keys) {
     (payment, recovery, keys)
 }
 
-fn create(chain: &[u8; 32], salt: u8, payment: &Policy, recovery: &RecoveryDescriptor) -> Create {
+pub(crate) fn create(
+    chain: &[u8; 32],
+    salt: u8,
+    payment: &Policy,
+    recovery: &RecoveryDescriptor,
+) -> Create {
     let subject_id = subject_id(chain, &[salt; 32], payment).unwrap();
     Create {
         subject_id,
@@ -67,7 +72,7 @@ fn create(chain: &[u8; 32], salt: u8, payment: &Policy, recovery: &RecoveryDescr
     }
 }
 
-fn pops(
+pub(crate) fn pops(
     chain: &ChainContext,
     subject: SubjectId,
     operation: Digest,
@@ -111,7 +116,7 @@ fn pops(
     (result, first.unwrap())
 }
 
-fn ordinary(canonical: &CanonicalIntent, policy: &Policy, keys: &Keys) -> Vec<Witness> {
+pub(crate) fn ordinary(canonical: &CanonicalIntent, policy: &Policy, keys: &Keys) -> Vec<Witness> {
     policy
         .participants
         .iter()
@@ -135,7 +140,7 @@ fn ordinary(canonical: &CanonicalIntent, policy: &Policy, keys: &Keys) -> Vec<Wi
         .collect()
 }
 
-fn save(directory: &Path, name: &str, data: &[u8]) {
+pub(crate) fn save(directory: &Path, name: &str, data: &[u8]) {
     fs::File::create_new(directory.join(name))
         .unwrap()
         .write_all(data)

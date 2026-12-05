@@ -30,5 +30,13 @@ required-features = ["verify", "signing"]
 name = "authorization"
 required-features = ["verify"]
 
+[[example]]
+name = "generate_transition_fixtures"
+required-features = ["verify", "signing"]
+
+[[example]]
+name = "transitions"
+required-features = ["verify"]
+
 [lints]
 workspace = true

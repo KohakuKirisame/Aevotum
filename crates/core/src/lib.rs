@@ -25,4 +25,4 @@ pub use witnesses::{decode_witnesses, encode_witnesses, validate_witness_structu
 pub const PROJECT_NAME: &str = "Aevotum";
 
 /// The current repository capability level.
-pub const IMPLEMENTATION_STAGE: &str = "policy-authorization";
+pub const IMPLEMENTATION_STAGE: &str = "local-state-transitions";
