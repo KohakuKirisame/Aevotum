@@ -16,7 +16,7 @@
 ---
 
 > **Project stage · Research preview**  
-> Canonical encoding, SHA3-384 identifiers, ML-DSA-65 and SLH-DSA-SHA2-192s signing and signature verification are available through the SDK. Policy authorization, recovery execution and the settlement network are under development.
+> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. Recovery execution and the settlement network are under development.
 
 ## The long game
 
@@ -75,7 +75,7 @@ Aevotum starts with long-term asset control and reaches into a broader question:
 
 | Component | Role | Current stage |
 |---|---|---|
-| **Aevotum SDK** | A lightweight entry point for application developers, with opt-in functionality. | Canonical encoding, identifiers and real signature primitives available |
+| **Aevotum SDK** | A lightweight entry point for application developers, with opt-in functionality. | Encoding, signatures, member AND / thresholds, and registration authorization |
 | **Aevotum Vault** | Offline authorization, long-term custody, and recovery tooling. | Component scaffold |
 | **Aevotum Security Scanner** | Evidence-based discovery of cryptographic dependencies and migration obstacles. | Component scaffold |
 | **Aevotum Network** | A settlement and authorization layer for ordered, verifiable state transitions. | Component scaffold |
@@ -111,6 +111,10 @@ python3 scripts/dev.py cargo run --locked -p aevotum-sdk \
 python3 scripts/dev.py cargo run --locked -p aevotum-sdk \
   --example encoding --no-default-features
 
+# Verify synthetic registration and 2-of-3 recovery authorization without signing.
+python3 scripts/dev.py cargo run --locked -p aevotum-sdk \
+  --example authorization --no-default-features --features verify
+
 # Run license checks, formatting, Clippy, tests, and the SDK feature matrix.
 python3 scripts/check.py
 ```
@@ -130,12 +134,20 @@ features = ["verify", "agreements"]
 
 | Feature | Purpose |
 |---|---|
-| `verify` · default | Real signature verification, plus policy and evidence namespaces. |
+| `verify` · default | Real signatures, policy authorization and registration checks; evidence namespace. |
 | `signing` | Key generation and signing with caller-supplied entropy; no Vault storage. |
 | `agreements` | The agreement namespace; also enables `verify`. |
 | `client` | The optional client namespace, reserved for future RPC adapters. |
 
 The always-available `core` entry point provides bounded encoding, decoding and domain-separated IDs. A canonical message establishes format validity; it does not establish authorization or ledger acceptance. The SDK does not depend on the complete node, Vault application, Scanner, or CLI. See the [SDK guide](crates/sdk/README.md) for API usage and build profiles.
+
+Policy verification checks each participant's complete AND of signatures and
+counts distinct participants toward the threshold. It verifies all submitted
+components, including those beyond the threshold, and every new key's
+operation-bound proof of possession. An `AuthorizedIntent` binds the immutable
+intent and relevant epoch, policy and nonce; its `recheck` method detects stale
+authorization against current caller-trusted state. Balance accounting, atomic
+state transitions and recovery completion remain under development.
 
 ## Engineering for trust
 

@@ -7,6 +7,8 @@ pub const MAX_CONTAINER_ITEMS: usize = 128;
 pub const MAX_DECODED_ITEMS: usize = 4_096;
 pub const MAX_PARTICIPANTS: usize = 8;
 pub const MAX_KEYS_PER_PARTICIPANT: usize = 2;
+pub const MAX_OPERATION_BYTES: usize = 1_048_576;
+pub const MAX_WITNESSES: usize = 48;
 pub const SIGNING_CONTEXT: &[u8] = b"AEVOTUM/N0/v1";
 pub const KEY_POP_CONTEXT: &[u8] = b"AEVOTUM/KEY_POP/v1";
 
@@ -54,6 +56,8 @@ pub enum Error {
     InvalidPolicy,
     DuplicateParticipant,
     DuplicateKey,
+    DuplicateWitness,
+    InvalidSignatureLength,
 }
 
 impl Error {
@@ -70,6 +74,8 @@ impl Error {
             Self::InvalidPolicy => "INVALID_POLICY",
             Self::DuplicateParticipant => "DUPLICATE_PARTICIPANT",
             Self::DuplicateKey => "DUPLICATE_KEY",
+            Self::DuplicateWitness => "DUPLICATE_WITNESS",
+            Self::InvalidSignatureLength => "INVALID_SIGNATURE_LENGTH",
         }
     }
 }
@@ -138,7 +144,7 @@ impl TryFrom<u64> for Purpose {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[repr(u8)]
 pub enum AuthorityPurpose {
     Spend = 1,
@@ -287,4 +293,26 @@ pub struct KeyPop {
     pub target_role: AuthorityPurpose,
     pub participant_id: [u8; 32],
     pub key: KeyRequirement,
+}
+
+/// A signature component. Its public key is resolved from the target policy.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Witness {
+    pub role: AuthorityPurpose,
+    pub participant_id: [u8; 32],
+    pub suite: Suite,
+    pub key_id: KeyId,
+    pub signature: Vec<u8>,
+}
+
+impl Witness {
+    pub fn sort_key(&self) -> (AuthorityPurpose, [u8; 32], Suite, KeyId) {
+        (self.role, self.participant_id, self.suite, self.key_id)
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WitnessSet {
+    pub authorization: Vec<Witness>,
+    pub key_pop: Vec<Witness>,
 }

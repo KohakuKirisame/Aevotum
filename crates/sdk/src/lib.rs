@@ -1,12 +1,12 @@
 //! A single entry point for Aevotum application developers.
 //!
 //! The facade exposes canonical encoding, identifiers and real signature
-//! primitives. Policy authorization, agreements, and RPC operations are under
-//! development.
+//! primitives and N0 policy authorization. Ledger transitions, agreements and
+//! RPC operations are under development.
 //!
 //! # Features
 //!
-//! - `verify` (default): signature verification plus policy/evidence namespaces.
+//! - `verify` (default): signature and policy authorization; evidence namespace.
 //! - `signing`: real signature providers and caller-supplied entropy, without Vault storage.
 //! - `agreements`: an agreement namespace; also enables `verify`.
 //! - `client`: a namespace reserved for optional network client adapters.

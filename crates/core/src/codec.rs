@@ -186,7 +186,9 @@ fn parse_key(value: &Value) -> Result<KeyRequirement, Error> {
     })
 }
 
-fn check_policy(policy: &Policy) -> Result<(), Error> {
+/// Checks bounded policy shape, ordering and claimed-ID uniqueness only.
+/// Key-ID derivation, profile restrictions and authorization belong to policy.
+pub fn validate_policy_structure(policy: &Policy) -> Result<(), Error> {
     if policy.policy_version != 1 {
         return Err(Error::UnsupportedVersion);
     }
@@ -195,6 +197,14 @@ fn check_policy(policy: &Policy) -> Result<(), Error> {
     }
     if policy.threshold == 0 || usize::from(policy.threshold) > policy.participants.len() {
         return Err(Error::InvalidPolicy);
+    }
+    for (index, participant) in policy.participants.iter().enumerate() {
+        if policy.participants[..index]
+            .iter()
+            .any(|prior| prior.participant_id == participant.participant_id)
+        {
+            return Err(Error::DuplicateParticipant);
+        }
     }
     let mut previous = None;
     let mut keys = Vec::new();
@@ -238,7 +248,7 @@ pub fn encode_policy(policy: &Policy) -> Result<Vec<u8>, Error> {
 }
 
 pub(crate) fn policy_value(policy: &Policy) -> Result<Value, Error> {
-    check_policy(policy)?;
+    validate_policy_structure(policy)?;
     let participants = policy
         .participants
         .iter()
@@ -284,7 +294,7 @@ fn parse_policy(value: &Value) -> Result<Policy, Error> {
         threshold: small_number(f[2])?,
         participants,
     };
-    check_policy(&policy)?;
+    validate_policy_structure(&policy)?;
     Ok(policy)
 }
 

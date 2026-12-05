@@ -22,5 +22,13 @@ aevotum-crypto = { workspace = true, optional = true }
 aevotum-policy = { workspace = true, optional = true }
 aevotum-evidence = { workspace = true, optional = true }
 
+[[example]]
+name = "generate_policy_fixtures"
+required-features = ["verify", "signing"]
+
+[[example]]
+name = "authorization"
+required-features = ["verify"]
+
 [lints]
 workspace = true

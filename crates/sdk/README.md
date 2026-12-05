@@ -2,7 +2,7 @@
 
 **One entry point. Only the capabilities your application needs.**
 
-The lightweight Rust facade for Aevotum's shared authorization components. The current preview provides canonical encoding, domain-separated identifiers, and real ML-DSA-65 / SLH-DSA-SHA2-192s signature primitives. Policy authorization, agreement workflows and RPC adapters are under development.
+The lightweight Rust facade for Aevotum's shared authorization components. The current preview provides canonical encoding, domain-separated identifiers, and real ML-DSA-65 / SLH-DSA-SHA2-192s signature primitives. N0 participant thresholds and registration authorization are also available. Ledger execution, agreement workflows and RPC adapters are under development.
 
 ## Add it to an application
 
@@ -28,7 +28,7 @@ fn main() {
 | Selection | Public surface | Current behavior |
 |---|---|---|
 | No default or optional features | `core` and SDK metadata | Canonical encoding and SHA3-384 IDs through `aevotum-core`; no network or storage runtime |
-| `verify` · default | `verify_signature`, `verify_intent_signature`, `CryptoError`, `policy`, `evidence` | Both real signature suites; policy/evidence workflows remain under development |
+| `verify` · default | `verify_signature`, `verify_intent_signature`, `CryptoError`, `policy`, `evidence` | Real signatures, member AND / thresholds and registration authorization; evidence workflows remain under development |
 | `signing` | `signing` | Key generation, seed import/export, deterministic and randomized signing; excludes Vault storage |
 | `agreements` | `agreements`, plus `verify` | Reserves the agreement API namespace |
 | `client` | `client` | Reserves the RPC namespace; currently adds no network runtime |
@@ -50,8 +50,8 @@ message for the signature provider.
 A canonical message is format-checked, not authorized. The decoder rejects
 unsupported versions, unknown fields and suites, duplicate fields,
 nonminimal encoding, unordered sets and oversized inputs. It does not check
-signatures, current balances, epochs or nonces. The preview has no successful
-authorization API.
+signatures, current balances, epochs or nonces. Policy authorization is available separately through `policy`; ledger execution
+remains under development.
 
 `to_diagnostic_json()` displays the full canonical field map: unsigned integers
 are decimal strings, byte strings are `{"bytes":"hex"}`, and map keys are
@@ -123,6 +123,57 @@ state update follows from a valid primitive signature. Public regression tests
 and the external-consumer matrix exercise both suites and rejection paths;
 the matrix also verifies that the default SDK excludes OS entropy adapters,
 network/storage runtimes and product applications.
+
+## Policy authorization and registration
+
+The default `verify` feature exposes `policy::validate_policy`,
+`policy::validate_configuration`, `policy::verify_genesis` and
+`policy::verify_authorization`. No `signing` feature is needed to verify a
+CREATE, SPEND or RECOVERY_BEGIN request. `validate_policy` checks a policy
+definition; a successful authorization requires real witnesses.
+
+Each participant must satisfy every required algorithm. Only distinct complete
+participants count toward the threshold, and all submitted signatures must
+verify even after enough participants have been counted. N0 recovery requires
+2-of-3 participants, each with ML-DSA-65 AND SLH-DSA-SHA2-192s, a 20-block delay,
+and keys separate from the payment policy. Registration and recovery targets
+require fresh, operation-bound proofs for every target key, including all
+three recovery participants.
+
+`verify_authorization` takes a `VerificationContext`, an optional
+`AuthoritySnapshot`, a `CanonicalIntent` and a `core::WitnessSet`. The context
+contains the trusted chain/genesis/registry, current height, registered subjects
+and remaining verification budget. The snapshot must come from an authenticated
+or replayed source chosen by the caller. Imported state does not become trusted
+because its fields parse. `verify_genesis` requires an explicit expected genesis
+digest and verifies every bootstrap PoP; it does not initialize balances.
+
+A successful call constructs an immutable `AuthorizedIntent`. Its `recheck`
+method checks current context, validity, existence, policy, epoch and the
+relevant nonce before execution. Recovery checks use `recovery_seq` independently
+of payment nonce. Balance sufficiency, reserved fees, atomic writes and recovery
+completion belong to the forthcoming reducer; RECOVERY_COMPLETE returns
+`UNSUPPORTED_OPERATION` through this authorization-only API.
+
+Witness arrays are sorted by `(role, participant_id, suite, key_id)`. Use
+`core::encode_witnesses` / `decode_witnesses` for the canonical envelope. At most
+48 components and 1 MiB for intent plus witnesses are accepted. Duplicate,
+unknown, incomplete and oversized witnesses fail before signature evaluation.
+Errors expose stable `stage()` and `code()` values. Callers must reserve the full
+reported signature cost across operations; the checker has no implicit ledger
+or mutable budget.
+
+Run the public synthetic example without a signing capability:
+
+```bash
+python3 scripts/dev.py cargo run --locked -p aevotum-sdk \
+  --example authorization --no-default-features --features verify
+```
+
+The example has an explicit synthetic trust anchor and exercises complete and
+incomplete double signatures, a bad extra component, registration PoPs and
+stale-capability rejection. The external-consumer matrix runs this same example
+under every configuration containing `verify` and checks the dependency graph.
 
 ## License
 

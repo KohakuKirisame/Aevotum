@@ -35,7 +35,11 @@ pub fn validate_cbor(input: &[u8]) -> Result<(), Error> {
 }
 
 pub(crate) fn decode(input: &[u8]) -> Result<Value, Error> {
-    if input.len() > MAX_INTENT_BYTES {
+    decode_bounded(input, MAX_INTENT_BYTES)
+}
+
+pub(crate) fn decode_bounded(input: &[u8], maximum: usize) -> Result<Value, Error> {
+    if input.len() > maximum {
         return Err(Error::ResourceLimit);
     }
     let mut decoder = Decoder::new(input);

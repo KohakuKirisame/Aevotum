@@ -1,1 +1,41 @@
-//! Participant thresholds and deterministic authorization transitions. No acceptance path is implemented yet.
+//! N0 policy authorization against an explicitly trusted state snapshot.
+//! Every submitted component and all target-key PoPs must verify. This crate
+//! does not authenticate imported state, execute balances, or establish finality.
+
+mod authorization;
+mod error;
+mod structure;
+use aevotum_core::*;
+pub use authorization::{AuthorizedIntent, VerifiedGenesis, verify_authorization, verify_genesis};
+pub use error::Error;
+pub use structure::{validate_configuration, validate_policy};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AuthorityStatus {
+    Active,
+    RecoveryPending,
+}
+
+/// Caller-trusted input, not a verified-state capability. Authenticate or replay
+/// external state before supplying it here. No balances are represented in W04.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AuthoritySnapshot {
+    pub subject_id: SubjectId,
+    pub auth_epoch: u64,
+    pub payment_policy: Policy,
+    pub recovery_descriptor: RecoveryDescriptor,
+    pub recovery_commitment: Digest,
+    pub spend_nonce: u64,
+    pub recovery_seq: u64,
+    pub status: AuthorityStatus,
+}
+
+/// Explicit trust and resource inputs. A host must reserve the returned
+/// signature cost across operations; this object does not maintain a ledger.
+#[derive(Clone, Debug)]
+pub struct VerificationContext {
+    pub chain: ChainContext,
+    pub height: u64,
+    pub registered_subjects: Vec<SubjectId>,
+    pub remaining_signature_checks: usize,
+}
