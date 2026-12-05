@@ -1,0 +1,29 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/core",
+    "crates/crypto",
+    "crates/policy",
+    "crates/evidence",
+    "crates/scanner",
+    "crates/vault",
+    "crates/node",
+    "crates/cli",
+]
+default-members = ["crates/cli"]
+
+[workspace.package]
+version = "0.1.0-dev"
+edition = "2024"
+rust-version = "1.100"
+authors = ["KohakuKirisame <f.cao@students.uu.nl>"]
+publish = false
+
+[workspace.dependencies]
+aevotum-core = { path = "crates/core" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = "warn"

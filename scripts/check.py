@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Validate the repository structure and run the pinned Rust quality checks."""
+
+import argparse
+import re
+import subprocess
+import tomllib
+
+from dev import ROOT, run_tool
+
+
+def static_checks():
+    manifest = tomllib.loads((ROOT / "Cargo.toml").read_text())
+    seen = set()
+    for member in manifest["workspace"]["members"]:
+        path = ROOT / member
+        package = tomllib.loads((path / "Cargo.toml").read_text())["package"]
+        if package["name"] in seen:
+            raise SystemExit(f"Duplicate package name: {package['name']}")
+        seen.add(package["name"])
+        if not any((path / "src" / name).is_file() for name in ("lib.rs", "main.rs")):
+            raise SystemExit(f"Missing crate source: {member}")
+    for relative in ("README.md", "AGENTS.md", "docs/plans/first-90-days.md"):
+        text = (ROOT / relative).read_text()
+        if len(re.findall(r"^```", text, re.MULTILINE)) % 2:
+            raise SystemExit(f"Unclosed code fence: {relative}")
+        for target in re.findall(r"\]\(([^)]+)\)", text):
+            if "://" in target or target.startswith("#"):
+                continue
+            file_part = target.split("#", 1)[0]
+            if file_part and not (ROOT / relative).parent.joinpath(file_part).exists():
+                raise SystemExit(f"Missing link in {relative}: {target}")
+    if (ROOT / ".git").exists():
+        subprocess.run(["git", "diff", "--check"], cwd=ROOT, check=True)
+        subprocess.run(["git", "diff", "--cached", "--check"], cwd=ROOT, check=True)
+    print(f"Static checks passed ({len(seen)} workspace crates).", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--static-only", action="store_true")
+    args = parser.parse_args()
+    static_checks()
+    if args.static_only:
+        return
+    commands = [
+        ["fmt", "--all", "--", "--check"],
+        ["clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings"],
+        ["test", "--workspace", "--locked"],
+    ]
+    for command in commands:
+        print("cargo " + " ".join(command), flush=True)
+        result = run_tool("cargo", command)
+        if result:
+            raise SystemExit(result)
+
+
+if __name__ == "__main__":
+    main()
