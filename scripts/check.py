@@ -25,7 +25,7 @@ def static_checks():
         seen.add(package["name"])
         if not any((path / "src" / name).is_file() for name in ("lib.rs", "main.rs")):
             raise SystemExit(f"Missing crate source: {member}")
-    for relative in ("README.md", "CONTRIBUTING.md", "crates/sdk/README.md", "crates/vault/README.md", "assets/brand/README.md"):
+    for relative in ("README.md", "CONTRIBUTING.md", "crates/sdk/README.md", "crates/vault/README.md", "crates/evidence/tests/fixtures/reports/README.md", "assets/brand/README.md"):
         text = (ROOT / relative).read_text()
         if len(re.findall(r"^```", text, re.MULTILINE)) % 2:
             raise SystemExit(f"Unclosed code fence: {relative}")
@@ -69,6 +69,9 @@ def main():
                            cwd=directory, check=True)
     else:
         print("Integrated Vault demo requires Unix PTY support. Reproduce with scripts/demo_recovery.py on Unix.")
+    with tempfile.TemporaryDirectory(prefix="aevotum-report-check-") as directory:
+        subprocess.run([sys.executable, str(ROOT / "scripts/preview_reports.py"), "--output", "reports"],
+                       cwd=directory, check=True)
 
 
 if __name__ == "__main__":

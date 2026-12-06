@@ -304,3 +304,74 @@ fn endpoint_text_is_bounded_canonical_and_exact() {
         );
     }
 }
+
+#[test]
+fn preview_binds_exact_input_and_preserves_unsigned_height_precision_on_rejection() {
+    let (log, context) = journal(vec![]);
+    let data = export(&log, context.trusted_genesis).unwrap();
+    let ok = VerificationReport::verify(data.bytes(), context);
+    assert_eq!(ok.as_of_height(), Some(0));
+    assert!(ok.checks().all(|(_, v)| v == CheckStatus::Passed));
+    let expected = ExpectedEndpoint {
+        height: u64::MAX,
+        ..context.expected_endpoint
+    };
+    let failed = VerificationReport::from_input(
+        ReportInput::Bytes(data.bytes()),
+        &context.trusted_genesis.to_string(),
+        &expected.to_string(),
+    );
+    assert_eq!(failed.result().unwrap_err().code, "ENDPOINT_MISMATCH");
+    assert_eq!(ok.input_digest(), failed.input_digest());
+    assert!(
+        failed
+            .to_json()
+            .contains(r#""height":"18446744073709551615""#)
+    );
+    assert!(failed.as_of_height().is_none());
+    let other = VerificationReport::verify(&data.bytes()[1..], context);
+    assert_ne!(other.input_digest(), ok.input_digest());
+    assert_eq!(
+        other
+            .checks()
+            .find(|(k, _)| *k == "authorization")
+            .unwrap()
+            .1,
+        CheckStatus::NotEvaluated
+    );
+}
+
+#[test]
+fn preview_rejects_unadmitted_inputs_and_invalid_external_context_without_echo() {
+    for (input, code) in [
+        (ReportInput::TooLarge, "LIMIT"),
+        (ReportInput::Unavailable, "INPUT_UNAVAILABLE"),
+    ] {
+        let rejected = VerificationReport::from_input(
+            input,
+            "untrusted private string",
+            "untrusted private string",
+        );
+        assert_eq!(rejected.result().unwrap_err().code, code);
+        assert!(rejected.input_digest().is_none());
+        assert!(!rejected.to_json().contains("private"));
+    }
+    let (_, context) = journal(vec![]);
+    let admitted = VerificationReport::from_input(
+        ReportInput::Bytes(b""),
+        "not an anchor",
+        &context.expected_endpoint.to_string(),
+    );
+    assert_eq!(admitted.result().unwrap_err().code, "INVALID_ANCHOR");
+    assert!(admitted.input_digest().is_some());
+    let invalid = VerificationContext {
+        expected_endpoint: ExpectedEndpoint {
+            event_count: 1025,
+            ..context.expected_endpoint
+        },
+        ..context
+    };
+    let failed = VerificationReport::verify(b"bounded", invalid);
+    assert_eq!(failed.result().unwrap_err().code, "INVALID_EXPECTATION");
+    assert!(failed.to_json().contains(r#""expected_endpoint":null"#));
+}

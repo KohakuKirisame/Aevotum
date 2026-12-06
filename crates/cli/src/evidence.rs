@@ -18,6 +18,19 @@ pub(super) fn run(args: &[String]) -> Result<ExitCode> {
             publish(path, bundle.bytes(), None)?;
             println!("{{\"evidence_profile\":\"local-replay-v1\",\"execution_profile\":\"local\",\"outcome\":\"exported\",\"trusted_genesis\":\"{}\",\"endpoint\":\"{}\",\"endpoint_source\":\"verified_local_journal\",\"bundle_bytes\":\"{}\"}}", trusted, bundle.endpoint(), bundle.bytes().len());
         }
+        ["report-schema"] => print!("{}", evidence::VERIFICATION_REPORT_SCHEMA),
+        ["report", bundle, context @ ..] if context.len() <= 2 => {
+            let raw = aevotum_vault::files::read_exchange(Path::new(bundle), evidence::MAX_BUNDLE_BYTES);
+            let input = match &raw {
+                Ok(bytes) => evidence::ReportInput::Bytes(bytes),
+                Err(aevotum_vault::Error::Limit) => evidence::ReportInput::TooLarge,
+                Err(_) => evidence::ReportInput::Unavailable,
+            };
+            let report = evidence::VerificationReport::from_input(input,
+                context.first().copied().unwrap_or(""), context.get(1).copied().unwrap_or(""));
+            println!("{}", report.to_json());
+            if report.result().is_err() { return Ok(ExitCode::from(2)); }
+        }
         ["verify", bundle, trusted, endpoint] => {
             let trusted_genesis = anchor(trusted)?;
             let expected_endpoint = match endpoint.parse::<ExpectedEndpoint>() {
@@ -30,7 +43,7 @@ pub(super) fn run(args: &[String]) -> Result<ExitCode> {
                 Err(error) => { println!("{}", error.to_json()); return Ok(ExitCode::from(2)); }
             }
         }
-        _ => return Err("usage: aevotum evidence export|verify (see --help); verification requires an external trusted genesis AND expected endpoint".into()),
+        _ => return Err("usage: aevotum evidence export|verify|report|report-schema (see --help); verification requires an external trusted genesis AND expected endpoint".into()),
     }
     Ok(ExitCode::SUCCESS)
 }

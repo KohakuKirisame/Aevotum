@@ -15,8 +15,8 @@
 
 ---
 
-> **Project stage · Research preview**  
-> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The local executor runs payments and frozen-target recovery with resource budgets, an in-memory Store and journals that a fresh process can replay. A local Python reference independently checks protocol semantics using shared signature providers. Offline evidence bundles require an explicit trusted genesis and expected endpoint. The local Security Scanner imports bounded manifests or verified evidence, reports four scoped risk classes, and compares deterministic inventories. The Vault CLI backs up individual keys and exchanges reviewed signatures between offline members. The settlement network is under development.
+> **Project stage · N0 Preview**  
+> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The local executor runs payments and frozen-target recovery with resource budgets, an in-memory Store and journals that a fresh process can replay. A local Python reference independently checks protocol semantics using shared signature providers. Offline evidence bundles require an explicit trusted genesis and expected endpoint. The local Security Scanner imports bounded manifests or verified evidence, reports four scoped risk classes, and compares deterministic inventories. The Vault CLI backs up individual keys and exchanges reviewed signatures between offline members. The SDK and CLI export a versioned VerificationReport for offline consumers. [N0 Preview reports](#n0-preview-reports) · [Project website](https://kohakukirisame.github.io/Aevotum-website/)
 
 ## The long game
 
@@ -124,6 +124,9 @@ python3 scripts/recovery_demo.py --output .local/recovery-demo
 
 # Export synthetic evidence and verify it against producer-recorded endpoints.
 python3 scripts/evidence_demo.py --output .local/evidence-demo
+
+# Generate the frozen N0 Preview reports and their reproducible input bundles.
+python3 scripts/preview_reports.py --output .local/n0-preview
 
 # Produce synthetic security inventories and compare their findings.
 python3 scripts/scanner_demo.py --output .local/scanner-demo
@@ -262,6 +265,29 @@ A local acceptance run verified nine histories up to 1,024 events in fresh
 processes with network access denied, compared all bundle bytes and reports to
 independent Python, and rejected 33 altered or incomplete bundles. Signature
 providers remain shared; this does not establish a second cryptographic implementation.
+
+### N0 Preview reports
+
+Run `python3 scripts/preview_reports.py --output .local/n0-preview` to reproduce
+six public examples. Compare `matched.json` and `mismatched.json`. Both identify
+the same input bytes and trusted genesis. An external endpoint at height 31
+verifies the recovery. Changing the expected height to 32 yields
+`endpoint/ENDPOINT_MISMATCH` and a null verified height.
+
+```text
+aevotum evidence report <bundle> <trusted-genesis-hex> <count:height:execution-digest>
+aevotum evidence report-schema
+```
+
+`verification-report-v1` identifies the bounded input, the caller's anchor and
+expected endpoint, eight verification checks and their outcome. A successful
+report includes the as-of height and terminal state commitments. A rejection
+gives a stage, code, optional event index and cause. Heights and counts are
+decimal strings. Offline freshness is `unknown`, and the execution profile is
+`local`. The SDK exposes the same report through its default `verify` feature.
+See the [machine-readable schema](crates/evidence/schema/verification-report-v1.json),
+[consumer fixtures](crates/evidence/tests/fixtures/reports/README.md) and
+[SDK guide](crates/sdk/README.md#versioned-verificationreport).
 
 ### Inspect local security observations
 

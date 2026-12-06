@@ -1,0 +1,37 @@
+{
+  "report_profile": "verification-report-v1",
+  "evidence_profile": "local-replay-v1",
+  "execution_profile": "local",
+  "signature_scope": "genesis_and_accepted_operations",
+  "input_bytes": "283379",
+  "input_digest": "29e5611f1957b59dc22d05d5713eef4d846edc6d46bc45a2071f7f99743f255861577b242dc03925ebc9ddb3364acaa6",
+  "trusted_genesis": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "expected_endpoint": {
+    "event_count": "18",
+    "height": "31",
+    "execution_digest": "dd5d8afd1aacabc73255a0cf476833463a0b59688fed468363264e2e8f3e8687043b86e7a422eb193818f6c49feb88f5"
+  },
+  "outcome": "rejected",
+  "as_of_height": null,
+  "freshness": "unknown",
+  "distributed_finality": "not_applicable",
+  "checks": {
+    "format": "not_evaluated",
+    "trust_anchor": "failed",
+    "genesis": "not_evaluated",
+    "signatures": "not_evaluated",
+    "authorization": "not_evaluated",
+    "replay": "not_evaluated",
+    "completeness": "not_evaluated",
+    "endpoint": "not_evaluated"
+  },
+  "terminal": null,
+  "initial_state_digest": null,
+  "counts": null,
+  "error": {
+    "stage": "trust",
+    "code": "TRUST_ANCHOR_MISMATCH",
+    "event_index": null,
+    "cause": null
+  }
+}

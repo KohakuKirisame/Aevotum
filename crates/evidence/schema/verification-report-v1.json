@@ -1,0 +1,308 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Aevotum VerificationReport v1",
+  "type": "object",
+  "required": [
+    "report_profile",
+    "evidence_profile",
+    "execution_profile",
+    "signature_scope",
+    "input_bytes",
+    "input_digest",
+    "trusted_genesis",
+    "expected_endpoint",
+    "outcome",
+    "as_of_height",
+    "freshness",
+    "distributed_finality",
+    "checks",
+    "terminal",
+    "initial_state_digest",
+    "counts",
+    "error"
+  ],
+  "properties": {
+    "report_profile": {"const": "verification-report-v1"},
+    "evidence_profile": {"const": "local-replay-v1"},
+    "execution_profile": {"const": "local"},
+    "signature_scope": {"const": "genesis_and_accepted_operations"},
+    "input_bytes": {"anyOf": [{"$ref": "#/$defs/u64"}, {"type": "null"}]},
+    "input_digest": {"anyOf": [{"$ref": "#/$defs/digest"}, {"type": "null"}]},
+    "trusted_genesis": {"anyOf": [{"$ref": "#/$defs/digest"}, {"type": "null"}]},
+    "expected_endpoint": {"anyOf": [{"$ref": "#/$defs/endpoint"}, {"type": "null"}]},
+    "outcome": {"enum": ["verified", "rejected"]},
+    "as_of_height": {"anyOf": [{"$ref": "#/$defs/u64"}, {"type": "null"}]},
+    "freshness": {"const": "unknown"},
+    "distributed_finality": {"const": "not_applicable"},
+    "checks": {"$ref": "#/$defs/checks"},
+    "terminal": {"anyOf": [{"$ref": "#/$defs/terminal"}, {"type": "null"}]},
+    "initial_state_digest": {"anyOf": [{"$ref": "#/$defs/digest"}, {"type": "null"}]},
+    "counts": {"anyOf": [{"$ref": "#/$defs/counts"}, {"type": "null"}]},
+    "error": {"anyOf": [{"$ref": "#/$defs/error"}, {"type": "null"}]}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "u64": {
+      "type": "string",
+      "maxLength": 20,
+      "pattern": "^(?:0|[1-9][0-9]{0,18}|1[0-7][0-9]{18}|18[0-3][0-9]{17}|184[0-3][0-9]{16}|1844[0-5][0-9]{15}|18446[0-6][0-9]{14}|184467[0-3][0-9]{13}|1844674[0-3][0-9]{12}|184467440[0-6][0-9]{10}|1844674407[0-2][0-9]{9}|18446744073[0-6][0-9]{8}|1844674407370[0-8][0-9]{6}|18446744073709[0-4][0-9]{5}|184467440737095[0-4][0-9]{4}|18446744073709550[0-9]{3}|18446744073709551[0-5][0-9]{2}|1844674407370955160[0-9]|1844674407370955161[0-4]|18446744073709551615)$",
+      "not": {"pattern": "[^0-9]"}
+    },
+    "digest": {"type": "string", "minLength": 96, "maxLength": 96, "pattern": "^[0-9a-f]{96}$"},
+    "eventCount": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]{0,2}|10[01][0-9]|102[0-4])$",
+      "not": {"pattern": "[^0-9]"}
+    },
+    "endpoint": {
+      "type": "object",
+      "required": ["event_count", "height", "execution_digest"],
+      "properties": {
+        "event_count": {"$ref": "#/$defs/eventCount"},
+        "height": {"$ref": "#/$defs/u64"},
+        "execution_digest": {"$ref": "#/$defs/digest"}
+      },
+      "additionalProperties": false
+    },
+    "terminal": {
+      "type": "object",
+      "required": ["event_count", "height", "budget", "state_digest", "execution_digest", "event_head"],
+      "properties": {
+        "event_count": {"$ref": "#/$defs/eventCount"},
+        "height": {"$ref": "#/$defs/u64"},
+        "budget": {
+          "type": "object",
+          "required": ["bytes", "operations", "signature_slots"],
+          "properties": {
+            "bytes": {"$ref": "#/$defs/u64"},
+            "operations": {"$ref": "#/$defs/u64"},
+            "signature_slots": {"$ref": "#/$defs/u64"}
+          },
+          "additionalProperties": false
+        },
+        "state_digest": {"$ref": "#/$defs/digest"},
+        "execution_digest": {"$ref": "#/$defs/digest"},
+        "event_head": {"$ref": "#/$defs/digest"}
+      },
+      "additionalProperties": false
+    },
+    "counts": {
+      "type": "object",
+      "required": ["accepted_operations", "rejected_operations", "height_events", "successful_signature_checks"],
+      "properties": {
+        "accepted_operations": {"$ref": "#/$defs/u64"},
+        "rejected_operations": {"$ref": "#/$defs/u64"},
+        "height_events": {"$ref": "#/$defs/u64"},
+        "successful_signature_checks": {"$ref": "#/$defs/u64"}
+      },
+      "additionalProperties": false
+    },
+    "checks": {
+      "type": "object",
+      "required": [
+        "format",
+        "trust_anchor",
+        "genesis",
+        "signatures",
+        "authorization",
+        "replay",
+        "completeness",
+        "endpoint"
+      ],
+      "properties": {
+        "format": {"enum": ["passed", "failed", "not_evaluated"]},
+        "trust_anchor": {"enum": ["passed", "failed", "not_evaluated"]},
+        "genesis": {"enum": ["passed", "failed", "not_evaluated"]},
+        "signatures": {"enum": ["passed", "failed", "not_evaluated"]},
+        "authorization": {"enum": ["passed", "failed", "not_evaluated"]},
+        "replay": {"enum": ["passed", "failed", "not_evaluated"]},
+        "completeness": {"enum": ["passed", "failed", "not_evaluated"]},
+        "endpoint": {"enum": ["passed", "failed", "not_evaluated"]}
+      },
+      "additionalProperties": false
+    },
+    "error": {
+      "type": "object",
+      "required": ["stage", "code", "event_index", "cause"],
+      "properties": {
+        "stage": {"enum": ["format", "trust", "genesis", "replay", "completeness", "endpoint"]},
+        "code": {"type": "string"},
+        "event_index": {"anyOf": [{"$ref": "#/$defs/u64"}, {"type": "null"}]},
+        "cause": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]}
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "stage": {"const": "format"},
+            "code": {
+              "enum": [
+                "INPUT_UNAVAILABLE",
+                "LIMIT",
+                "MALFORMED",
+                "UNSUPPORTED_PROFILE",
+                "UNSUPPORTED_VERSION",
+                "CONTEXT_MISMATCH",
+                "LOG_FORMAT",
+                "GENESIS_FORMAT"
+              ]
+            }
+          }
+        },
+        {
+          "properties": {"stage": {"const": "trust"}, "code": {"enum": ["INVALID_ANCHOR", "TRUST_ANCHOR_MISMATCH"]}}
+        },
+        {"properties": {"stage": {"const": "genesis"}, "code": {"enum": ["GENESIS_REJECTED"]}}},
+        {
+          "properties": {
+            "stage": {"const": "replay"},
+            "code": {
+              "enum": [
+                "EXECUTION_ERROR",
+                "EVENT_MISMATCH",
+                "TERMINAL_MISMATCH",
+                "CONTEXT_MISMATCH",
+                "INITIAL_STATE_MISMATCH"
+              ]
+            }
+          }
+        },
+        {"properties": {"stage": {"const": "completeness"}, "code": {"enum": ["INSUFFICIENT_HISTORY"]}}},
+        {
+          "properties": {"stage": {"const": "endpoint"}, "code": {"enum": ["INVALID_EXPECTATION", "ENDPOINT_MISMATCH"]}}
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"input_digest": {"type": "null"}}},
+      "then": {"properties": {"input_bytes": {"type": "null"}}},
+      "else": {"properties": {"input_bytes": {"$ref": "#/$defs/u64"}}}
+    },
+    {
+      "if": {"properties": {"outcome": {"const": "verified"}}},
+      "then": {
+        "properties": {
+          "input_bytes": {"$ref": "#/$defs/u64"},
+          "input_digest": {"$ref": "#/$defs/digest"},
+          "trusted_genesis": {"$ref": "#/$defs/digest"},
+          "expected_endpoint": {"$ref": "#/$defs/endpoint"},
+          "as_of_height": {"$ref": "#/$defs/u64"},
+          "checks": {
+            "type": "object",
+            "required": [
+              "format",
+              "trust_anchor",
+              "genesis",
+              "signatures",
+              "authorization",
+              "replay",
+              "completeness",
+              "endpoint"
+            ],
+            "properties": {
+              "format": {"const": "passed"},
+              "trust_anchor": {"const": "passed"},
+              "genesis": {"const": "passed"},
+              "signatures": {"const": "passed"},
+              "authorization": {"const": "passed"},
+              "replay": {"const": "passed"},
+              "completeness": {"const": "passed"},
+              "endpoint": {"const": "passed"}
+            },
+            "additionalProperties": false
+          },
+          "terminal": {"$ref": "#/$defs/terminal"},
+          "initial_state_digest": {"$ref": "#/$defs/digest"},
+          "counts": {"$ref": "#/$defs/counts"},
+          "error": {"type": "null"}
+        }
+      },
+      "else": {
+        "properties": {
+          "as_of_height": {"type": "null"},
+          "terminal": {"type": "null"},
+          "initial_state_digest": {"type": "null"},
+          "counts": {"type": "null"},
+          "error": {"$ref": "#/$defs/error"}
+        }
+      }
+    },
+    {
+      "if": {"properties": {"error": {"type": "object", "properties": {"stage": {"const": "format"}}}}},
+      "then": {
+        "properties": {
+          "checks": {
+            "properties": {"format": {"const": "failed"}},
+            "additionalProperties": {"enum": ["passed", "not_evaluated"]}
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"error": {"type": "object", "properties": {"stage": {"const": "trust"}}}}},
+      "then": {
+        "properties": {
+          "checks": {
+            "properties": {"trust_anchor": {"const": "failed"}},
+            "additionalProperties": {"enum": ["passed", "not_evaluated"]}
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"error": {"type": "object", "properties": {"stage": {"const": "genesis"}}}}},
+      "then": {
+        "properties": {
+          "checks": {
+            "properties": {"genesis": {"const": "failed"}},
+            "additionalProperties": {"enum": ["passed", "not_evaluated"]}
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"error": {"type": "object", "properties": {"stage": {"const": "replay"}}}}},
+      "then": {
+        "properties": {
+          "checks": {
+            "properties": {"replay": {"const": "failed"}},
+            "additionalProperties": {"enum": ["passed", "not_evaluated"]}
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"error": {"type": "object", "properties": {"stage": {"const": "completeness"}}}}},
+      "then": {
+        "properties": {
+          "checks": {
+            "properties": {"completeness": {"const": "failed"}},
+            "additionalProperties": {"enum": ["passed", "not_evaluated"]}
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"error": {"type": "object", "properties": {"stage": {"const": "endpoint"}}}}},
+      "then": {
+        "properties": {
+          "checks": {
+            "properties": {"endpoint": {"const": "failed"}},
+            "additionalProperties": {"enum": ["passed", "not_evaluated"]}
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"input_digest": {"type": "null"}}},
+      "then": {
+        "properties": {
+          "outcome": {"const": "rejected"},
+          "error": {"properties": {"code": {"enum": ["INPUT_UNAVAILABLE", "LIMIT"]}}}
+        }
+      }
+    }
+  ]
+}

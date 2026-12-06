@@ -8,6 +8,10 @@ use aevotum_policy::{
 };
 use std::{fmt, str::FromStr};
 mod report;
+pub use report::contract::{
+    CheckStatus, ReportInput, VERIFICATION_REPORT_PROFILE, VERIFICATION_REPORT_SCHEMA,
+    VerificationReport,
+};
 pub use report::{Error, Report};
 
 pub const PROFILE: &str = "local-replay-v1";
@@ -66,24 +70,27 @@ impl FromStr for ExpectedEndpoint {
         if event_count > local_log::MAX_LOG_EVENTS as u64 {
             return Err(invalid());
         }
-        let hex = parts[2];
-        if hex.len() != 96
-            || !hex
-                .bytes()
-                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-        {
-            return Err(invalid());
-        }
-        let mut bytes = [0; 48];
-        for (i, byte) in bytes.iter_mut().enumerate() {
-            *byte = u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).map_err(|_| invalid())?;
-        }
         Ok(Self {
             event_count,
             height,
-            execution_digest: Digest::from_bytes(bytes),
+            execution_digest: parse_digest(parts[2]).ok_or_else(invalid)?,
         })
     }
+}
+
+fn parse_digest(hex: &str) -> Option<Digest> {
+    if hex.len() != 96
+        || !hex
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    {
+        return None;
+    }
+    let mut bytes = [0; 48];
+    for (i, byte) in bytes.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).ok()?;
+    }
+    Some(Digest::from_bytes(bytes))
 }
 
 /// No implicit trust defaults and no optional endpoint verification mode.

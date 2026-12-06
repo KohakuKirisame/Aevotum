@@ -323,3 +323,32 @@ it does not label rejected signatures as valid. Every report marks latest state
 as not established and distributed finality as not applicable. A self-consistent
 old history requires its own historical endpoint; it fails against the expected
 newer history. This API performs no fetching, decompression or wall-clock lookup.
+
+## Versioned VerificationReport
+
+```rust
+use aevotum_sdk::evidence::{VerificationContext, VerificationReport};
+
+fn report_json(bundle: &[u8], context: VerificationContext) -> String {
+    VerificationReport::verify(bundle, context).to_json()
+}
+```
+
+With `verify` enabled, `evidence::VERIFICATION_REPORT_SCHEMA` contains the exact
+[JSON Schema](../evidence/schema/verification-report-v1.json) embedded in the
+CLI. `VerificationReport::from_input` also handles a file adapter's admission
+error and external context supplied as text. `checks()` returns each stage and
+its typed status. Use `evidence::verify` for operations requiring checked state.
+
+The 96-character lowercase `input_digest` is SHA3-384 of the ASCII domain
+`AEVOTUM/REPORT_INPUT/v1`, one zero byte, and the complete admitted file.
+`trusted_genesis` is the caller's genesis digest. The expected endpoint includes
+an event count, height and execution digest from the caller's own record.
+Unadmitted files have null input length and digest. Invalid external values
+appear as null. A failed report exposes a structured reason; terminal values
+are available only on success. A `not_evaluated` stage carries no positive
+claim. Freshness remains `unknown` for every offline result.
+
+The earlier `VerifiedEvidence::report()` and `evidence verify` interfaces
+continue to emit `local-replay-report-v1`. Reproduce the portable positives and
+negatives with `python3 scripts/preview_reports.py --output .local/n0-preview`.

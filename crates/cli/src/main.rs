@@ -113,6 +113,10 @@ fn print_help() {
     println!(
         "       aevotum vault keygen <chain> <genesis> <subject> <spend|recovery> <epoch> <participant> <suite> <new-keypack>"
     );
+    println!(
+        "       aevotum evidence report <bundle> <trusted-genesis-hex> <count:height:execution-digest>"
+    );
+    println!("       aevotum evidence report-schema");
     println!("       aevotum vault backup|import <keypack> <new-keypack>");
     println!(
         "       aevotum vault prove <intent> <evidence> <genesis> <endpoint> <keypack> <new-pop>"

@@ -75,6 +75,7 @@ version = "0.1.0-dev"
 dependencies = [
  "aevotum-core",
  "aevotum-policy",
+ "sha3",
 ]
 
 [[package]]

@@ -74,6 +74,19 @@ pub fn exercise_evidence(directory: &Path) -> Result<(), Box<dyn std::error::Err
         evidence::verify(exported.bytes(), wrong).unwrap_err().code,
         "ENDPOINT_MISMATCH"
     );
+    let report = evidence::VerificationReport::verify(
+        exported.bytes(),
+        evidence::VerificationContext {
+            trusted_genesis: trusted,
+            expected_endpoint: endpoint,
+        },
+    );
+    let rejected = evidence::VerificationReport::verify(exported.bytes(), wrong);
+    assert_eq!(report.as_of_height(), Some(endpoint.height));
+    assert_eq!(report.input_digest(), rejected.input_digest());
+    assert_eq!(rejected.result().unwrap_err().code, "ENDPOINT_MISMATCH");
+    assert!(rejected.as_of_height().is_none());
+    assert!(evidence::VERIFICATION_REPORT_SCHEMA.contains(evidence::VERIFICATION_REPORT_PROFILE));
     println!("{}", verified.report().to_json());
     Ok(())
 }

@@ -1,3 +1,4 @@
+pub(crate) mod contract;
 use super::*;
 
 const NAMES: [&str; 8] = [
@@ -115,7 +116,7 @@ impl Error {
         }
         result
     }
-    pub fn to_json(&self) -> String {
+    fn reason_json(&self) -> String {
         let index = self
             .event_index
             .map_or("null".into(), |n| format!("\"{n}\""));
@@ -124,12 +125,15 @@ impl Error {
             .as_ref()
             .map_or("null".into(), |c| format!("{c:?}"));
         format!(
-            "{{{PREFIX},\"outcome\":\"rejected\",\"checks\":{},\"as_of_height\":null,\"terminal\":null,\"error\":{{\"stage\":\"{}\",\"code\":\"{}\",\"event_index\":{},\"cause\":{}}}}}",
+            r#"{{"stage":"{}","code":"{}","event_index":{index},"cause":{cause}}}"#,
+            self.stage, self.code
+        )
+    }
+    pub fn to_json(&self) -> String {
+        format!(
+            r#"{{{PREFIX},"outcome":"rejected","checks":{},"as_of_height":null,"terminal":null,"error":{}}}"#,
             checks(self.checks),
-            self.stage,
-            self.code,
-            index,
-            cause
+            self.reason_json()
         )
     }
 }
