@@ -146,6 +146,10 @@ class Exercise:
         self.terminal_runs.append({"operation": label, **record})
 
     def provision(self):
+        self.enroll()
+        self.prepare_recovery(self.inputs / "begin.cbor")
+
+    def enroll(self):
         staging = self.private / "fixture"
         source_keys = self.private / "source-keys"
         public_keys = self.private / "public-registration"
@@ -212,8 +216,11 @@ class Exercise:
         self.before = endpoint(self.pre)
         self.evidence = self.public / "before.evidence"
         self.cli_result("evidence", "export", self.log, self.evidence, TRUSTED)
+
+    def prepare_recovery(self, intent):
+        self.begin_intent = intent
         self.request = self.public / "recovery.avreq"
-        self.cli_result("vault", "request", self.inputs / "begin.cbor", self.inputs / "begin-pops.cbor",
+        self.cli_result("vault", "request", self.begin_intent, self.inputs / "begin-pops.cbor",
                         self.evidence, TRUSTED, self.before, self.request)
 
     def fresh_signer(self, name, request, expected_endpoint, labels):
@@ -252,7 +259,7 @@ class Exercise:
                           [f"member-{i}-suite-1", f"member-{i}-suite-2"]) for i in [1, 2]]
         self.witnesses = self.public / "begin-witnesses.cbor"
         self.cli_result("vault", "assemble", self.request, TRUSTED, self.before, self.witnesses, *self.responses)
-        pending = self.snapshot("local", "submit", self.log, self.inputs / "begin.cbor", self.witnesses, TRUSTED)
+        pending = self.snapshot("local", "submit", self.log, self.begin_intent, self.witnesses, TRUSTED)
         event = pending["events"][-1]
         assert event["result"]["signature_checks"] == "11" and event["result"]["outcome"] == "accept"
         account = next(a for a in pending["state"]["accounts"] if a["status"] == "RECOVERY_PENDING")

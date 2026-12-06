@@ -131,7 +131,10 @@ python3 scripts/scanner_demo.py --output .local/scanner-demo
 # Restore two logical signers from encrypted backups and submit a synthetic recovery.
 python3 scripts/vault_demo.py --output .local/vault-demo
 
-# Run license checks, formatting, Clippy, tests, and the SDK feature matrix.
+# Run the integrated recovery and its fault controls from a new directory (Unix).
+python3 scripts/demo_recovery.py --output .local/integrated-recovery
+
+# Run license checks, formatting, Clippy, tests, the SDK matrix and the Unix recovery demo.
 python3 scripts/check.py
 ```
 
@@ -323,6 +326,39 @@ encrypted backup restoration in new processes, completion after 20 local
 heights, payment under the new authority and offline evidence verification.
 It automates operator input on one machine. Follow the [Vault CLI guide](crates/vault/README.md)
 for the manual file exchange and the Argon2id import limits.
+
+### Run the integrated recovery
+
+```bash
+python3 scripts/demo_recovery.py --output .local/integrated-recovery
+```
+
+At local height 10 the Scanner finds a single-family payment policy in an
+authenticated account history. The SDK takes the selected subject, proposed
+recovery, target proofs, trusted genesis and producer-recorded endpoint. It checks
+the current authorization reference and all seven target proofs before handing
+the exact canonical bytes to Vault. Two logical members on one Unix host restore
+their key backups in separate processes, review the request and sign via the
+normal terminal prompts. N0 accepts the recovery, completes it at height 30 and
+accepts a payment under the new authority at 31. Rust replays the final evidence
+in a fresh process. The demo drives the prompts with a pseudoterminal.
+
+Look in `scan-before/report/inventory.json` for the observation,
+`sdk-begin.cbor` for the signer input and `vault/` for the public responses.
+Each directory in `histories/` contains its producer-recorded `context.json`,
+journal, bundle and Rust report. `results.json` links the handoffs and records
+the expected stage and code for each control. The synthetic payment key can
+authorize an ordinary spend. Its signature alone cannot authorize recovery.
+The two orderings in `pay-first` and `begin-first` use the same signed operations.
+The cases also cover mixed members, wrong signature domain, replays, an
+incorrect genesis, an older bundle, a stale checkpoint and a substituted receipt.
+
+The default SDK's [recovery preparation example](crates/sdk/examples/prepare_recovery.rs)
+needs only `verify`. The control generator runs as a separate test example.
+For a release-mode measurement on fixed public fixture keys and canonical bytes,
+run `python3 scripts/dev.py cargo run --release --locked -p aevotum-sdk --features signing --example signature_cost`.
+It prints raw signing, verification and invalid-signature verification times
+for each sample, in nanoseconds.
 
 ## Engineering for trust
 

@@ -2,9 +2,11 @@
 """Validate the repository structure and run the pinned Rust quality checks."""
 
 import argparse
+import os
 import re
 import subprocess
 import sys
+import tempfile
 import tomllib
 
 from dev import ROOT, run_tool
@@ -61,6 +63,12 @@ def main():
         if result:
             raise SystemExit(result)
     subprocess.run([sys.executable, str(ROOT / "scripts/check_sdk_features.py")], cwd=ROOT, check=True)
+    if os.name == "posix":
+        with tempfile.TemporaryDirectory(prefix="aevotum-workflow-check-") as directory:
+            subprocess.run([sys.executable, str(ROOT / "scripts/demo_recovery.py"), "--output", "demo"],
+                           cwd=directory, check=True)
+    else:
+        print("Integrated Vault demo requires Unix PTY support. Reproduce with scripts/demo_recovery.py on Unix.")
 
 
 if __name__ == "__main__":

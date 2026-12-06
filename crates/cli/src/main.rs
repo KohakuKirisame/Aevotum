@@ -60,7 +60,9 @@ fn main() -> ExitCode {
             println!(
                 "Implemented: canonical encoding, domain-separated IDs, real signatures, authorization, budgeted local execution, offline evidence, security inventory and offline Vault signing with encrypted backups."
             );
-            println!("Next: four-component workflow integration. Execution profile: local.");
+            println!(
+                "Integrated recovery demo: python3 scripts/demo_recovery.py --output .local/integrated-recovery. Execution profile: local."
+            );
         }
         [command, action, path] if command == "intent" && action == "inspect" => {
             if let Err(error) = inspect(path) {

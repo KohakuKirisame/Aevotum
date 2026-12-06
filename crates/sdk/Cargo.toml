@@ -47,5 +47,17 @@ test = true
 name = "evidence"
 required-features = ["verify"]
 
+[[example]]
+name = "prepare_recovery"
+required-features = ["verify"]
+
+[[example]]
+name = "recovery_cases"
+required-features = ["verify", "signing"]
+
+[[example]]
+name = "signature_cost"
+required-features = ["verify", "signing"]
+
 [lints]
 workspace = true
