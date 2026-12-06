@@ -149,7 +149,7 @@ def main():
         subprocess.run(show, cwd=cwd, env=env, check=True, timeout=timeout)
         timings.append({"command": [Path(show[0]).name, *show[1:]], "seconds": round(time.monotonic()-start, 3)})
     def output(*cmd):
-        return subprocess.check_output(cmd, cwd=ROOT, env=env, text=True).strip()
+        return subprocess.check_output(cmd, cwd=ROOT, env=env, encoding="utf-8").strip()
     rust = output("rustc", "-vV")
     pinned = tomllib.loads((ROOT / "rust-toolchain.toml").read_text())["toolchain"]["channel"]
     if "host: " + target not in rust or "release: " + pinned not in rust:
