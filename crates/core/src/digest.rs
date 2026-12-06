@@ -144,9 +144,9 @@ fn genesis_value(config: &GenesisConfig) -> Result<Value, Error> {
         uint(MAX_PARTICIPANTS as u64),
         uint(MAX_KEYS_PER_PARTICIPANT as u64),
         uint(48u8),
-        uint(4_194_304u64),
-        uint(64u8),
-        uint(1_024u64),
+        uint(N0_MAX_HEIGHT_BYTES),
+        uint(N0_MAX_HEIGHT_OPERATIONS),
+        uint(N0_MAX_HEIGHT_SIGNATURE_CHECKS),
         uint(MAX_SUBJECTS as u64),
     ]);
     Ok(record(vec![

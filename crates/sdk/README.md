@@ -2,7 +2,7 @@
 
 **One entry point. Only the capabilities your application needs.**
 
-The lightweight Rust facade for Aevotum's shared authorization components. The current preview provides canonical encoding, domain-separated identifiers, and real ML-DSA-65 / SLH-DSA-SHA2-192s signature primitives. N0 participant thresholds and registration authorization are also available. Pure local CREATE / SPEND / RECOVERY_BEGIN / RECOVERY_COMPLETE transitions are available. Evidence bundle replay, agreement workflows and RPC adapters are under development.
+The lightweight Rust facade for Aevotum's shared authorization components. The current preview provides canonical encoding, domain-separated identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, N0 authorization and deterministic ledger transitions. Shared local execution rules add attempt budgets, event receipts and journal encoding. Evidence bundles, agreement workflows and RPC adapters are under development.
 
 ## Add it to an application
 
@@ -205,11 +205,21 @@ Completion can be relayed without signatures because its authority comes from
 the previously accepted pending record. Changing its references, target or fee,
 completing early, or completing twice fails atomically.
 
-These are local library transitions. The host owns event ordering, persistence
-and per-height attempt budgets (4 MiB, 64 operations, 1,024 signature checks),
-including rejected attempts. Aggregate admission, a persistent executor and
-independent semantic replay have separate delivery gates. No network, clock,
+These are local library transitions. Under `verify`, `policy::execution` adds
+pure `ExecutionState`, `Command`, `Submission`, `Budget` and `Receipt` APIs.
+Construct execution state from `VerifiedGenesis` and an explicit registry;
+`execute` returns a next state and receipt for the host to commit together.
+Each height permits 4 MiB, 64 operation attempts and 1,024 signature slots.
+Failed attempts keep their reservation; admission failures saturate the counters.
+Only a successful explicit height increase resets them. No network, clock,
 storage adapter or signer is needed by the reducer or default SDK.
+
+`policy::local_log::decode` returns structurally checked **untrusted** journal
+data. Re-execute its commands from explicitly trusted genesis and compare every
+receipt and terminal summary before accepting its results. The separate
+`aevotum-node` crate supplies `LocalExecutor` and `MemoryStore`; the CLI composes
+node and SDK to write journals and replay them in new processes. The SDK has
+no node dependency. See the [local execution guide](../../README.md#execute-and-replay-locally).
 
 ```bash
 python3 scripts/dev.py cargo run --locked -p aevotum-sdk \

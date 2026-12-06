@@ -11,7 +11,8 @@ mod wire;
 mod witnesses;
 
 pub use codec::{
-    CanonicalIntent, decode_intent, encode_intent, encode_policy, validate_policy_structure,
+    CanonicalIntent, decode_genesis, decode_intent, encode_intent, encode_policy,
+    validate_policy_structure,
 };
 pub use digest::{
     encode_genesis, encode_key_pop, encode_registry, genesis_digest, intent_id, key_id,
@@ -25,4 +26,4 @@ pub use witnesses::{decode_witnesses, encode_witnesses, validate_witness_structu
 pub const PROJECT_NAME: &str = "Aevotum";
 
 /// The current repository capability level.
-pub const IMPLEMENTATION_STAGE: &str = "local-state-transitions";
+pub const IMPLEMENTATION_STAGE: &str = "local-execution";

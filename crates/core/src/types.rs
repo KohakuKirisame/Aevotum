@@ -15,6 +15,9 @@ pub const N0_SPEND_FEE: u64 = 1;
 pub const N0_RECOVERY_BEGIN_FEE: u64 = 2;
 pub const N0_RECOVERY_COMPLETE_FEE: u64 = 3;
 pub const N0_RECOVERY_DELAY_BLOCKS: u64 = 20;
+pub const N0_MAX_HEIGHT_BYTES: u64 = 4_194_304;
+pub const N0_MAX_HEIGHT_OPERATIONS: u64 = 64;
+pub const N0_MAX_HEIGHT_SIGNATURE_CHECKS: u64 = 1_024;
 pub const SIGNING_CONTEXT: &[u8] = b"AEVOTUM/N0/v1";
 pub const KEY_POP_CONTEXT: &[u8] = b"AEVOTUM/KEY_POP/v1";
 

@@ -3,8 +3,11 @@
 //! Imported state authentication and distributed finality are separate concerns.
 
 mod authorization;
+mod diagnostic;
 mod error;
+pub mod execution;
 mod ledger;
+pub mod local_log;
 mod structure;
 use aevotum_core::*;
 pub use authorization::{AuthorizedIntent, VerifiedGenesis, verify_authorization, verify_genesis};

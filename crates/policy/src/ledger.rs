@@ -129,6 +129,11 @@ impl LedgerState {
                 sum + u128::from(a.balance) + u128::from(a.reserved_fee)
             })
     }
+    /// Lossless diagnostic view of a valid derived state. JSON is not a trusted
+    /// snapshot import format or a distributed-finality certificate.
+    pub fn to_diagnostic_json(&self) -> Result<String, Error> {
+        crate::diagnostic::state(self)
+    }
     /// Structural/supply checks on derived state, not authentication of imports.
     pub fn check_invariants(&self) -> Result<(), Error> {
         self.validate_inner().map_err(|_| Error::InvalidState)

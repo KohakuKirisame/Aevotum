@@ -6,6 +6,9 @@ macro_rules! errors {
         impl Error {
             pub const fn stage(self) -> &'static str { match self { $(Self::$name => $stage),+ } }
             pub const fn code(self) -> &'static str { match self { $(Self::$name => $code),+ } }
+            pub(crate) fn from_code(code: &str) -> Option<Self> {
+                match code { $($code => Some(Self::$name),)+ _ => None }
+            }
         }
     };
 }

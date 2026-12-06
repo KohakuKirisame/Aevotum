@@ -6,6 +6,7 @@ version = 4
 name = "aevotum-cli"
 version = "0.1.0-dev"
 dependencies = [
+ "aevotum-node",
  "aevotum-sdk",
 ]
 
@@ -36,6 +37,10 @@ version = "0.1.0-dev"
 [[package]]
 name = "aevotum-node"
 version = "0.1.0-dev"
+dependencies = [
+ "aevotum-core",
+ "aevotum-policy",
+]
 
 [[package]]
 name = "aevotum-policy"
@@ -43,6 +48,8 @@ version = "0.1.0-dev"
 dependencies = [
  "aevotum-core",
  "aevotum-crypto",
+ "minicbor",
+ "sha3",
 ]
 
 [[package]]

@@ -466,3 +466,24 @@ fn parse_payload(value: &Value) -> Result<Payload, Error> {
         }
     }
 }
+
+/// Decodes the fixed N0 genesis body. This establishes format validity only;
+/// the caller must separately supply a trusted digest and verify all key PoPs.
+pub fn decode_genesis(input: &[u8]) -> Result<GenesisConfig, Error> {
+    let value = wire::decode_bounded(input, MAX_INTENT_BYTES)?;
+    let fields = fields(&value, 7)?;
+    version(fields[0])?;
+    let bootstrap = crate::wire::fields(fields[6], 2)?;
+    let Payload::Create(create) = parse_payload(bootstrap[0])? else {
+        return Err(Error::WrongDomain);
+    };
+    let configuration = GenesisConfig {
+        chain_id: fixed(fields[1])?,
+        bootstrap: *create,
+    };
+    // Registry, limits, fees and both supply fields are fixed profile values.
+    if crate::digest::encode_genesis(&configuration)? != input {
+        return Err(Error::MalformedEncoding);
+    }
+    Ok(configuration)
+}

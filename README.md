@@ -16,7 +16,7 @@
 ---
 
 > **Project stage · Research preview**  
-> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The SDK also executes deterministic local payments and frozen-target recovery. A local Python reference independently checks protocol semantics using shared signature providers. Evidence bundles and the settlement network are under development.
+> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The local executor runs payments and frozen-target recovery with resource budgets, an in-memory Store and journals that a fresh process can replay. A local Python reference independently checks protocol semantics using shared signature providers. Evidence bundles and the settlement network are under development.
 
 ## The long game
 
@@ -78,7 +78,7 @@ Aevotum starts with long-term asset control and reaches into a broader question:
 | **Aevotum SDK** | A lightweight entry point for application developers, with opt-in functionality. | Encoding, signatures, authorization and pure local ledger transitions |
 | **Aevotum Vault** | Offline authorization, long-term custody, and recovery tooling. | Component scaffold |
 | **Aevotum Security Scanner** | Evidence-based discovery of cryptographic dependencies and migration obstacles. | Component scaffold |
-| **Aevotum Network** | A settlement and authorization layer for ordered, verifiable state transitions. | Component scaffold |
+| **Aevotum Network** | A settlement and authorization layer for ordered, verifiable state transitions. | N0 local executor, memory Store and journal replay |
 
 ```mermaid
 flowchart LR
@@ -118,6 +118,9 @@ python3 scripts/dev.py cargo run --locked -p aevotum-sdk \
 # Run a synthetic payment and recovery sequence using the offline SDK.
 python3 scripts/dev.py cargo run --locked -p aevotum-sdk \
   --example transitions --no-default-features --features verify
+
+# Write recovery journals and verify them in fresh CLI processes.
+python3 scripts/recovery_demo.py --output .local/recovery-demo
 
 # Run license checks, formatting, Clippy, tests, and the SDK feature matrix.
 python3 scripts/check.py
@@ -162,6 +165,50 @@ is read by the reducer. These library transitions do not establish distributed
 finality. The independent Python reference is maintained separately as local
 research tooling; it is outside the Rust SDK dependency graph.
 
+### Execute and replay locally
+
+The demo writes two synthetic scenarios, their binary journals and JSON results
+to a new output directory. Normal recovery ends with balances **944 / 999,048**
+and fees **8**. Spending 950 before the freeze leaves balances **44 / 999,949**
+and fees **7** after recovery. All fixture keys and anchors are public test data.
+
+The CLI accepts an explicit trusted genesis digest on every local command:
+
+```text
+aevotum local create <log> <bootstrap.cbor> <genesis-witnesses.cbor> <trusted-genesis-hex>
+aevotum local submit <log> <intent.cbor> <witnesses.cbor> <trusted-genesis-hex>
+aevotum local advance <log> <height> <trusted-genesis-hex>
+aevotum local show|replay <log> <trusted-genesis-hex>
+aevotum local run <steps.txt> <new-log> <trusted-genesis-hex>
+```
+
+Run these through `python3 scripts/dev.py cargo run --locked -p aevotum-cli --`
+in place of `aevotum`. `run` reads an ASCII manifest containing `height <u128>`
+and `apply <intent-file> <witness-file>` lines; its directory supplies
+`bootstrap.cbor`, `genesis-witnesses.cbor` and the referenced files. Paths stay
+inside that directory. The manifest is limited to 128 KiB and 1,024 events.
+
+Caller order is preserved within each explicit height. Every submitted attempt
+reserves bytes, one operation and signature slots against **4 MiB / 64 / 1,024**
+per height, including protocol failures. Over-budget attempts are recorded;
+their counters saturate at the limits without executing the reducer. Only a
+successful height increase resets the counters. These are admission reservations,
+not measurements of physical I/O or actual cryptographic calls. Oversized inputs
+retain only a bounded prefix containing an overflow byte and always fail.
+
+The node's `LocalExecutor` commits ledger state, budget and receipt together in
+`MemoryStore`. Journals retain input bytes, results, state digests and an ordered
+event hash chain. `show` and `replay` fully reverify genesis and every event before
+returning a state; neither trusts saved success flags. Limits are 64 MiB and
+1,024 events per journal. The CLI uses a writer lock and atomic file replacement;
+database persistence and crash recovery remain separate work.
+
+`submit` and `advance` return exit code **3** for a recorded rejection, **0** for
+acceptance, and **2** for adapter/store errors. `run` returns 0 when it writes the
+complete journal, which may contain rejected operations. All results say
+`execution_profile=local`. A self-consistent history needs an external expected
+endpoint to establish freshness; local replay establishes no distributed finality.
+
 ## Engineering for trust
 
 - **Deterministic by construction.** Keep state transitions separate from clocks, network access, and storage adapters.
@@ -191,6 +238,14 @@ uses the same RustCrypto providers. Four injected faults produce reduced
 counterexamples, and the corrected interpreter agrees with Rust. The public
 [`replay_probe` example](crates/sdk/README.md#diagnostic-replay) provides bounded
 Rust diagnostics for comparison. Reference sources and research evidence stay local.
+
+The local-execution comparison adds ten scenarios with 169 events, including
+all three budget boundaries, failed attempts, both same-height operation orders
+and u64 height limits. Fresh processes produce identical output, and independent
+Python replay reconstructs identical journal bytes. Eleven altered journals and
+a wrong trust anchor fail; two injected budget-accounting faults produce saved
+counterexamples. The signature-provider boundary remains shared. Host budgets,
+storage capacity and journal commits are outside the existing TLC model.
 
 Contributions that sharpen these foundations are especially valuable: strict encoding, adversarial test cases, cryptographic interoperability, small and reviewable APIs, and independent verification. See [Contributing](CONTRIBUTING.md).
 

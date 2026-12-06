@@ -556,3 +556,41 @@ fn typed_inputs_enforce_versions_reference_domains_and_size_limits() {
     policy.participants = vec![policy.participants[0].clone(); 9];
     assert_eq!(encode_policy(&policy), Err(Error::ResourceLimit));
 }
+
+#[test]
+fn genesis_decoder_enforces_the_complete_fixed_profile() {
+    let create = fixtures()[0].clone();
+    let Payload::Create(bootstrap) = create.payload else {
+        panic!()
+    };
+    let config = GenesisConfig {
+        chain_id: create.context.chain_id,
+        bootstrap: *bootstrap,
+    };
+    let raw = encode_genesis(&config).unwrap();
+    assert_eq!(decode_genesis(&raw), Ok(config));
+    let mut version = raw.clone();
+    version[2] = 2;
+    assert_eq!(decode_genesis(&version), Err(Error::UnsupportedVersion));
+    let supply = [0x1a, 0, 0x0f, 0x42, 0x40];
+    for offset in raw
+        .windows(supply.len())
+        .enumerate()
+        .filter_map(|(i, part)| (part == supply).then_some(i))
+    {
+        let mut changed = raw.clone();
+        changed[offset + 4] ^= 1;
+        assert_eq!(decode_genesis(&changed), Err(Error::MalformedEncoding));
+    }
+    let mut extra = raw.clone();
+    extra.push(0);
+    assert_eq!(decode_genesis(&extra), Err(Error::NoncanonicalEncoding));
+    assert_eq!(
+        decode_genesis(&raw[..raw.len() - 1]),
+        Err(Error::MalformedEncoding)
+    );
+    assert_eq!(
+        decode_genesis(&vec![0; MAX_INTENT_BYTES + 1]),
+        Err(Error::ResourceLimit)
+    );
+}

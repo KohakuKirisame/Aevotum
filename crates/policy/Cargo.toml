@@ -10,6 +10,8 @@ publish.workspace = true
 [dependencies]
 aevotum-core.workspace = true
 aevotum-crypto.workspace = true
+minicbor = { version = "=2.3.1", default-features = false, features = ["alloc"] }
+sha3 = { version = "=0.12.0", default-features = false }
 
 [lints]
 workspace = true
