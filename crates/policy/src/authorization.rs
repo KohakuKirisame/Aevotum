@@ -520,6 +520,88 @@ pub fn verify_authorization(
     })
 }
 
+fn review_context(state: &crate::LedgerState) -> VerificationContext {
+    VerificationContext {
+        chain: state.chain().clone(),
+        height: state.height(),
+        registered_subjects: state.accounts().map(|(id, _)| id).collect(),
+        remaining_signature_checks: MAX_WITNESSES,
+    }
+}
+
+/// Construct the exact proof message for a proposed CREATE or RECOVERY_BEGIN key.
+/// A proof of possession binds the target key but supplies no current authority vote.
+pub fn registration_message(
+    state: &crate::LedgerState,
+    canonical: &CanonicalIntent,
+    role: AuthorityPurpose,
+    member: [u8; 32],
+    suite: Suite,
+) -> Result<KeyPop, Error> {
+    let subject = match &canonical.intent().payload {
+        Payload::Create(c) => c.subject_id,
+        Payload::RecoveryBegin(b) => b.subject_id,
+        _ => return Err(Error::UnsupportedOperation),
+    };
+    let context = review_context(state);
+    let account = state.account(subject).map(|account| &account.authority);
+    let prepared = prepare(&context, account, canonical)?;
+    let target = prepared.target.ok_or(Error::UnsupportedOperation)?;
+    let policy = match role {
+        AuthorityPurpose::Spend => target.payment,
+        AuthorityPurpose::Recovery => &target.recovery.recovery_policy,
+    };
+    let key = policy
+        .participants
+        .iter()
+        .find(|p| p.participant_id == member)
+        .and_then(|p| p.all_of.iter().find(|key| key.suite == suite))
+        .ok_or(Error::UnexpectedWitness)?;
+    Ok(KeyPop {
+        context: context.chain,
+        subject_id: target.subject,
+        operation_id: Digest::from_bytes(*canonical.id().as_bytes()),
+        target_digest: target.digest,
+        target_role: role,
+        participant_id: member,
+        key: key.clone(),
+    })
+}
+
+/// Resolve an unsigned SPEND or RECOVERY_BEGIN against a derived snapshot.
+/// This checks the same references and target PoPs as authorization. No current
+/// member vote, transaction acceptance, or authorization capability is produced.
+pub fn signing_policy<'a>(
+    state: &'a crate::LedgerState,
+    canonical: &'a CanonicalIntent,
+    target_proofs: &WitnessSet,
+) -> Result<&'a Policy, Error> {
+    let subject = match &canonical.intent().payload {
+        Payload::Spend(spend) => spend.from_subject,
+        Payload::RecoveryBegin(begin) => begin.subject_id,
+        _ => return Err(Error::UnsupportedOperation),
+    };
+    input_limits(canonical.as_bytes().len(), target_proofs)?;
+    if !target_proofs.authorization.is_empty() {
+        return Err(Error::UnexpectedWitness);
+    }
+    if encode_witnesses(target_proofs)?.len() > MAX_OPERATION_BYTES - canonical.as_bytes().len() {
+        return Err(Error::ResourceLimit);
+    }
+    let account = state.account(subject).ok_or(Error::UnknownSubject)?;
+    let context = review_context(state);
+    let prepared = prepare(&context, Some(&account.authority), canonical)?;
+    let jobs = build_jobs(
+        &context.chain,
+        Digest::from_bytes(*canonical.id().as_bytes()),
+        None,
+        prepared.target.as_ref(),
+        target_proofs,
+    )?;
+    run_jobs(&jobs, canonical.as_bytes())?;
+    prepared.policy.ok_or(Error::UnsupportedOperation)
+}
+
 /// Shared preflight used by the reducer before balance accounting and signatures.
 pub(crate) fn preflight(
     context: &VerificationContext,

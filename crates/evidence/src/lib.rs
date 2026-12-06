@@ -105,6 +105,10 @@ pub struct VerifiedEvidence {
     report: Report,
 }
 impl VerifiedEvidence {
+    /// Replayed local execution state, including the remaining height budget.
+    pub fn execution(&self) -> &ExecutionState {
+        &self.execution
+    }
     pub fn state(&self) -> &LedgerState {
         self.execution.ledger()
     }

@@ -10,7 +10,10 @@ mod ledger;
 pub mod local_log;
 mod structure;
 use aevotum_core::*;
-pub use authorization::{AuthorizedIntent, VerifiedGenesis, verify_authorization, verify_genesis};
+pub use authorization::{
+    AuthorizedIntent, VerifiedGenesis, registration_message, signing_policy, verify_authorization,
+    verify_genesis,
+};
 pub use error::Error;
 pub use ledger::{
     Account, LedgerState, PendingRecovery, Registry, Transition, advance_height, apply,

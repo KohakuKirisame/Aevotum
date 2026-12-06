@@ -15,6 +15,9 @@ __pycache__/
 *.key
 *.p12
 *.pfx
+*.avkey
+*.avreq
+*.avsig
 /fuzz/target/
 /fuzz/artifacts/
 /kotowari/states/

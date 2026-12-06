@@ -24,6 +24,7 @@ def private(path):
     name = Path(path).name.casefold()
     return (
         path in PRIVATE_FILES
+        or name.endswith((".avkey", ".avreq", ".avsig"))
         or any(path == prefix.rstrip("/") or path.startswith(prefix) for prefix in PRIVATE_DIRS)
         or re.fullmatch(r"scripts/check_w\d{2}\.py", path) is not None
         or (name.endswith(".md") and "proposal" in name)
