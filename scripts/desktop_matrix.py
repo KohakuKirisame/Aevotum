@@ -105,6 +105,12 @@ def capture(cli, sdk, root, catalog, dialogs):
             .decode()
             .replace("\r\n", "\n")
         )
+        sdk_review = output(
+            [sdk, "request", path, base["trusted_genesis"], base["expected_endpoint"]],
+            0,
+        )
+        if review != sdk_review.decode().replace("\r\n", "\n"):
+            raise ValueError("CLI and SDK differ on the same request file: " + name)
         canonical, exchange_id = review.rsplit("Request ID: ", 1)
         if "Intent ID: " + fields["intent_id"] not in canonical:
             raise ValueError("Vault CLI and SDK disagree on the canonical intent")
@@ -137,6 +143,18 @@ def capture(cli, sdk, root, catalog, dialogs):
         raise ValueError(
             "CLI accepted the changed request or returned an unexpected reason"
         )
+    sdk_error = output(
+        [
+            sdk,
+            "request",
+            "changed.avreq",
+            base["trusted_genesis"],
+            base["expected_endpoint"],
+        ],
+        2,
+    )
+    if sdk_error.strip() != b"REQUEST_MISMATCH":
+        raise ValueError("SDK and CLI differ on the changed request")
     dialogs.extend(
         [
             ["avreq", "changed.avreq"],

@@ -121,20 +121,20 @@ function Vault() {
                         {t("skip")}
                     </a>
                     <div className="brand">
-                        <img
-                            width={37}
-                            height={37}
-                            className="on-light"
-                            src={mark}
-                            alt=""
-                        />
-                        <img
-                            width={37}
-                            height={37}
-                            className="on-dark"
-                            src={lightMark}
-                            alt=""
-                        />
+                        <picture>
+                            {theme === "system" && (
+                                <source
+                                    media="(prefers-color-scheme: dark)"
+                                    srcSet={lightMark}
+                                />
+                            )}
+                            <img
+                                width={37}
+                                height={37}
+                                src={theme === "dark" ? lightMark : mark}
+                                alt=""
+                            />
+                        </picture>
                         <strong>Aevotum</strong>
                         <span>Vault Desktop</span>
                     </div>

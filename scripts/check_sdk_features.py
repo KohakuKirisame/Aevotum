@@ -16,6 +16,7 @@ FEATURES = ("verify", "signing", "agreements", "client")
 EXPORTS = {
     "policy": "verify",
     "evidence": "verify",
+    "request": "verify",
     "signing": "signing",
     "agreements": "agreements",
     "client": "client",

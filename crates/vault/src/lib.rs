@@ -8,6 +8,7 @@ pub mod keystore;
 pub mod request;
 #[cfg(feature = "custody")]
 pub mod terminal;
+#[cfg(feature = "custody")]
 mod wire;
 
 /// Only fixed error codes cross the file and terminal boundaries.

@@ -42,6 +42,10 @@ pub use aevotum_policy as policy;
 #[cfg(feature = "verify")]
 pub use aevotum_evidence as evidence;
 
+/// Offline signing-request review using external trust and canonical proposal bytes.
+#[cfg(feature = "verify")]
+pub mod request;
+
 /// Cryptographic provider namespace, available with `signing`, without a keystore.
 #[cfg(feature = "signing")]
 pub use aevotum_crypto as signing;

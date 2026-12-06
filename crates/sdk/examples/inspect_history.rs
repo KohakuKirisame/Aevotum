@@ -1,5 +1,5 @@
 //! Offline consumer of the public verification SDK. All file I/O stays in this example.
-use aevotum_sdk::{core, evidence, policy};
+use aevotum_sdk::{core, evidence, policy, request};
 use std::io::{self, ErrorKind, Read};
 use std::process::ExitCode;
 
@@ -61,6 +61,20 @@ fn inspect_intent(
 fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
+        [command, file, genesis, endpoint] if command == "request" => {
+            let context = evidence::VerificationContext::from_text(genesis, endpoint)?;
+            let bytes = bounded(file, request::MAX_REQUEST_BYTES)?;
+            match request::ReviewedRequest::open(&bytes, context) {
+                Ok(checked) => {
+                    println!("{}Request ID: {}", checked.review(), checked.id());
+                    Ok(ExitCode::SUCCESS)
+                }
+                Err(error) => {
+                    println!("{}", error.code());
+                    Ok(ExitCode::from(2))
+                }
+            }
+        }
         [file, genesis, endpoint] => {
             let bytes = bounded(file, evidence::MAX_BUNDLE_BYTES);
             let input = match &bytes {
@@ -76,6 +90,6 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
             inspect_intent(file, genesis, endpoint, proposal, witnesses)?;
             Ok(ExitCode::SUCCESS)
         }
-        _ => Err("usage: inspect_history <evidence> <genesis> <endpoint> [canonical-intent target-proofs]".into()),
+        _ => Err("usage: inspect_history [request] <file> <genesis> <endpoint> [canonical-intent target-proofs]".into()),
     }
 }

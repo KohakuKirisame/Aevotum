@@ -3,7 +3,7 @@
     copy.querySelectorAll(
         "script,base,link[rel=modulepreload],meta[http-equiv]",
     ).forEach((n) => n.remove());
-    for (const attr of ["src", "href"])
+    for (const attr of ["src", "href", "srcset"])
         for (const n of copy.querySelectorAll("[" + attr + "]")) {
             const v = n.getAttribute(attr);
             if (v.includes("/assets/"))

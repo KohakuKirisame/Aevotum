@@ -363,3 +363,7 @@ Each event exposes its actual local height, subject, receipt digest and the obse
 cargo run --release --locked -p aevotum-sdk --no-default-features --features verify \
   --example inspect_history -- BUNDLE TRUSTED_GENESIS EXPECTED_ENDPOINT
 ```
+
+### Offline request review
+
+With `verify`, pass the complete public `.avreq` bytes and an independently obtained `evidence::VerificationContext` to `aevotum_sdk::request::ReviewedRequest::open`. The SDK checks the envelope, reconstructs the canonical review from the verified state, and exposes the exchange ID, intent, policy and target proofs. The desktop and Vault CLI use this implementation. The `inspect_history` example accepts `request <file> <trusted-genesis> <expected-endpoint>` and prints the same review and request ID as the CLI.

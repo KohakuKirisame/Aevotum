@@ -11,12 +11,13 @@ readme = "README.md"
 
 [features]
 default = ["verify"]
-verify = ["dep:aevotum-policy", "dep:aevotum-evidence", "dep:aevotum-crypto"]
+verify = ["dep:sha3", "dep:aevotum-policy", "dep:aevotum-evidence", "dep:aevotum-crypto"]
 signing = ["dep:aevotum-crypto"]
 agreements = ["verify"]
 client = []
 
 [dependencies]
+sha3 = { version = "=0.12.0", default-features = false, optional = true }
 aevotum-core.workspace = true
 aevotum-crypto = { workspace = true, optional = true }
 aevotum-policy = { workspace = true, optional = true }

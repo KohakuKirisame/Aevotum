@@ -120,6 +120,7 @@ dependencies = [
  "aevotum-crypto",
  "aevotum-evidence",
  "aevotum-policy",
+ "sha3",
 ]
 
 [[package]]

@@ -1,10 +1,20 @@
-use super::*;
-use crate::keystore::BoundKey;
+use super::{MAX_RESPONSE_BYTES, ReviewedRequest, hex};
+use crate::{
+    Error, Result,
+    core::*,
+    evidence::VerifiedEvidence,
+    keystore::BoundKey,
+    wire::{Reader, write_blob},
+};
+use aevotum_sdk::policy;
+use sha3::{Digest as Hash, Sha3_384};
 use std::collections::BTreeSet;
+
+const RESPONSE_MAGIC: &[u8] = b"AEVOTUM/VAULT_MEMBER/v1\n";
 
 impl ReviewedRequest {
     pub fn approval_text(&self) -> String {
-        format!("SIGN {}", self.id)
+        format!("SIGN {}", self.id())
     }
     pub fn confirm(&self, answer: &str) -> Result<ConfirmedRequest<'_>> {
         if answer != self.approval_text() {
@@ -14,8 +24,7 @@ impl ReviewedRequest {
     }
 
     fn member(&self, id: [u8; 32]) -> Result<&Participant> {
-        self.checked
-            .policy
+        self.signing_policy()
             .participants
             .iter()
             .find(|p| p.participant_id == id)
@@ -24,10 +33,10 @@ impl ReviewedRequest {
     /// Each file must contain one complete member. The shared reducer then
     /// verifies every ordinary signature, every PoP and the transition at this endpoint.
     pub fn assemble(&self, files: &[&[u8]]) -> Result<Vec<u8>> {
-        if files.is_empty() || files.len() > self.checked.policy.participants.len() {
+        if files.is_empty() || files.len() > self.signing_policy().participants.len() {
             return Err(Error::Threshold);
         }
-        let mut witnesses = self.checked.proofs.clone();
+        let mut witnesses = self.0.target_proofs().clone();
         let mut members = BTreeSet::new();
         for file in files {
             if file.len() > MAX_RESPONSE_BYTES {
@@ -35,7 +44,7 @@ impl ReviewedRequest {
             }
             let mut r = Reader(file);
             r.magic(RESPONSE_MAGIC)?;
-            if Digest::from_bytes(r.fixed()?) != self.id {
+            if Digest::from_bytes(r.fixed()?) != self.id() {
                 return Err(Error::ReviewMismatch);
             }
             let contribution =
@@ -51,7 +60,7 @@ impl ReviewedRequest {
                 || group.len() != member.all_of.len()
                 || group.iter().zip(&member.all_of).any(|(w, k)| {
                     w.participant_id != id
-                        || w.role != self.checked.policy.purpose
+                        || w.role != self.signing_policy().purpose
                         || w.suite != k.suite
                         || w.key_id != k.key_id
                 })
@@ -68,8 +77,7 @@ impl ReviewedRequest {
         ));
         let registry = policy::Registry::n0_v1().map_err(|_| Error::Intent)?;
         let step = self
-            .checked
-            .snapshot
+            .snapshot()
             .execution()
             .execute(command, &registry)
             .map_err(|_| Error::Intent)?;
@@ -82,8 +90,8 @@ impl ReviewedRequest {
     /// Check the entire selected member before producing any component.
     pub fn check_keys(&self, keys: &[BoundKey]) -> Result<[u8; 32]> {
         let first = keys.first().ok_or(Error::Member)?.binding();
-        let reference = &self.checked.intent.intent().authorization_refs[0];
-        let chain = &self.checked.intent.intent().context;
+        let reference = &self.intent().intent().authorization_refs[0];
+        let chain = &self.intent().intent().context;
         if first.chain_id != chain.chain_id
             || first.genesis != chain.genesis_digest
             || first.subject != reference.subject_id
@@ -125,7 +133,7 @@ impl ConfirmedRequest<'_> {
         }
         witnesses.authorization.sort_by_key(Witness::sort_key);
         let mut out = RESPONSE_MAGIC.to_vec();
-        out.extend_from_slice(request.id.as_bytes());
+        out.extend_from_slice(request.id().as_bytes());
         write_blob(
             &mut out,
             &encode_witnesses(&witnesses).map_err(|_| Error::Proofs)?,
