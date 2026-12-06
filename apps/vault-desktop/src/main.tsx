@@ -113,13 +113,25 @@ function Vault() {
     return (
         <>
             <header>
-                <div className="topline">
+                <div className="wrap topline">
                     <a href="#workspace" className="skip">
                         {t("skip")}
                     </a>
                     <div className="brand">
-                        <img className="on-light" src={mark} alt="" />
-                        <img className="on-dark" src={lightMark} alt="" />
+                        <img
+                            width={37}
+                            height={37}
+                            className="on-light"
+                            src={mark}
+                            alt=""
+                        />
+                        <img
+                            width={37}
+                            height={37}
+                            className="on-dark"
+                            src={lightMark}
+                            alt=""
+                        />
                         <strong>Aevotum</strong>
                         <span>Vault Desktop</span>
                     </div>
@@ -168,10 +180,16 @@ function Vault() {
                     </div>
                 </div>
             </header>
-            <main id="workspace" tabIndex={-1} data-enter>
+            <main
+                id="workspace"
+                className="wrap"
+                aria-labelledby="workspace-title"
+                tabIndex={-1}
+                data-enter
+            >
                 <div className="intro">
                     <div>
-                        <h1>{t("title")}</h1>
+                        <h1 id="workspace-title">{t("title")}</h1>
                         <p>{t("intro")}</p>
                     </div>
                     <div className="read-mode">

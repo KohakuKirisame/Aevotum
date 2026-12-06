@@ -106,8 +106,7 @@ header {
     border-bottom: 1px solid var(--line);
     background: var(--paper);
 }
-.topline,
-main {
+.wrap {
     max-width: 1360px;
     margin: 0 auto;
     padding-inline: clamp(18px, 4.2vw, 64px);
@@ -613,8 +612,7 @@ pre {
     .intro {
         align-items: flex-start;
     }
-    .topline,
-    main {
+    .wrap {
         padding-inline: 16px;
     }
     .intro {
