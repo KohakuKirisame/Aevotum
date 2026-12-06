@@ -693,3 +693,222 @@ pre {
         scroll-behavior: auto !important;
     }
 }
+
+.view-tabs {
+    display: flex;
+    align-items: end;
+    gap: 8px;
+    margin: 0 0 18px;
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+}
+.view-tabs button {
+    position: relative;
+    min-height: 44px;
+    border-radius: 4px 4px 0 0;
+    color: var(--muted);
+    white-space: nowrap;
+}
+.view-tabs [aria-pressed="true"] {
+    color: var(--accent);
+    box-shadow: inset 0 -3px var(--accent);
+}
+.view-tabs button:hover:not(:disabled) {
+    background: var(--tint);
+}
+.work {
+    grid-template-columns: minmax(280px, 0.94fr) minmax(0, 1.48fr);
+}
+.worksheet .file {
+    display: grid;
+    grid-template-columns: 21px minmax(0, 1fr) auto;
+    margin-top: 12px;
+}
+.worksheet .file strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.context h2 {
+    font-size: 18px;
+}
+.context .text-button {
+    padding-inline: 4px;
+    white-space: nowrap;
+}
+@media (max-width: 1100px) {
+    .worksheet .file {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .worksheet .page-icon {
+        display: none;
+    }
+}
+.result-pane h3 {
+    margin: 22px 0 8px;
+}
+.metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-block: 1px solid var(--line);
+    padding: 13px 0;
+    margin: 16px 0;
+}
+.metrics > div {
+    padding-inline: 12px;
+    border-left: 1px solid var(--line);
+}
+.metrics > div:first-child {
+    padding-left: 0;
+    border-left: 0;
+}
+.metrics span,
+.event-height small {
+    display: block;
+    color: var(--muted);
+    font-size: 13px;
+}
+.metrics b {
+    font-size: clamp(16px, 2.4vw, 25px);
+    font-weight: 550;
+    overflow-wrap: anywhere;
+}
+.review-fields {
+    margin: 5px 0 15px;
+}
+.review-fields > div {
+    display: grid;
+    grid-template-columns: minmax(85px, 0.8fr) minmax(0, 1.65fr);
+    gap: 10px;
+    padding-block: 6px;
+    border-bottom: 1px solid var(--faint);
+}
+.review-fields dt {
+    font-size: 13px;
+}
+.review-fields dd,
+.member-id {
+    overflow-wrap: anywhere;
+    font: 13px/1.5 var(--mono);
+    user-select: text;
+}
+.members {
+    margin: 10px 0 16px;
+}
+.members .hint {
+    margin-top: 5px;
+}
+.members summary {
+    font-size: 13px;
+}
+.members summary span {
+    margin-right: 8px;
+}
+.members .member-id {
+    display: inline-block;
+    vertical-align: bottom;
+    max-width: 12ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.reason > code {
+    display: block;
+}
+.reason .review-fields {
+    margin: 3px 0;
+}
+.reason .review-fields > div {
+    border: 0;
+}
+.subhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.subhead h3 {
+    margin: 0;
+}
+.subhead select {
+    max-width: 48%;
+    min-height: 40px;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink);
+    border-radius: 4px;
+    padding-inline: 6px;
+}
+.event-list {
+    list-style: none;
+    padding: 0;
+    margin: 12px 0 0;
+}
+.event-list details {
+    margin: 0;
+    padding: 0;
+}
+.event-list summary {
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 0;
+}
+.event-list summary::-webkit-details-marker {
+    display: none;
+}
+.event-list summary:hover {
+    background: var(--tint);
+}
+.event-height b {
+    font: 600 16px var(--mono);
+}
+.event-description strong,
+.event-meta,
+.event-reason {
+    display: block;
+}
+.event-meta,
+.outcome {
+    font-size: 13px;
+}
+.event-meta {
+    color: var(--muted);
+    font-weight: 400;
+}
+.event-reason {
+    color: var(--bad);
+    overflow-wrap: anywhere;
+}
+.event-list [data-outcome="rejected"] .outcome {
+    color: var(--bad);
+}
+.event-list [data-outcome="accepted"] .outcome {
+    color: var(--good);
+}
+.pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 10px;
+}
+@media (max-width: 760px) {
+    .work {
+        grid-template-columns: 1fr;
+    }
+    .view-tabs {
+        gap: 0;
+    }
+    .view-tabs button {
+        font-size: 13px;
+        padding-inline: 8px;
+    }
+    .review-fields > div {
+        grid-template-columns: minmax(75px, 0.8fr) minmax(0, 1.2fr);
+    }
+    .subhead select {
+        min-height: 44px;
+    }
+}

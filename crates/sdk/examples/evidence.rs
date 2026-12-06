@@ -82,6 +82,18 @@ pub fn exercise_evidence(directory: &Path) -> Result<(), Box<dyn std::error::Err
         },
     );
     let rejected = evidence::VerificationReport::verify(exported.bytes(), wrong);
+    let inspection = evidence::inspect(
+        evidence::ReportInput::Bytes(exported.bytes()),
+        &trusted.to_string(),
+        &endpoint.to_string(),
+    );
+    assert_eq!(inspection.report().to_json(), report.to_json());
+    let history = inspection
+        .history()
+        .ok_or("verified event history missing")?;
+    assert_eq!(history.len(), 2);
+    assert_eq!(history[1].action(), "create");
+    assert_eq!(history[1].epoch_after, Some(0));
     assert_eq!(report.as_of_height(), Some(endpoint.height));
     assert_eq!(report.input_digest(), rejected.input_digest());
     assert_eq!(rejected.result().unwrap_err().code, "ENDPOINT_MISMATCH");

@@ -249,6 +249,13 @@ impl ReviewedRequest {
     pub fn id(&self) -> Digest {
         self.id
     }
+    /// Policy selected from the verified account, including all required component keys.
+    pub fn signing_policy(&self) -> &Policy {
+        &self.checked.policy
+    }
+    pub fn snapshot(&self) -> &VerifiedEvidence {
+        &self.checked.snapshot
+    }
     pub fn intent(&self) -> &CanonicalIntent {
         &self.checked.intent
     }

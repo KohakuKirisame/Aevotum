@@ -116,6 +116,7 @@ fn print_help() {
     println!(
         "       aevotum evidence report <bundle> <trusted-genesis-hex> <count:height:execution-digest>"
     );
+    println!("       aevotum evidence history <bundle> [trusted-genesis-hex] [expected-endpoint]");
     println!("       aevotum evidence report-schema");
     println!("       aevotum vault backup|import <keypack> <new-keypack>");
     println!(

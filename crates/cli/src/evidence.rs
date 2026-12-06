@@ -19,17 +19,25 @@ pub(super) fn run(args: &[String]) -> Result<ExitCode> {
             println!("{{\"evidence_profile\":\"local-replay-v1\",\"execution_profile\":\"local\",\"outcome\":\"exported\",\"trusted_genesis\":\"{}\",\"endpoint\":\"{}\",\"endpoint_source\":\"verified_local_journal\",\"bundle_bytes\":\"{}\"}}", trusted, bundle.endpoint(), bundle.bytes().len());
         }
         ["report-schema"] => print!("{}", evidence::VERIFICATION_REPORT_SCHEMA),
-        ["report", bundle, context @ ..] if context.len() <= 2 => {
+        [mode @ ("report" | "history"), bundle, context @ ..] if context.len() <= 2 => {
             let raw = aevotum_vault::files::read_exchange(Path::new(bundle), evidence::MAX_BUNDLE_BYTES);
             let input = match &raw {
                 Ok(bytes) => evidence::ReportInput::Bytes(bytes),
                 Err(aevotum_vault::Error::Limit) => evidence::ReportInput::TooLarge,
                 Err(_) => evidence::ReportInput::Unavailable,
             };
-            let report = evidence::VerificationReport::from_input(input,
-                context.first().copied().unwrap_or(""), context.get(1).copied().unwrap_or(""));
-            println!("{}", report.to_json());
-            if report.result().is_err() { return Ok(ExitCode::from(2)); }
+            let genesis = context.first().copied().unwrap_or("");
+            let endpoint = context.get(1).copied().unwrap_or("");
+            let rejected = if *mode == "history" {
+                let inspection = evidence::inspect(input, genesis, endpoint);
+                println!("{}", inspection.to_json());
+                inspection.report().result().is_err()
+            } else {
+                let report = evidence::VerificationReport::from_input(input, genesis, endpoint);
+                println!("{}", report.to_json());
+                report.result().is_err()
+            };
+            if rejected { return Ok(ExitCode::from(2)); }
         }
         ["verify", bundle, trusted, endpoint] => {
             let trusted_genesis = anchor(trusted)?;
@@ -43,7 +51,7 @@ pub(super) fn run(args: &[String]) -> Result<ExitCode> {
                 Err(error) => { println!("{}", error.to_json()); return Ok(ExitCode::from(2)); }
             }
         }
-        _ => return Err("usage: aevotum evidence export|verify|report|report-schema (see --help); verification requires an external trusted genesis AND expected endpoint".into()),
+        _ => return Err("usage: aevotum evidence export|verify|report|history|report-schema (see --help); verification requires an external trusted genesis AND expected endpoint".into()),
     }
     Ok(ExitCode::SUCCESS)
 }

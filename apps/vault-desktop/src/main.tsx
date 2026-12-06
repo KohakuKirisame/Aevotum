@@ -3,13 +3,8 @@ import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { errors, type Label } from "./messages";
 import { usePreferences, type Theme, type LanguageChoice } from "./preferences";
-import {
-    ResultPanel,
-    type Kind,
-    type Selection,
-    type Checkpoint,
-    type Review,
-} from "./report";
+import { ResultPanel } from "./report";
+import type { View, Kind, Selection, Checkpoint, Review } from "./review-types";
 import mark from "./mark.png";
 import lightMark from "./mark-on-dark.png";
 import "./style.css";
@@ -19,7 +14,9 @@ const call = <T,>(name: string, input: object) => invoke<T>(name, { input });
 function Vault() {
     const { t, lang, theme, choice, changeTheme, changeLanguage } =
         usePreferences();
-    const [kind, setKind] = useState<Kind>("evidence");
+    const [view, setView] = useState<View>("evidence");
+    const kind: Kind = view === "request" ? "request" : "evidence";
+    const [failure, setFailure] = useState<string | null>(null);
     const [file, setFile] = useState<Selection | null>(null);
     const [checkpoint, setCheckpoint] = useState<Checkpoint>(empty);
     const [result, setResult] = useState<Review | null>(null);
@@ -29,6 +26,7 @@ function Vault() {
     const [busy, setBusy] = useState<Label | null>(null);
     const revision = useRef(0);
     function reset() {
+        setFailure(null);
         revision.current++;
         setResult(null);
         setNotice(null);
@@ -36,6 +34,7 @@ function Vault() {
     }
     async function run(label: Label, task: () => Promise<() => void>) {
         const ticket = ++revision.current;
+        if (label !== "saving") setFailure(null);
         setBusy(label);
         setNotice(null);
         try {
@@ -44,6 +43,10 @@ function Vault() {
         } catch (error) {
             if (revision.current === ticket) {
                 const code = String(error);
+                if (label === "checking")
+                    setFailure(
+                        /^[A-Z_]{1,48}$/.test(code) ? code : "HOST_FAILURE",
+                    );
                 setNotice({
                     key: errors[code] ?? "nativeError",
                     code:
@@ -56,12 +59,12 @@ function Vault() {
             if (revision.current === ticket) setBusy(null);
         }
     }
-    function changeKind(next: Kind) {
-        if (next !== kind) {
+    function changeView(next: View) {
+        if ((view === "request") !== (next === "request")) {
             reset();
-            setKind(next);
             setFile(null);
         }
+        setView(next);
     }
     function choose() {
         setFile(null);
@@ -86,7 +89,7 @@ function Vault() {
     }
     function edit(key: keyof Checkpoint, value: string) {
         reset();
-        setCheckpoint({ ...checkpoint, [key]: value });
+        setCheckpoint((previous) => ({ ...previous, [key]: value }));
     }
     function review() {
         if (!file) return;
@@ -197,33 +200,38 @@ function Vault() {
                         {t("readonly")}
                     </div>
                 </div>
+                <nav className="view-tabs" aria-label={t("views")}>
+                    {(["request", "evidence", "history"] as const).map((v) => (
+                        <button
+                            type="button"
+                            id={"view-" + v}
+                            key={v}
+                            disabled={inDialog}
+                            aria-pressed={view === v}
+                            onClick={() => changeView(v)}
+                        >
+                            {t(
+                                v === "request"
+                                    ? "requestResult"
+                                    : v === "evidence"
+                                      ? "evidenceView"
+                                      : "history",
+                            )}
+                        </button>
+                    ))}
+                </nav>
                 <div className="work">
                     <section
                         className="worksheet"
                         aria-labelledby="source-heading"
                     >
                         <h2 id="source-heading">{t("source")}</h2>
-                        <div
-                            className="types"
-                            role="group"
-                            aria-label={t("type")}
-                        >
-                            {(["evidence", "request"] as const).map((k) => (
-                                <button
-                                    type="button"
-                                    key={k}
-                                    aria-pressed={kind === k}
-                                    disabled={inDialog}
-                                    onClick={() => changeKind(k)}
-                                >
-                                    {t(k)}
-                                </button>
-                            ))}
-                        </div>
                         <div className="file">
                             <span className="page-icon" aria-hidden="true" />
                             <div>
-                                <strong>{file?.name ?? t("selectFile")}</strong>
+                                <strong title={file?.name}>
+                                    {file?.name ?? t("selectFile")}
+                                </strong>
                                 <small>
                                     {file
                                         ? new Intl.NumberFormat(lang).format(
@@ -299,8 +307,9 @@ function Vault() {
                                 disabled={
                                     !!busy ||
                                     !file ||
-                                    !checkpoint.trusted_genesis ||
-                                    !checkpoint.expected_endpoint
+                                    (kind === "request" &&
+                                        (!checkpoint.trusted_genesis ||
+                                            !checkpoint.expected_endpoint))
                                 }
                                 onClick={review}
                             >
@@ -330,7 +339,8 @@ function Vault() {
                     </section>
                     <ResultPanel
                         result={result}
-                        kind={kind}
+                        view={view}
+                        failure={failure}
                         file={file}
                         checkpoint={checkpoint}
                         t={t}

@@ -1,159 +1,232 @@
-import type { Label, Translate } from "./messages";
-import { checkNames } from "./messages";
-export type Kind = "evidence" | "request";
-export type Selection = { id: string; kind: Kind; bytes: string; name: string };
-export type Checkpoint = { trusted_genesis: string; expected_endpoint: string };
-type Evidence = {
-    outcome: "verified" | "rejected";
-    as_of_height: string | null;
-    expected_endpoint: { event_count: string } | null;
-    checks: Record<string, "passed" | "failed" | "not_evaluated">;
-    error: { stage: string; code: string } | null;
-};
-export type Review =
-    | { kind: "evidence"; request_id: string; report: string }
-    | {
-          kind: "request";
-          request_id: string;
-          exchange_id: string;
-          intent_id: string;
-          subject: string;
-          purpose: "spend" | "recovery";
-          fee: string;
-          epoch: string;
-          sequence: string;
-          review: string;
-      };
-const badge = (value: string) =>
-    value.length > 18 ? value.slice(0, 8) + "…" + value.slice(-6) : value;
+import { useMemo } from "react";
+import {
+    checkNames,
+    reasons,
+    errors,
+    type Label,
+    type Translate,
+} from "./messages";
+import { Fields } from "./review-fields";
+import { HistoryView } from "./history";
+import { RequestView } from "./request";
+import type {
+    Checkpoint,
+    Evidence,
+    HistoryEvent,
+    Review,
+    Selection,
+    View,
+} from "./review-types";
+
+function EvidenceChecks({ r, t }: { r: Evidence; t: Translate }) {
+    return (
+        <>
+            <h3>{t("checks")}</h3>
+            <dl className="checks">
+                {Object.entries(r.checks).map(([name, value]) => (
+                    <div key={name}>
+                        <dt>{t(checkNames[name])}</dt>
+                        <dd data-status={value}>{t(value)}</dd>
+                    </div>
+                ))}
+            </dl>
+            <h3>{t("evidenceIdentity")}</h3>
+            <Fields
+                rows={[
+                    [t("inputDigest"), r.input_digest],
+                    [t("genesis"), r.trusted_genesis],
+                    [
+                        t("endpoint"),
+                        r.expected_endpoint &&
+                            [
+                                r.expected_endpoint.event_count,
+                                r.expected_endpoint.height,
+                                r.expected_endpoint.execution_digest,
+                            ].join(":"),
+                    ],
+                    [t("stateDigest"), r.terminal?.state_digest],
+                    [t("signatureScope"), t("acceptedScope")],
+                    [t("freshness"), t("unknown")],
+                    [t("finality"), t("localOnly")],
+                ]}
+            />
+        </>
+    );
+}
 export function ResultPanel({
     result,
-    kind,
+    view,
     file,
     checkpoint,
+    failure,
     t,
 }: {
     result: Review | null;
-    kind: Kind;
+    view: View;
     file: Selection | null;
     checkpoint: Checkpoint;
+    failure: string | null;
     t: Translate;
 }) {
-    const report: Evidence | null =
-        result?.kind === "evidence" ? JSON.parse(result.report) : null;
+    const report: Evidence | null = useMemo(
+        () => (result?.kind === "evidence" ? JSON.parse(result.report) : null),
+        [result],
+    );
+    const history: HistoryEvent[] | null = useMemo(
+        () =>
+            result?.kind === "evidence" && result.history !== null
+                ? JSON.parse(result.history)
+                : null,
+        [result],
+    );
     const ready = !!(
         file &&
         checkpoint.trusted_genesis &&
         checkpoint.expected_endpoint
     );
+    const outcome =
+        report?.outcome ??
+        (failure ? "rejected" : result ? "reviewed" : "pending");
     const title = report
         ? report.outcome === "verified"
             ? t("matched") + " " + report.as_of_height
             : t("rejected")
-        : result
-          ? t("reviewed")
-          : t(file ? (ready ? "ready" : "needTrust") : "waiting");
+        : failure
+          ? t(view === "request" ? "requestRejected" : "rejected")
+          : result
+            ? t("reviewed")
+            : t(file ? (ready ? "ready" : "needTrust") : "waiting");
     const phase: Record<string, Label> = { ...checkNames, trust: "trustStage" };
     return (
-        <aside
-            aria-label={t(kind === "evidence" ? "result" : "requestResult")}
+        <section
             className="result-pane"
-            data-outcome={report?.outcome ?? (result ? "reviewed" : "pending")}
+            data-view={view}
+            data-outcome={outcome}
+            aria-label={t(
+                view === "history"
+                    ? "history"
+                    : view === "request"
+                      ? "requestResult"
+                      : "result",
+            )}
         >
             <div className="result-head">
                 <span className="section-label">
-                    {t(kind === "evidence" ? "result" : "requestResult")}
+                    {t(
+                        view === "history"
+                            ? "history"
+                            : view === "request"
+                              ? "requestResult"
+                              : "result",
+                    )}
                 </span>
-                <span className="protocol">
-                    {kind === "evidence"
-                        ? "local-replay-v1"
-                        : "vault-request-v1"}
-                </span>
+                <code className="protocol">
+                    {view === "request"
+                        ? "vault-request-v1"
+                        : "local-replay-v1"}
+                </code>
             </div>
             <div className="verdict" aria-live="polite">
                 <i aria-hidden="true" />
                 <h2>{title}</h2>
             </div>
-            {!result && <p className="muted">{t("initialBody")}</p>}
             {report?.error && (
-                <p className="reason">
-                    {t("diagnosis")} ·{" "}
-                    {phase[report.error.stage]
-                        ? t(phase[report.error.stage])
-                        : report.error.stage}
-                    <br />
-                    <code>{report.error.code}</code>
-                </p>
+                <div className="reason" role="status">
+                    <strong>
+                        {reasons[report.error.code]
+                            ? t(reasons[report.error.code])
+                            : t("diagnosis")}
+                    </strong>
+                    <Fields
+                        rows={[
+                            [
+                                t("diagnosis"),
+                                phase[report.error.stage]
+                                    ? t(phase[report.error.stage])
+                                    : report.error.stage,
+                            ],
+                            [t("errorCode"), report.error.code],
+                            [t("eventIndex"), report.error.event_index],
+                            [t("cause"), report.error.cause],
+                        ]}
+                    />
+                </div>
             )}
-            <div className="trace" role="group" aria-label={t("flow")}>
-                <div>
-                    <span className="node n1" />
-                    <strong>{t("start")}</strong>
-                    <code>{badge(checkpoint.trusted_genesis) || "—"}</code>
+            {failure && (
+                <div className="reason">
+                    <strong>{t(errors[failure] ?? "nativeError")}</strong>
+                    <code>{failure}</code>
                 </div>
-                <div>
-                    <span className="node n2" />
-                    <strong>{t("end")}</strong>
-                    <code>
-                        {badge(
-                            checkpoint.expected_endpoint.split(":")[2] ?? "",
-                        ) || "—"}
-                    </code>
-                </div>
-            </div>
-            {report && (
+            )}
+            {!result && !failure && (
                 <>
-                    <div className="result-metrics">
+                    <p className="muted">
+                        {t(
+                            view === "history"
+                                ? "historyHint"
+                                : view === "request"
+                                  ? "requestHint"
+                                  : "initialBody",
+                        )}
+                    </p>
+                    <div className="trace">
                         <div>
-                            <span>{t("lastHeight")}</span>
-                            <b>{report.as_of_height ?? "—"}</b>
+                            <span className="node n1" />
+                            <strong>{t("start")}</strong>
+                            <code>
+                                {checkpoint.trusted_genesis.slice(0, 10) || "—"}
+                            </code>
                         </div>
                         <div>
-                            <span>{t("freshness")}</span>
-                            <b>{t("unknown")}</b>
+                            <span className="node n2" />
+                            <strong>{t("end")}</strong>
+                            <code>
+                                {checkpoint.expected_endpoint
+                                    .split(":")[2]
+                                    ?.slice(0, 10) || "—"}
+                            </code>
                         </div>
                     </div>
-                    <h3>{t("checks")}</h3>
-                    <dl className="checks">
-                        {Object.entries(report.checks).map(([name, value]) => (
-                            <div key={name}>
-                                <dt>{t(checkNames[name])}</dt>
-                                <dd data-status={value}>{t(value)}</dd>
-                            </div>
-                        ))}
-                    </dl>
-                    <details>
-                        <summary>{t("raw")}</summary>
-                        <pre lang="en">{JSON.stringify(report, null, 2)}</pre>
-                    </details>
                 </>
             )}
-            {result?.kind === "request" && (
-                <>
-                    <dl className="facts">
-                        {(
-                            [
-                                ["purpose", t(result.purpose)],
-                                ["fee", result.fee],
-                                ["epoch", result.epoch],
-                                ["seq", result.sequence],
-                                ["subject", result.subject],
-                                ["intent", result.intent_id],
-                                ["exchange", result.exchange_id],
-                            ] as [Label, string][]
-                        ).map(([name, value]) => (
-                            <div key={name}>
-                                <dt>{t(name)}</dt>
-                                <dd>{value}</dd>
-                            </div>
-                        ))}
-                    </dl>
-                    <details>
-                        <summary>{t("canonical")}</summary>
-                        <pre lang="en">{result.review}</pre>
-                    </details>
-                </>
+            {report?.terminal && (
+                <div className="metrics">
+                    <div>
+                        <span>{t("eventCount")}</span>
+                        <b>{report.terminal.event_count}</b>
+                    </div>
+                    <div>
+                        <span>{t("acceptedOps")}</span>
+                        <b>{report.counts?.accepted_operations}</b>
+                    </div>
+                    <div>
+                        <span>{t("declinedOps")}</span>
+                        <b>{report.counts?.rejected_operations}</b>
+                    </div>
+                </div>
             )}
-        </aside>
+            {report && view === "evidence" && (
+                <EvidenceChecks r={report} t={t} />
+            )}
+            {view === "history" &&
+                (history !== null ? (
+                    <HistoryView
+                        key={result?.request_id}
+                        events={history}
+                        t={t}
+                    />
+                ) : (
+                    report && <p className="muted">{t("historyUnavailable")}</p>
+                ))}
+            {result?.kind === "request" && <RequestView r={result} t={t} />}
+            {report && (
+                <details>
+                    <summary>{t("raw")}</summary>
+                    <pre lang="en" data-report-json>
+                        {JSON.stringify(report, null, 2)}
+                    </pre>
+                </details>
+            )}
+        </section>
     );
 }

@@ -375,3 +375,72 @@ fn preview_rejects_unadmitted_inputs_and_invalid_external_context_without_echo()
     assert_eq!(failed.result().unwrap_err().code, "INVALID_EXPECTATION");
     assert!(failed.to_json().contains(r#""expected_endpoint":null"#));
 }
+
+#[test]
+fn timeline_uses_observed_epochs_and_withholds_every_event_on_checkpoint_failure() {
+    let (bytes, trust) = bundle(recovery());
+    let anchor = trust.trusted_genesis.to_string();
+    let result = inspect(
+        ReportInput::Bytes(&bytes),
+        &anchor,
+        &trust.expected_endpoint.to_string(),
+    );
+    assert_eq!(
+        result.report().to_json(),
+        VerificationReport::verify(&bytes, trust).to_json()
+    );
+    let events = result.history().unwrap();
+    assert_eq!(events.len(), 18);
+    assert_eq!(
+        (
+            events[1].action(),
+            events[1].epoch_before,
+            events[1].epoch_after
+        ),
+        ("create", None, Some(0))
+    );
+    assert_eq!(
+        events[5].authority_after,
+        Some(policy::AuthorityStatus::RecoveryPending)
+    );
+    assert_eq!(events[6].rejection(), Some(("state", "ACCOUNT_FROZEN")));
+    assert_eq!(
+        (events[10].epoch_before, events[10].epoch_after),
+        (Some(0), Some(0))
+    );
+    assert_eq!(
+        (
+            events[12].action(),
+            events[12].epoch_before,
+            events[12].epoch_after
+        ),
+        ("recovery_complete", Some(0), Some(1))
+    );
+    assert_eq!(
+        (events[15].epoch_before, events[15].epoch_after),
+        (Some(1), Some(1))
+    );
+    assert!(events[15].rejection().is_some());
+    let wrong = ExpectedEndpoint {
+        height: 32,
+        ..trust.expected_endpoint
+    };
+    let rejected = inspect(ReportInput::Bytes(&bytes), &anchor, &wrong.to_string());
+    assert_eq!(
+        rejected.report().result().unwrap_err().code,
+        "ENDPOINT_MISMATCH"
+    );
+    assert!(rejected.history().is_none());
+}
+#[test]
+fn verified_empty_history_is_distinct_from_unavailable_history() {
+    let (bytes, trust) = bundle(vec![]);
+    let valid = inspect(
+        ReportInput::Bytes(&bytes),
+        &trust.trusted_genesis.to_string(),
+        &trust.expected_endpoint.to_string(),
+    );
+    assert_eq!(valid.history().map(<[_]>::len), Some(0));
+    let missing = inspect(ReportInput::Unavailable, "", "");
+    assert!(missing.history().is_none());
+}

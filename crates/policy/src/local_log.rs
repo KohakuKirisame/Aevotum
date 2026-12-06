@@ -4,6 +4,9 @@ use crate::execution::{
 };
 use aevotum_core::*;
 
+mod history;
+pub use history::HistoryEvent;
+
 pub const MAGIC: &[u8] = b"AEVOTUM/LOCAL_LOG/v1\nexecution_profile=local\n";
 pub const MAX_LOG_BYTES: usize = 64 * 1024 * 1024;
 pub const MAX_LOG_EVENTS: usize = 1024;
@@ -58,6 +61,26 @@ impl VerifiedJournal {
 /// Shared offline replay for node and evidence consumers. Parse the entire
 /// bounded journal before cryptographic work; return no partial state on failure.
 pub fn replay(bytes: &[u8], trusted: Digest) -> Result<VerifiedJournal, ReplayError> {
+    replay_steps(bytes, trusted, |_, _, _| {})
+}
+
+/// Return observed event details only after the entire journal has replayed successfully.
+pub fn replay_with_history(
+    bytes: &[u8],
+    trusted: Digest,
+) -> Result<(VerifiedJournal, Vec<HistoryEvent>), ReplayError> {
+    let mut history = Vec::new();
+    let journal = replay_steps(bytes, trusted, |before, receipt, after| {
+        history.push(HistoryEvent::project(before, receipt, after));
+    })?;
+    Ok((journal, history))
+}
+
+fn replay_steps(
+    bytes: &[u8],
+    trusted: Digest,
+    mut observe: impl FnMut(&crate::LedgerState, &Receipt, &crate::LedgerState),
+) -> Result<VerifiedJournal, ReplayError> {
     let journal = decode(bytes).map_err(ReplayError::Format)?;
     let configuration = decode_genesis(&journal.genesis).map_err(ReplayError::GenesisFormat)?;
     let proof = decode_witnesses(&journal.genesis_witnesses).map_err(ReplayError::GenesisFormat)?;
@@ -77,6 +100,7 @@ pub fn replay(bytes: &[u8], trusted: Digest) -> Result<VerifiedJournal, ReplayEr
                 actual: step.receipt.outcome,
             });
         }
+        observe(state.ledger(), &step.receipt, step.next.ledger());
         state = step.next;
     }
     if state.summary().map_err(ReplayError::Execution)? != journal.terminal {

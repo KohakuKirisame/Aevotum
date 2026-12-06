@@ -94,7 +94,9 @@ One repository keeps the implementation coherent. Internal crates keep responsib
 
 ## Vault Desktop
 
-Select a local evidence bundle or signing request, supply an independently recorded genesis and endpoint, and inspect the Rust result. Evidence reports can be saved to a new JSON file. The workspace follows the system theme and language, with light and dark appearances and English, Simplified Chinese and Traditional Chinese. Four file and review commands handle the imported material. Offline signing and recovery submission remain available through the existing Vault CLI workflow.
+Vault Desktop 0.2.0 offers three read-only views. Review a proposed payment or recovery, verify an evidence bundle against an independent checkpoint, and follow account openings, payments, freezes and authority changes in order. A historical report gives the local height it covers. Each rejected operation retains its reason code. Only a verified checkpoint unlocks the timeline.
+
+Download a platform ZIP, extract it, and open the application. This N0 preview uses ad-hoc signing on macOS and has no Authenticode signature on Windows. The app supports English, Simplified Chinese and Traditional Chinese with light, dark and system appearances. [macOS ARM64 ZIP](https://github.com/KohakuKirisame/Aevotum/releases/download/vault-desktop-v0.2.0/Vault-Desktop-aarch64-apple-darwin.zip) · [Windows x86_64 ZIP](https://github.com/KohakuKirisame/Aevotum/releases/download/vault-desktop-v0.2.0/Vault-Desktop-x86_64-pc-windows-msvc.zip) · [Release and checksums](https://github.com/KohakuKirisame/Aevotum/releases/tag/vault-desktop-v0.2.0)
 
 Build from the repository root on macOS ARM64 or Windows x86_64 with Node.js 24.17.0, Python 3.11+ and the pinned Rust toolchain. On Windows use `python` for the command below.
 

@@ -42,6 +42,61 @@ pub struct VerificationReport {
     result: Result<Report, Error>,
 }
 
+/// The frozen report and an optional history derived in the same verification pass.
+/// A failed external checkpoint releases no events, even after a successful local replay.
+pub struct EvidenceInspection {
+    report: VerificationReport,
+    history: Option<Vec<local_log::HistoryEvent>>,
+}
+impl EvidenceInspection {
+    pub fn report(&self) -> &VerificationReport {
+        &self.report
+    }
+    pub fn history(&self) -> Option<&[local_log::HistoryEvent]> {
+        self.history.as_deref()
+    }
+    pub fn history_json(&self) -> Option<String> {
+        self.history().map(|events| {
+            format!(
+                "[{}]",
+                events
+                    .iter()
+                    .map(|e| e.to_json())
+                    .collect::<Vec<_>>()
+                    .join(",")
+            )
+        })
+    }
+    pub fn to_json(&self) -> String {
+        format!(
+            r#"{{"report":{},"history":{}}}"#,
+            self.report.to_json(),
+            self.history_json().unwrap_or_else(|| "null".into())
+        )
+    }
+}
+
+pub fn inspect(input: ReportInput<'_>, genesis: &str, endpoint: &str) -> EvidenceInspection {
+    let mut history = None;
+    let report = VerificationReport::evaluate(
+        input,
+        parse_digest(genesis),
+        endpoint.parse().ok(),
+        |bytes, context| {
+            let (verified, events) = crate::verify_using(bytes, context, |journal, anchor| {
+                local_log::replay_with_history(journal, anchor).map_err(Error::from_replay)
+            })?;
+            history = Some(events);
+            Ok(verified.report)
+        },
+    );
+    EvidenceInspection { report, history }
+}
+
+fn verify_report(bytes: &[u8], context: VerificationContext) -> Result<Report, Error> {
+    verify(bytes, context).map(|verified| verified.report)
+}
+
 impl VerificationReport {
     /// Verify the supplied bytes with the normal ledger verifier and bind the result to the input.
     pub fn verify(bytes: &[u8], context: VerificationContext) -> Self {
@@ -49,6 +104,7 @@ impl VerificationReport {
             ReportInput::Bytes(bytes),
             Some(context.trusted_genesis),
             Some(context.expected_endpoint),
+            verify_report,
         )
     }
 
@@ -62,6 +118,7 @@ impl VerificationReport {
             input,
             parse_digest(trusted_genesis),
             expected_endpoint.parse().ok(),
+            verify_report,
         )
     }
 
@@ -69,6 +126,7 @@ impl VerificationReport {
         input: ReportInput<'_>,
         anchor: Option<Digest>,
         endpoint: Option<ExpectedEndpoint>,
+        verify_input: impl FnOnce(&[u8], VerificationContext) -> Result<Report, Error>,
     ) -> Self {
         let endpoint = endpoint.filter(|e| e.event_count <= local_log::MAX_LOG_EVENTS as u64);
         let mut identity = None;
@@ -81,14 +139,13 @@ impl VerificationReport {
                 match (anchor, endpoint) {
                     (None, _) => Err(Error::new("trust", "INVALID_ANCHOR")),
                     (_, None) => Err(Error::new("endpoint", "INVALID_EXPECTATION")),
-                    (Some(trusted_genesis), Some(expected_endpoint)) => verify(
+                    (Some(trusted_genesis), Some(expected_endpoint)) => verify_input(
                         bytes,
                         VerificationContext {
                             trusted_genesis,
                             expected_endpoint,
                         },
-                    )
-                    .map(|v| v.report),
+                    ),
                 }
             }
             ReportInput::Unavailable => Err(Error::new("format", "INPUT_UNAVAILABLE")),

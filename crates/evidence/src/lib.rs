@@ -9,8 +9,8 @@ use aevotum_policy::{
 use std::{fmt, str::FromStr};
 mod report;
 pub use report::contract::{
-    CheckStatus, ReportInput, VERIFICATION_REPORT_PROFILE, VERIFICATION_REPORT_SCHEMA,
-    VerificationReport,
+    CheckStatus, EvidenceInspection, ReportInput, VERIFICATION_REPORT_PROFILE,
+    VERIFICATION_REPORT_SCHEMA, VerificationReport, inspect,
 };
 pub use report::{Error, Report};
 
@@ -231,6 +231,17 @@ fn decode(bytes: &[u8]) -> Result<Envelope<'_>, Error> {
 }
 
 pub fn verify(bytes: &[u8], context: VerificationContext) -> Result<VerifiedEvidence, Error> {
+    verify_using(bytes, context, |journal, anchor| {
+        replay(journal, anchor).map(|v| (v, ()))
+    })
+    .map(|(verified, ())| verified)
+}
+
+fn verify_using<T>(
+    bytes: &[u8],
+    context: VerificationContext,
+    replay_journal: impl FnOnce(&[u8], Digest) -> Result<(VerifiedJournal, T), Error>,
+) -> Result<(VerifiedEvidence, T), Error> {
     if context.expected_endpoint.event_count > local_log::MAX_LOG_EVENTS as u64 {
         return Err(Error::new("endpoint", "INVALID_EXPECTATION"));
     }
@@ -238,7 +249,7 @@ pub fn verify(bytes: &[u8], context: VerificationContext) -> Result<VerifiedEvid
     if envelope.chain.genesis_digest != context.trusted_genesis {
         return Err(Error::new("trust", "TRUST_ANCHOR_MISMATCH"));
     }
-    let verified = replay(envelope.journal, context.trusted_genesis)?;
+    let (verified, projection) = replay_journal(envelope.journal, context.trusted_genesis)?;
     if envelope.chain != *verified.state().ledger().chain() {
         return Err(Error::after_replay("replay", "CONTEXT_MISMATCH"));
     }
@@ -283,5 +294,5 @@ pub fn verify(bytes: &[u8], context: VerificationContext) -> Result<VerifiedEvid
         successful_signature_checks: successful_checks,
     };
     let (_, execution) = verified.into_parts();
-    Ok(VerifiedEvidence { execution, report })
+    Ok((VerifiedEvidence { execution, report }, projection))
 }

@@ -352,3 +352,14 @@ claim. Freshness remains `unknown` for every offline result.
 The earlier `VerifiedEvidence::report()` and `evidence verify` interfaces
 continue to emit `local-replay-report-v1`. Reproduce the portable positives and
 negatives with `python3 scripts/preview_reports.py --output .local/n0-preview`.
+
+## Read a verified local history
+
+Call `aevotum_sdk::evidence::inspect(ReportInput::Bytes(bytes), genesis, endpoint)` with independently obtained trust inputs. The returned `report()` uses the frozen VerificationReport v1 schema. Its `history()` is available only after successful replay and endpoint comparison. A verified genesis-only history has zero events. Rejections return a diagnostic report and no history.
+
+Each event exposes its actual local height, subject, receipt digest and the observed authority epoch before and after the operation. For rejected operations, `rejection()` gives the ledger stage and reason. To run a standalone verify-only consumer:
+
+```sh
+cargo run --release --locked -p aevotum-sdk --no-default-features --features verify \
+  --example inspect_history -- BUNDLE TRUSTED_GENESIS EXPECTED_ENDPOINT
+```

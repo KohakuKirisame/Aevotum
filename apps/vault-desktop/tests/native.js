@@ -1,6 +1,7 @@
-async function nativeChecks(context, restricted) {
+async function nativeChecks(context, restricted, matrix, checkViews, capture) {
     const cases = [];
     let step = "startup";
+    let responsiveness;
     const invoke = (name, input = {}) =>
         window.__TAURI_INTERNALS__.invoke(name, { input });
     const check = (condition, name) => {
@@ -306,16 +307,27 @@ async function nativeChecks(context, restricted) {
             document.head.append(script);
             script.remove();
             check(!window.__inlineCheck, "CSP blocks inline script");
-        }
-        document.title = "G13:" + JSON.stringify({ passed: true, cases });
-    } catch (error) {
-        document.title =
-            "G13:" +
-            JSON.stringify({
-                passed: false,
-                step,
-                message: String(error),
-                cases,
+            step = "G14 native views";
+            responsiveness = await checkViews({
+                matrix,
+                check,
+                until,
+                click,
+                button,
+                preference,
+                palette,
+                context,
+                capture,
             });
+        }
+        window.nativeG14Record = { passed: true, cases, responsiveness };
+    } catch (error) {
+        window.nativeG14Record = {
+            passed: false,
+            step,
+            message: String(error),
+            cases,
+        };
     }
+    document.title = "G14.done";
 }

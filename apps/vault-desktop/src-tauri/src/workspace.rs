@@ -1,6 +1,5 @@
-use aevotum_sdk::evidence::{
-    MAX_BUNDLE_BYTES, ReportInput, VerificationContext, VerificationReport,
-};
+use crate::request_view::RequestDetails;
+use aevotum_sdk::evidence::{MAX_BUNDLE_BYTES, ReportInput, VerificationContext, inspect};
 use aevotum_vault::{
     files::read_exchange,
     request::{MAX_REQUEST_BYTES, ReviewedRequest},
@@ -92,24 +91,13 @@ pub enum Review {
     Evidence {
         request_id: String,
         report: String,
+        history: Option<String>,
     },
     Request {
         request_id: String,
         #[serde(flatten)]
         details: Box<RequestDetails>,
     },
-}
-
-#[derive(Serialize)]
-pub struct RequestDetails {
-    exchange_id: String,
-    intent_id: String,
-    review: String,
-    subject: String,
-    purpose: &'static str,
-    epoch: String,
-    sequence: String,
-    fee: String,
 }
 
 #[derive(Default)]
@@ -220,38 +208,23 @@ impl Job {
         let request_id = self.revision.to_string();
         match self.kind {
             Kind::Evidence => {
-                let report = VerificationReport::from_input(
+                let inspection = inspect(
                     ReportInput::Bytes(&self.bytes),
                     &trust.trusted_genesis,
                     &trust.expected_endpoint,
                 );
                 Ok(Review::Evidence {
                     request_id,
-                    report: report.to_json(),
+                    report: inspection.report().to_json(),
+                    history: inspection.history_json(),
                 })
             }
             Kind::Request => {
                 let request =
                     ReviewedRequest::open(&self.bytes, trust.context()?).map_err(|e| e.code())?;
-                let intent = request.intent().intent();
-                let reference = intent.authorization_refs.first().ok_or("INTENT_REJECTED")?;
-                let purpose = match intent.purpose {
-                    aevotum_sdk::core::Purpose::Spend => "spend",
-                    aevotum_sdk::core::Purpose::RecoveryBegin => "recovery",
-                    _ => return Err("UNSUPPORTED_PROFILE"),
-                };
                 Ok(Review::Request {
                     request_id,
-                    details: Box::new(RequestDetails {
-                        subject: reference.subject_id.to_string(),
-                        purpose,
-                        epoch: reference.auth_epoch.to_string(),
-                        sequence: reference.sequence.to_string(),
-                        fee: intent.exact_fee.to_string(),
-                        exchange_id: request.id().to_string(),
-                        intent_id: request.intent().id().to_string(),
-                        review: request.review(),
-                    }),
+                    details: Box::new(RequestDetails::from_review(&request)?),
                 })
             }
         }

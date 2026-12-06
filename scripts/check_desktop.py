@@ -13,8 +13,11 @@ import subprocess
 import sys
 import time
 import tomllib
+import zipfile
 
 from dev import ROOT, rust_environment
+from desktop_matrix import capture
+from desktop_notices import rust_notices
 from recovery_demo import NORMAL, TRUSTED, manifest
 
 APP = ROOT / "apps/vault-desktop"
@@ -41,6 +44,9 @@ def check_config():
         raise ValueError("Unexpected content security policy")
     lock = json.loads((APP / "package-lock.json").read_bytes())["packages"]
     package = json.loads((APP / "package.json").read_bytes())
+    desktop = tomllib.loads((APP/"src-tauri/Cargo.toml").read_text())["package"]
+    if len({package["version"], lock[""]["version"], config["version"], desktop["version"]}) != 1:
+        raise ValueError("Desktop package versions differ")
     for name, version in (package["dependencies"] | package["devDependencies"]).items():
         if lock["node_modules/" + name]["version"] != version:
             raise ValueError("Desktop npm version differs from lock: " + name)
@@ -56,7 +62,7 @@ def write(path, data):
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-def prepare(root, cli):
+def prepare(root, cli, sdk, driver):
     def command(*args):
         return subprocess.check_output([cli, *map(str, args)], cwd=root, timeout=90)
     subprocess.run([sys.executable, ROOT / "scripts/preview_reports.py", "--output", root / "preview",
@@ -78,8 +84,14 @@ def prepare(root, cli):
     original = (root / "payment.avreq").read_bytes()
     (root / "changed.avreq").write_bytes(original[:-1] + bytes([original[-1] ^ 1]))
     # A complete 1,024-event journal followed by one additional event marker.
-    steps = manifest(inputs, "event-limit", [("height", i) for i in range(1, 1025)])
-    command("local", "run", steps, "limit.local", TRUSTED)
+    # Include bounded, deliberately invalid synthetic submissions. Hashing and replaying
+    # their 16 MiB of recorded bytes gives the native UI a measurable real workload.
+    bulk = inputs / "transitions/bulk.cbor"
+    bulk.write_bytes((inputs / "transitions/spend-100.cbor").read_bytes())
+    (bulk.parent/"bulk-witnesses.cbor").write_bytes(bytes(512 * 1024))
+    steps = manifest(inputs, "event-limit", ["bulk"]*32 + [("height", i) for i in range(1, 993)])
+    limit = json.loads(command("local", "run", steps, "limit.local", TRUSTED))["summary"]
+    write(root / "limit-context.json", {"trusted_genesis":TRUSTED,"expected_endpoint":f"{limit['event_count']}:{limit['height']}:{limit['execution_digest']}"})
     command("evidence", "export", "limit.local", "limit.evidence", TRUSTED)
     journal = (root / "limit.local").read_bytes()
     envelope = (root / "limit.evidence").read_bytes()
@@ -102,13 +114,16 @@ def prepare(root, cli):
         ["avreq", "payment.avreq"], ["checkpoint", "request-context.json"], ["avreq", "recovery.avreq"], ["avreq", "changed.avreq"],
         ["checkpoint", "unknown.json"], ["checkpoint", "large.json"],
     ]
-    write(root / "smoke.json", {"context": context, "dialogs": dialogs})
+    subprocess.run([driver,"--prepare",root],check=True)
+    matrix = capture(cli,sdk,root,catalog,dialogs)
+    write(root / "smoke.json", {"context": context, "dialogs": dialogs, "matrix":matrix})
     return [histories / "recovery.evidence", root / "payment.avreq", root / "before.local", root / "checkpoint.json"]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="New directory for native checks and the application archive")
+    parser.add_argument("--capture-views", action="store_true", help="Save rendered synthetic views for visual review")
     parser.add_argument("--config-only", action="store_true")
     args = parser.parse_args()
     check_config()
@@ -148,6 +163,7 @@ def main():
     (out / "desktop-graph.txt").write_text(graph + "\n", encoding="utf-8")
     run(["cargo", "test", "--release", "--locked", "-p", PACKAGE])
     run(["cargo", "build", "--release", "--locked", "-p", "aevotum-cli"])
+    run(["cargo","build","--release","--locked","-p","aevotum-sdk","--no-default-features","--features","verify","--example","inspect_history"])
     bundle_args = ["--no-bundle"] if win else ["--bundles", "app"]
     run([npm, "run", "tauri", "--", "build", *bundle_args, "--", "--locked"], cwd=APP)
     run(["cargo", "build", "--release", "--locked", "-p", PACKAGE, "--example", "native_smoke"])
@@ -157,10 +173,33 @@ def main():
     fixture = out / "fixture"
     fixture.mkdir()
     started = time.monotonic()
-    inputs = prepare(fixture, cli)
+    driver = release / "examples" / ("native_smoke"+suffix)
+    inputs = prepare(fixture,cli,release/"examples"/("inspect_history"+suffix),driver)
     timings.append({"command": ["prepare", "bounded public synthetic inputs"], "seconds": round(time.monotonic()-started, 3)})
     hashes = {p.name: sha(p) for p in inputs}
-    run([release / "examples" / ("native_smoke" + suffix), fixture], timeout=180)
+    smoke = [driver, fixture]
+    if args.capture_views:
+        smoke.append("--capture")
+    if win:
+        # This proxy is confined to the test WebView. Tauri IPC and embedded assets
+        # are served by WebView2's local protocol handler.
+        env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--disable-background-networking --proxy-server=http://127.0.0.1:9 --proxy-bypass-list=<-loopback>"
+        offline = "WebView2 closed local proxy and production CSP"
+        if env.get("GITHUB_ACTIONS") == "true":
+            env["AEVOTUM_SMOKE_BIN"] = str(driver)
+            env["AEVOTUM_SMOKE_FIXTURE"] = str(fixture)
+            env["AEVOTUM_CAPTURE_VIEWS"] = "1" if args.capture_views else "0"
+            smoke = ["powershell","-NoProfile","-NonInteractive","-Command",
+                     "$ErrorActionPreference='Stop'; $id='Aevotum-G14-'+$PID; "
+                     "$null=New-NetFirewallRule -Name $id -DisplayName $id -Direction Outbound -Program $env:AEVOTUM_SMOKE_BIN -Action Block; "
+                     "try { $arguments=@($env:AEVOTUM_SMOKE_FIXTURE); if ($env:AEVOTUM_CAPTURE_VIEWS -eq '1') { $arguments+='--capture' }; "
+                     "& $env:AEVOTUM_SMOKE_BIN @arguments; $code=$LASTEXITCODE } "
+                     "finally { Remove-NetFirewallRule -Name $id }; exit $code"]
+            offline += "; per-process outbound firewall rule on the CI runner"
+    else:
+        smoke = ["/usr/bin/sandbox-exec","-p",'(version 1)(allow default)(deny network-outbound (remote ip "*:*"))',*smoke]
+        offline = "macOS per-process outbound IP sandbox and production CSP"
+    run(smoke, timeout=240)
     for name, expected in (("accepted", "matched"), ("rejected", "mismatched")):
         report = (fixture / (name + ".json")).read_bytes()
         frozen = json.loads((FIXTURES / (expected + ".json")).read_bytes())
@@ -193,7 +232,6 @@ def main():
                 raise ValueError("Expected ARM64 Mach-O header")
     archive = out / ("Vault-Desktop-" + target + ".zip")
     if win:
-        import zipfile
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zipped:
             zipped.write(app, "Aevotum Vault.exe")
             zipped.write(APP / "dist/frontend-licenses.txt", "frontend-licenses.txt")
@@ -202,6 +240,8 @@ def main():
                     zipped.write(p, p.relative_to(ROOT).as_posix())
     else:
         run(["ditto", "-c", "-k", "--keepParent", app, archive])
+    with zipfile.ZipFile(archive, "a", zipfile.ZIP_DEFLATED) as zipped:
+        zipped.writestr("THIRD-PARTY-RUST.txt", rust_notices(output,target,PACKAGE))
     record = {"target": target, "system": platform.platform(), "source_commit": output("git","rev-parse","HEAD"),
               "versions": {"rust": rust, "node": output("node","--version"), "npm": output(npm,"--version")},
               "webview": "WebView2" if win else "WKWebView",
@@ -210,6 +250,11 @@ def main():
               "native_and_cli_exports_byte_equal": ["matched","mismatched"], "archive":archive.name,
               "binary_sha256":sha(executable), "binary_bytes":executable.stat().st_size,
               "archive_bytes":archive.stat().st_size,"archive_sha256":sha(archive),"timings":timings}
+    matrix = json.loads((fixture / "smoke.json").read_bytes())["matrix"]
+    record["g14"] = {"evidence_cases":[c["name"] for c in matrix["evidence"]],
+                     "request_cases":[r["name"] for r in matrix["requests"]]+["changed.avreq"],
+                     "offline":offline, "responsiveness":results["main"]["responsiveness"],
+                     "release_version": json.loads((APP/"src-tauri/tauri.conf.json").read_bytes())["version"]}
     write(out / "native-results.json", record)
     print(f"Native desktop checks passed on {target}. Evidence: {out}", flush=True)
 
