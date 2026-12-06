@@ -169,6 +169,17 @@ finality or provide an independent replay implementation.
 - **Reproducible boundaries.** Test the default SDK profile, all 16 explicit feature combinations, disabled exports, and resolved dependencies from an external consumer.
 - **Claims that follow evidence.** Keep implemented behavior, design targets, model checks, and proofs clearly identified.
 
+A local TLA+/TLC recovery model checks payment isolation, frozen targets and
+balances, monotonic authority, exact fees, supply conservation and participant
+AND thresholds. The finite configuration has one recovering subject, one external
+balance, three recovery members, three authority generations, two target choices,
+12 balance units and heights 0–40. It retains fees of 1/2/3 and a 20-height delay.
+TLC reports 776,643 distinct states with an empty search queue. Injected shared-nonce
+and cross-member signature-stitching bugs produce counterexamples; corresponding
+Rust regressions use real signatures. Model inputs and run evidence remain local
+research material. This is bounded model validation; cryptographic security,
+Rust refinement, unbounded liveness and distributed finality require separate evidence.
+
 Contributions that sharpen these foundations are especially valuable: strict encoding, adversarial test cases, cryptographic interoperability, small and reviewable APIs, and independent verification. See [Contributing](CONTRIBUTING.md).
 
 ## License

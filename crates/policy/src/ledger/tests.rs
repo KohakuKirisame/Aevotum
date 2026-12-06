@@ -108,6 +108,112 @@ fn funded(amount: u64) -> LedgerState {
 fn pending() -> LedgerState {
     execute(&at(&funded(1000), 10), &op("begin")).next_state
 }
+
+// Reproduce a small model trace with real signatures and the public fixture key.
+fn signed_amount(name: &str, amount: u64) -> Operation {
+    let mut operation = op(name);
+    operation.mutate(|intent| {
+        let Payload::Spend(spend) = &mut intent.payload else {
+            panic!("expected payment fixture")
+        };
+        spend.amount = amount;
+    });
+    // PUBLIC SYNTHETIC seed, identical to generate_policy_fixtures.rs.
+    let key = aevotum_crypto::SecretKey::from_seed(Suite::MlDsa65, &[11; 32]).unwrap();
+    let signature = key
+        .sign_intent_deterministic(&operation.canonical())
+        .unwrap();
+    operation.mutate_witnesses(|w| w.authorization[0].signature = signature);
+    operation
+}
+
+#[test]
+fn model_shared_nonce_counterexample_preserves_presigned_recovery() {
+    let (a, b) = subjects();
+    let initial = execute(&at(&created(), 2), &signed_amount("fund-1000", 7)).next_state;
+    let initial = at(&initial, 10);
+    let presigned = op("begin");
+    // The same bytes authorize recovery both before and after the payment.
+    assert_eq!(execute(&initial, &presigned).signature_checks, 11);
+    let paid = execute(&initial, &signed_amount("spend-10", 1)).next_state;
+    assert_eq!(paid, golden_spend(&initial, true, 5, 999_993, 2, 1));
+    assert_eq!(paid.account(a).unwrap().authority.recovery_seq, 0);
+    let recovered = execute(&paid, &presigned);
+    assert_eq!(recovered.signature_checks, 11);
+    assert_eq!(
+        recovered.next_state,
+        golden_begin(&paid, &presigned, 0, 4, 1, 30)
+    );
+    assert_eq!(recovered.next_state.account(b).unwrap().balance, 999_993);
+    recovered.next_state.check_invariants().unwrap();
+}
+
+#[test]
+fn model_cross_member_stitching_is_rejected_atomically() {
+    let (a, _) = subjects();
+    let state = execute(&at(&created(), 2), &signed_amount("fund-1000", 7)).next_state;
+    let state = at(&state, 10);
+    let before = state.clone();
+    let mut request = op("begin");
+    let all = decode_witnesses(&fixture("begin-witnesses.cbor")).unwrap();
+    // Alice supplies both algorithms, Bob only ML, Carol only SLH.
+    // Each family has two valid signatures, but only one member has a full AND.
+    request.mutate_witnesses(|w| {
+        w.authorization = [0, 1, 2, 5]
+            .map(|index| all.authorization[index].clone())
+            .to_vec();
+    });
+    let witnesses = decode_witnesses(&request.witnesses).unwrap();
+    let policy = &state
+        .account(a)
+        .unwrap()
+        .authority
+        .recovery_descriptor
+        .recovery_policy;
+    for witness in &witnesses.authorization {
+        let participant = policy
+            .participants
+            .iter()
+            .find(|p| p.participant_id == witness.participant_id)
+            .unwrap();
+        let key = participant
+            .all_of
+            .iter()
+            .find(|key| key.key_id == witness.key_id)
+            .unwrap();
+        aevotum_crypto::verify_intent(
+            key.suite as u16,
+            &key.public_key,
+            &request.canonical(),
+            &witness.signature,
+        )
+        .unwrap();
+    }
+    assert_eq!(
+        apply_encoded(
+            &state,
+            &request.intent,
+            &request.witnesses,
+            state.height,
+            &Registry::n0_v1().unwrap()
+        ),
+        Err(Error::PolicyUnsatisfied)
+    );
+    assert_eq!(state, before);
+    for indices in [[0, 1, 2, 3], [0, 1, 4, 5]] {
+        request.mutate_witnesses(|w| {
+            w.authorization = indices
+                .map(|index| all.authorization[index].clone())
+                .to_vec();
+        });
+        let accepted = execute(&state, &request);
+        assert_eq!(accepted.signature_checks, 11);
+        assert_eq!(
+            accepted.next_state,
+            golden_begin(&state, &request, 2, 3, 1, 30)
+        );
+    }
+}
 fn recovered() -> LedgerState {
     execute(&at(&pending(), 30), &op("complete")).next_state
 }
