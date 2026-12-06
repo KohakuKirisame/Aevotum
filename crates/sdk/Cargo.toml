@@ -38,5 +38,10 @@ required-features = ["verify", "signing"]
 name = "transitions"
 required-features = ["verify"]
 
+[[example]]
+name = "replay_probe"
+required-features = ["verify"]
+test = true
+
 [lints]
 workspace = true

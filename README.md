@@ -16,7 +16,7 @@
 ---
 
 > **Project stage · Research preview**  
-> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The SDK also executes deterministic local payments and frozen-target recovery. Independent replay tooling and the settlement network are under development.
+> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The SDK also executes deterministic local payments and frozen-target recovery. A local Python reference independently checks protocol semantics using shared signature providers. Evidence bundles and the settlement network are under development.
 
 ## The long game
 
@@ -159,7 +159,8 @@ charges only the reserve. Any failed operation leaves its input state unchanged.
 Ledger state starts from explicitly trusted, verified genesis. Local height and
 operation order are supplied by the host; no wall clock, network or secret store
 is read by the reducer. These library transitions do not establish distributed
-finality or provide an independent replay implementation.
+finality. The independent Python reference is maintained separately as local
+research tooling; it is outside the Rust SDK dependency graph.
 
 ## Engineering for trust
 
@@ -179,6 +180,17 @@ and cross-member signature-stitching bugs produce counterexamples; corresponding
 Rust regressions use real signatures. Model inputs and run evidence remain local
 research material. This is bounded model validation; cryptographic security,
 Rust refinement, unbounded liveness and distributed finality require separate evidence.
+
+A local Python reference independently implements canonical decoding, identifiers,
+authorization and ledger transitions. Rust/Python comparisons cover 335 frozen
+semantic cases, 86 additional encoding boundaries and ten sequences replayed from
+trusted genesis, including three authority generations. Another 55 frozen vectors
+check the signature bridge. This is **shared-provider validation**: Python builds
+the messages and evaluates policy and state; the narrow raw-signature interface
+uses the same RustCrypto providers. Four injected faults produce reduced
+counterexamples, and the corrected interpreter agrees with Rust. The public
+[`replay_probe` example](crates/sdk/README.md#diagnostic-replay) provides bounded
+Rust diagnostics for comparison. Reference sources and research evidence stay local.
 
 Contributions that sharpen these foundations are especially valuable: strict encoding, adversarial test cases, cryptographic interoperability, small and reviewable APIs, and independent verification. See [Contributing](CONTRIBUTING.md).
 

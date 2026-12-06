@@ -20,7 +20,7 @@ fn main() -> ExitCode {
                 "Implemented: canonical encoding, domain-separated IDs, real signatures, authorization, pure local transitions and SDK feature boundaries."
             );
             println!(
-                "Next: bounded models, independent semantic replay and local execution adapters."
+                "Next: local execution adapters, evidence replay bundles and offline application workflows."
             );
         }
         [command, action, path] if command == "intent" && action == "inspect" => {

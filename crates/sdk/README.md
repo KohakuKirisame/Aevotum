@@ -2,7 +2,7 @@
 
 **One entry point. Only the capabilities your application needs.**
 
-The lightweight Rust facade for Aevotum's shared authorization components. The current preview provides canonical encoding, domain-separated identifiers, and real ML-DSA-65 / SLH-DSA-SHA2-192s signature primitives. N0 participant thresholds and registration authorization are also available. Pure local CREATE / SPEND / RECOVERY_BEGIN / RECOVERY_COMPLETE transitions are available. Independent replay tooling, agreement workflows and RPC adapters are under development.
+The lightweight Rust facade for Aevotum's shared authorization components. The current preview provides canonical encoding, domain-separated identifiers, and real ML-DSA-65 / SLH-DSA-SHA2-192s signature primitives. N0 participant thresholds and registration authorization are also available. Pure local CREATE / SPEND / RECOVERY_BEGIN / RECOVERY_COMPLETE transitions are available. Evidence bundle replay, agreement workflows and RPC adapters are under development.
 
 ## Add it to an application
 
@@ -223,3 +223,50 @@ profiles containing `verify` execute it in an external consumer.
 ## License
 
 Licensed under the [Apache License, Version 2.0](../../LICENSE). See [NOTICE](../../NOTICE) for attribution. Third-party dependencies retain their respective licenses.
+
+## Diagnostic replay
+
+The `replay_probe` example uses the shared SDK to replay bounded test sequences.
+It requires an explicit trusted genesis digest and emits one JSON line for genesis
+and each subsequent result. Rejections include the unchanged state; accepted
+operations include their intent ID and signature-check count. Integers remain
+exact decimal strings. The diagnostic adapter has no signing requirement.
+
+For the repository's **public synthetic fixtures**:
+
+```bash
+mkdir -p .local/replay-probe
+cp -R crates/policy/tests/fixtures/. .local/replay-probe/
+cat > .local/replay-probe/steps.txt <<'STEPS'
+height 1
+apply create.cbor create-witnesses.cbor
+height 2
+apply transitions/fund-1000.cbor transitions/fund-1000-witnesses.cbor
+height 10
+apply transitions/begin.cbor transitions/begin-witnesses.cbor
+height 30
+apply transitions/complete.cbor transitions/complete-witnesses.cbor
+STEPS
+python3 scripts/dev.py cargo run --locked -p aevotum-sdk \
+  --no-default-features --features verify --example replay_probe -- \
+  .local/replay-probe/steps.txt \
+  23a499137752ee08769112a3bec5ebb5451079be32c5c24ce80ab9008ab3f10907d8db0714f270666bf8829f14a258a8
+```
+
+The manifest directory must contain `bootstrap.cbor` and
+`genesis-witnesses.cbor`. The bootstrap carrier supplies its CREATE payload and
+chain ID; the command-line anchor is checked against the independently recomputed
+genesis configuration. Treat the displayed anchor and all fixture keys as public
+test data.
+
+The ASCII manifest accepts `height <u128>` and `apply <intent> <witnesses>` only,
+with at most 128 steps and 16 KiB of text. File paths must remain inside its
+directory, including after resolving symlinks. Binary reads and protocol work
+are bounded before verification. Unknown commands and invalid transport input
+exit with an error; protocol rejections are emitted as results so a test can
+continue from the unchanged state.
+
+This is a diagnostic adapter for local comparisons. Durable logs, per-height
+aggregate admission, evidence bundles and network finality have separate
+interfaces. The local Python reference shares only the raw signature provider;
+its decoder, policy rules and transitions run independently of this example.

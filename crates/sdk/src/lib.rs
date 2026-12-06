@@ -2,7 +2,7 @@
 //!
 //! The facade exposes canonical encoding, identifiers and real signature
 //! primitives, N0 authorization and deterministic local ledger transitions.
-//! Independent replay, agreements and RPC operations are under development.
+//! Evidence bundle replay, agreements and RPC operations are under development.
 //!
 //! # Features
 //!
