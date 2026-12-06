@@ -32,6 +32,7 @@ aevotum-evidence = { path = "crates/evidence", default-features = false }
 aevotum-sdk = { path = "crates/sdk", default-features = false }
 aevotum-node = { path = "crates/node" }
 aevotum-scanner = { path = "crates/scanner" }
+aevotum-vault = { path = "crates/vault" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

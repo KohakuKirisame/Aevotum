@@ -16,7 +16,7 @@
 ---
 
 > **Project stage · Research preview**  
-> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The local executor runs payments and frozen-target recovery with resource budgets, an in-memory Store and journals that a fresh process can replay. A local Python reference independently checks protocol semantics using shared signature providers. Offline evidence bundles require an explicit trusted genesis and expected endpoint. The local Security Scanner imports bounded manifests or verified evidence, reports four scoped risk classes, and compares deterministic inventories. The settlement network is under development.
+> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The local executor runs payments and frozen-target recovery with resource budgets, an in-memory Store and journals that a fresh process can replay. A local Python reference independently checks protocol semantics using shared signature providers. Offline evidence bundles require an explicit trusted genesis and expected endpoint. The local Security Scanner imports bounded manifests or verified evidence, reports four scoped risk classes, and compares deterministic inventories. The Vault CLI backs up individual keys and exchanges reviewed signatures between offline members. The settlement network is under development.
 
 ## The long game
 
@@ -76,7 +76,7 @@ Aevotum starts with long-term asset control and reaches into a broader question:
 | Component | Role | Current stage |
 |---|---|---|
 | **Aevotum SDK** | A lightweight entry point for application developers, with opt-in functionality. | Encoding, signatures, authorization, local transitions and offline evidence |
-| **Aevotum Vault** | Offline authorization, long-term custody, and recovery tooling. | Component scaffold |
+| **Aevotum Vault** | Offline authorization, long-term custody, and recovery tooling. | Encrypted key backups, request review, offline signing and recovery submission |
 | **Aevotum Security Scanner** | Evidence-based discovery of cryptographic dependencies and migration obstacles. | Bounded local imports, four risk rules, deterministic inventory and diff |
 | **Aevotum Network** | A settlement and authorization layer for ordered, verifiable state transitions. | N0 local executor, memory Store and journal replay |
 
@@ -127,6 +127,9 @@ python3 scripts/evidence_demo.py --output .local/evidence-demo
 
 # Produce synthetic security inventories and compare their findings.
 python3 scripts/scanner_demo.py --output .local/scanner-demo
+
+# Restore two logical signers from encrypted backups and submit a synthetic recovery.
+python3 scripts/vault_demo.py --output .local/vault-demo
 
 # Run license checks, formatting, Clippy, tests, and the SDK feature matrix.
 python3 scripts/check.py
@@ -303,6 +306,23 @@ reauthenticated by comparison; retain the original evidence for that check.
 The Scanner evaluates policy definitions and never authorizes an operation or
 claims an externally latest state. It has no RPC or recursive directory collector,
 and remains outside the default SDK dependency graph.
+
+### Sign a recovery offline
+
+The Vault CLI on Unix gives each algorithm key its own encrypted backup. The
+coordinator exports the complete canonical intent, target key proofs and local
+evidence. Each signer supplies a trusted genesis digest and expected endpoint,
+reviews the decoded target, epoch, fees and key fingerprints, and confirms the
+full request ID on a controlling terminal. Password entry disables echo.
+
+For N0 recovery, two distinct members each return their ML-DSA-65 and
+SLH-DSA-SHA2-192s signatures. The coordinator assembles the responses, checks
+the transition against the reviewed snapshot, and submits the intent and
+witnesses to the current ledger. The public demo exercises fresh registration,
+encrypted backup restoration in new processes, completion after 20 local
+heights, payment under the new authority and offline evidence verification.
+It automates operator input on one machine. Follow the [Vault CLI guide](crates/vault/README.md)
+for the manual file exchange and the Argon2id import limits.
 
 ## Engineering for trust
 

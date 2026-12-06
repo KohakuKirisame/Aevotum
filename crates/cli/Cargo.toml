@@ -15,6 +15,7 @@ path = "src/main.rs"
 aevotum-sdk = { workspace = true, features = ["verify"] }
 aevotum-node.workspace = true
 aevotum-scanner.workspace = true
+aevotum-vault.workspace = true
 
 [lints]
 workspace = true

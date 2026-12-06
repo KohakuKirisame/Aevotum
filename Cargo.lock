@@ -46,6 +46,7 @@ dependencies = [
  "aevotum-node",
  "aevotum-scanner",
  "aevotum-sdk",
+ "aevotum-vault",
 ]
 
 [[package]]
