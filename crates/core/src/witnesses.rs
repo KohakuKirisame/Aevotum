@@ -1,4 +1,6 @@
-use crate::wire::{self, Value, array, byte_string, bytes, fields, fixed, number, record, uint};
+use crate::wire::{
+    self, Value, array, byte_string, bytes, fields, fixed, number, record, small_number, uint,
+};
 use crate::*;
 
 /// Checks count, canonical ordering, uniqueness and exact signature lengths.
@@ -69,7 +71,7 @@ pub fn decode_witnesses(input: &[u8]) -> Result<WitnessSet, Error> {
             .iter()
             .map(|v| {
                 let f = fields(v, 5)?;
-                let role = match number(f[0])? {
+                let role = match small_number::<u8>(f[0])? {
                     1 => AuthorityPurpose::Spend,
                     2 => AuthorityPurpose::Recovery,
                     _ => return Err(Error::WrongDomain),

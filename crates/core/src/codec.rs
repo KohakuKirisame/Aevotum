@@ -132,7 +132,7 @@ pub(crate) fn version(value: &Value) -> Result<u32, Error> {
 }
 
 fn authority_purpose(value: &Value) -> Result<AuthorityPurpose, Error> {
-    match number(value)? {
+    match small_number::<u8>(value)? {
         1 => Ok(AuthorityPurpose::Spend),
         2 => Ok(AuthorityPurpose::Recovery),
         _ => Err(Error::WrongDomain),
@@ -342,7 +342,7 @@ fn reference_value(reference: &AuthorizationRef) -> Value {
 
 fn parse_reference(value: &Value) -> Result<AuthorizationRef, Error> {
     let f = fields(value, 6)?;
-    let sequence_kind = match number(f[3])? {
+    let sequence_kind = match small_number::<u8>(f[3])? {
         1 => SequenceKind::SpendNonce,
         2 => SequenceKind::RecoverySeq,
         _ => return Err(Error::WrongDomain),

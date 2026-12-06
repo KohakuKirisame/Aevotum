@@ -76,3 +76,23 @@ fn witnesses_reject_duplicate_components_order_lengths_and_unknown_suites() {
     set.authorization[0].signature.pop();
     assert_eq!(encode_witnesses(&set), Err(Error::InvalidSignatureLength));
 }
+
+#[test]
+fn witness_role_overflow_is_malformed_before_domain_evaluation() {
+    let raw = encode_witnesses(&WitnessSet {
+        authorization: vec![witness(Suite::MlDsa65, 1)],
+        key_pop: vec![],
+    })
+    .unwrap();
+    assert_eq!(&raw[..6], &[0xa2, 0, 0x81, 0xa5, 0, 2]);
+    for (replacement, expected) in [
+        (vec![3], Error::WrongDomain),
+        (vec![0x18, 255], Error::WrongDomain),
+        (vec![0x19, 1, 0], Error::MalformedEncoding),
+        (vec![0x1a, 0, 1, 0, 0], Error::MalformedEncoding),
+    ] {
+        let mut altered = raw.clone();
+        altered.splice(5..6, replacement);
+        assert_eq!(decode_witnesses(&altered), Err(expected));
+    }
+}

@@ -140,7 +140,7 @@ pub enum Purpose {
 impl TryFrom<u64> for Purpose {
     type Error = Error;
     fn try_from(value: u64) -> Result<Self, Error> {
-        match value {
+        match u8::try_from(value).map_err(|_| Error::MalformedEncoding)? {
             1 => Ok(Self::Create),
             2 => Ok(Self::Spend),
             3 => Ok(Self::RecoveryBegin),

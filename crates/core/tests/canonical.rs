@@ -427,6 +427,61 @@ fn rejects_disallowed_cbor_types_and_map_order() {
 }
 
 #[test]
+fn enum_width_overflow_is_distinct_from_unknown_in_range_values() {
+    let candidate = fixtures()[1].clone();
+    let raw = encode_intent(&candidate).unwrap().as_bytes().to_vec();
+    let reference = &candidate.authorization_refs[0];
+    assert!(reference.auth_epoch < 24);
+    let mut reference_prefix = vec![0xa6, 0, 0x58, 0x30];
+    reference_prefix.extend_from_slice(reference.subject_id.as_bytes());
+    reference_prefix.extend([1, 1, 2, reference.auth_epoch as u8, 3, 1]);
+    let locate = |needle: &[u8]| {
+        let matches: Vec<_> = raw
+            .windows(needle.len())
+            .enumerate()
+            .filter_map(|(index, bytes)| (bytes == needle).then_some(index))
+            .collect();
+        assert_eq!(matches.len(), 1);
+        matches[0]
+    };
+    let reference_offset = locate(&reference_prefix);
+    let payload_kind = locate(&[8, 0xa5, 0, 2, 1, 0x58, 0x30]) + 3;
+    for replacement in [
+        vec![0x19, 1, 0],
+        vec![0x1a, 0, 1, 0, 0],
+        [vec![0x1b], vec![0xff; 8]].concat(),
+    ] {
+        for offset in [
+            4,
+            payload_kind,
+            reference_offset + 53,
+            reference_offset + 57,
+        ] {
+            let mut altered = raw.clone();
+            altered.splice(offset..offset + 1, replacement.clone());
+            assert_eq!(decode_intent(&altered), Err(Error::MalformedEncoding));
+        }
+        let create = fixtures()[0].clone();
+        let Payload::Create(payload) = &create.payload else {
+            panic!()
+        };
+        let policy = encode_policy(&payload.payment_policy).unwrap();
+        let mut encoded = encode_intent(&create).unwrap().as_bytes().to_vec();
+        let offset = encoded
+            .windows(policy.len())
+            .position(|part| part == policy)
+            .unwrap();
+        encoded.splice(offset + 4..offset + 5, replacement);
+        assert_eq!(decode_intent(&encoded), Err(Error::MalformedEncoding));
+    }
+    assert_eq!(Purpose::try_from(255), Err(Error::UnsupportedOperation));
+    assert_eq!(Purpose::try_from(256), Err(Error::MalformedEncoding));
+    let mut unknown_role = raw;
+    unknown_role.splice(reference_offset + 53..reference_offset + 54, [0x18, 255]);
+    assert_eq!(decode_intent(&unknown_role), Err(Error::WrongDomain));
+}
+
+#[test]
 fn all_truncated_prefixes_fail_and_byte_mutations_do_not_panic() {
     let raw = encode_intent(&fixtures()[1]).unwrap().as_bytes().to_vec();
     for end in 0..raw.len() {
