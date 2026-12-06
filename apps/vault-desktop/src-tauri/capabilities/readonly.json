@@ -1,0 +1,14 @@
+{
+  "identifier": "readonly",
+  "description": "Inspect a selected local file and save its native verification report.",
+  "local": true,
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-select-input",
+    "allow-select-checkpoint",
+    "allow-review-input",
+    "allow-export-report"
+  ]
+}

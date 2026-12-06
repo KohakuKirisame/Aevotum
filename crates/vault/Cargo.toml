@@ -7,16 +7,32 @@ authors.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+default = ["custody"]
+custody = ["aevotum-sdk/signing", "dep:argon2", "dep:aes-gcm", "dep:getrandom", "dep:zeroize", "rustix/termios"]
+
 [dependencies]
-aevotum-sdk = { workspace = true, features = ["verify", "signing"] }
-argon2 = { version = "=0.6.0", default-features = false, features = ["zeroize"] }
-aes-gcm = { version = "=0.11.1", default-features = false, features = ["aes", "zeroize"] }
-getrandom = { version = "=0.4.3", features = ["sys_rng"] }
-zeroize = { version = "=1.9.2", default-features = false, features = ["alloc"] }
+aevotum-sdk = { workspace = true, features = ["verify"] }
+argon2 = { optional = true, version = "=0.6.0", default-features = false, features = ["zeroize"] }
+aes-gcm = { optional = true, version = "=0.11.1", default-features = false, features = ["aes", "zeroize"] }
+getrandom = { optional = true, version = "=0.4.3", features = ["sys_rng"] }
+zeroize = { optional = true, version = "=1.9.2", default-features = false, features = ["alloc"] }
 sha3 = { version = "=0.12.0", default-features = false }
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "=1.1.6", features = ["fs", "termios"] }
+rustix = { version = "=1.1.6", features = ["fs"] }
+
+[[example]]
+name = "synthetic_recovery"
+required-features = ["custody"]
+
+[[example]]
+name = "kdf_cost"
+required-features = ["custody"]
+
+[[test]]
+name = "exchange"
+required-features = ["custody"]
 
 [lints]
 workspace = true

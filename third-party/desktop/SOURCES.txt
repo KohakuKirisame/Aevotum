@@ -1,0 +1,102 @@
+Aevotum Vault Desktop — additional third-party notices
+
+The desktop dependency graph uses the following unmodified crates. The source archives at the listed addresses contain their complete license texts, copyright notices and corresponding source.
+
+cssparser-0.38.0 | MPL-2.0
+https://static.crates.io/crates/cssparser/cssparser-0.38.0.crate
+LICENSE → MPL-2.0.txt
+
+cssparser-macros-0.7.1 | MPL-2.0
+https://static.crates.io/crates/cssparser-macros/cssparser-macros-0.7.1.crate
+LICENSE → MPL-2.0.txt
+
+dtoa-short-0.3.5 | MPL-2.0
+https://static.crates.io/crates/dtoa-short/dtoa-short-0.3.5.crate
+LICENSE → MPL-2.0.txt
+
+foldhash-0.2.0 | Zlib
+https://static.crates.io/crates/foldhash/foldhash-0.2.0.crate
+LICENSE → Zlib-foldhash.txt
+
+icu_collections-2.4.0 | Unicode-3.0
+https://static.crates.io/crates/icu_collections/icu_collections-2.4.0.crate
+LICENSE → Unicode-3.0.txt
+
+icu_locale_core-2.4.0 | Unicode-3.0
+https://static.crates.io/crates/icu_locale_core/icu_locale_core-2.4.0.crate
+LICENSE → Unicode-3.0.txt
+
+icu_normalizer-2.4.0 | Unicode-3.0
+https://static.crates.io/crates/icu_normalizer/icu_normalizer-2.4.0.crate
+LICENSE → Unicode-3.0.txt
+
+icu_normalizer_data-2.4.0 | Unicode-3.0
+https://static.crates.io/crates/icu_normalizer_data/icu_normalizer_data-2.4.0.crate
+LICENSE → Unicode-3.0.txt
+
+icu_properties-2.4.0 | Unicode-3.0
+https://static.crates.io/crates/icu_properties/icu_properties-2.4.0.crate
+LICENSE → Unicode-3.0.txt
+
+icu_properties_data-2.4.0 | Unicode-3.0
+https://static.crates.io/crates/icu_properties_data/icu_properties_data-2.4.0.crate
+LICENSE → Unicode-3.0.txt
+
+icu_provider-2.4.0 | Unicode-3.0
+https://static.crates.io/crates/icu_provider/icu_provider-2.4.0.crate
+LICENSE → Unicode-3.0.txt
+
+litemap-0.8.3 | Unicode-3.0
+https://static.crates.io/crates/litemap/litemap-0.8.3.crate
+LICENSE → Unicode-3.0.txt
+
+option-ext-0.2.0 | MPL-2.0
+https://static.crates.io/crates/option-ext/option-ext-0.2.0.crate
+LICENSE.txt → MPL-2.0-https.txt
+
+potential_utf-0.1.6 | Unicode-3.0
+https://static.crates.io/crates/potential_utf/potential_utf-0.1.6.crate
+LICENSE → Unicode-3.0.txt
+
+selectors-0.41.0 | MPL-2.0
+https://static.crates.io/crates/selectors/selectors-0.41.0.crate
+
+target-lexicon-0.13.5 | Apache-2.0 WITH LLVM-exception
+https://static.crates.io/crates/target-lexicon/target-lexicon-0.13.5.crate
+LICENSE → Apache-2.0-with-LLVM-exception.txt
+
+tinystr-0.8.5 | Unicode-3.0
+https://static.crates.io/crates/tinystr/tinystr-0.8.5.crate
+LICENSE → Unicode-3.0.txt
+
+writeable-0.6.4 | Unicode-3.0
+https://static.crates.io/crates/writeable/writeable-0.6.4.crate
+LICENSE → Unicode-3.0.txt
+
+yoke-0.8.4 | Unicode-3.0
+https://static.crates.io/crates/yoke/yoke-0.8.4.crate
+LICENSE → Unicode-3.0.txt
+
+yoke-derive-0.8.4 | Unicode-3.0
+https://static.crates.io/crates/yoke-derive/yoke-derive-0.8.4.crate
+LICENSE → Unicode-3.0.txt
+
+zerofrom-0.1.8 | Unicode-3.0
+https://static.crates.io/crates/zerofrom/zerofrom-0.1.8.crate
+LICENSE → Unicode-3.0.txt
+
+zerofrom-derive-0.1.8 | Unicode-3.0
+https://static.crates.io/crates/zerofrom-derive/zerofrom-derive-0.1.8.crate
+LICENSE → Unicode-3.0.txt
+
+zerotrie-0.2.5 | Unicode-3.0
+https://static.crates.io/crates/zerotrie/zerotrie-0.2.5.crate
+LICENSE → Unicode-3.0.txt
+
+zerovec-0.11.9 | Unicode-3.0
+https://static.crates.io/crates/zerovec/zerovec-0.11.9.crate
+LICENSE → Unicode-3.0.txt
+
+zerovec-derive-0.11.7 | Unicode-3.0
+https://static.crates.io/crates/zerovec-derive/zerovec-derive-0.11.7.crate
+LICENSE → Unicode-3.0.txt

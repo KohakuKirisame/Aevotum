@@ -3,8 +3,10 @@ use std::fmt;
 
 pub use aevotum_sdk::{core, evidence};
 pub mod files;
+#[cfg(feature = "custody")]
 pub mod keystore;
 pub mod request;
+#[cfg(feature = "custody")]
 pub mod terminal;
 mod wire;
 

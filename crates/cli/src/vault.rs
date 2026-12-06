@@ -2,7 +2,7 @@
 use aevotum_vault::{
     self as vault, Error, Result,
     core::*,
-    evidence::{self, ExpectedEndpoint, VerificationContext},
+    evidence::{self, VerificationContext},
     files::read_keyfile,
     keystore::{Binding, BoundKey, LockedKey},
     request::{self, ReviewedRequest},
@@ -31,12 +31,7 @@ fn fixed_hex<const N: usize>(text: &str) -> Result<[u8; N]> {
     Ok(bytes)
 }
 fn trust(anchor: &str, endpoint: &str) -> Result<VerificationContext> {
-    Ok(VerificationContext {
-        trusted_genesis: Digest::from_bytes(fixed_hex(anchor)?),
-        expected_endpoint: endpoint
-            .parse::<ExpectedEndpoint>()
-            .map_err(|_| Error::Format)?,
-    })
+    VerificationContext::from_text(anchor, endpoint).map_err(|_| Error::Format)
 }
 fn reviewed(path: &str, anchor: &str, endpoint: &str) -> Result<ReviewedRequest> {
     let context = trust(anchor, endpoint)?;

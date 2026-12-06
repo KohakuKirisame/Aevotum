@@ -6,3 +6,6 @@ Third-party dependencies retain their respective licenses and notices.
 
 unicode-ident 1.0.27 includes Unicode data under Unicode License v3.
 Its MIT and Unicode notices are retained in third-party/unicode-ident-1.0.27/.
+
+Vault Desktop dependency notices and source archives are listed in third-party/desktop/SOURCES.txt.
+The bundled DM Sans font carries the SIL Open Font License in apps/vault-desktop/src/dm-sans-OFL.txt.

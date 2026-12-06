@@ -100,6 +100,17 @@ pub struct VerificationContext {
     pub expected_endpoint: ExpectedEndpoint,
 }
 
+impl VerificationContext {
+    /// Parse the same external checkpoint syntax accepted by VerificationReport v1.
+    pub fn from_text(anchor: &str, endpoint: &str) -> Result<Self, Error> {
+        Ok(Self {
+            trusted_genesis: parse_digest(anchor)
+                .ok_or_else(|| Error::new("trust", "INVALID_ANCHOR"))?,
+            expected_endpoint: endpoint.parse()?,
+        })
+    }
+}
+
 /// Constructed only after complete replay AND comparison to the external endpoint.
 /// Reports are diagnostic data; this object carries the checked state.
 /// ```compile_fail

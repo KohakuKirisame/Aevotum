@@ -3,6 +3,8 @@
 
 import argparse
 import os
+import platform
+import shutil
 import re
 import subprocess
 import sys
@@ -25,7 +27,7 @@ def static_checks():
         seen.add(package["name"])
         if not any((path / "src" / name).is_file() for name in ("lib.rs", "main.rs")):
             raise SystemExit(f"Missing crate source: {member}")
-    for relative in ("README.md", "CONTRIBUTING.md", "crates/sdk/README.md", "crates/vault/README.md", "crates/evidence/tests/fixtures/reports/README.md", "assets/brand/README.md"):
+    for relative in ("README.md", "CONTRIBUTING.md", "apps/vault-desktop/README.md", "crates/sdk/README.md", "crates/vault/README.md", "crates/evidence/tests/fixtures/reports/README.md", "assets/brand/README.md"):
         text = (ROOT / relative).read_text()
         if len(re.findall(r"^```", text, re.MULTILINE)) % 2:
             raise SystemExit(f"Unclosed code fence: {relative}")
@@ -48,10 +50,17 @@ def main():
     parser.add_argument("--static-only", action="store_true")
     args = parser.parse_args()
     static_checks()
+    subprocess.run([sys.executable, str(ROOT / "scripts/check_desktop.py"), "--config-only"], check=True)
     subprocess.run([sys.executable, str(ROOT / "scripts/check_public_tree.py")], cwd=ROOT, check=True)
     if args.static_only:
         return
     subprocess.run([sys.executable, str(ROOT / "scripts/check_licenses.py")], cwd=ROOT, check=True)
+    if platform.system() in ("Darwin", "Windows"):
+        npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
+        if npm is None:
+            raise SystemExit("Vault Desktop checks require Node.js and npm.")
+        for args in (["ci", "--no-audit", "--no-fund"], ["run", "build"]):
+            subprocess.run([npm, *args], cwd=ROOT / "apps/vault-desktop", check=True)
     commands = [
         ["fmt", "--all", "--", "--check"],
         ["clippy", "--workspace", "--all-targets", "--all-features", "--locked", "--", "-D", "warnings"],

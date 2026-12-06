@@ -1,0 +1,47 @@
+{
+  "productName": "Aevotum Vault",
+  "version": "0.1.0",
+  "identifier": "org.aevotum.vault.desktop",
+  "build": {
+    "frontendDist": "../dist",
+    "beforeBuildCommand": "npm run build",
+    "beforeDevCommand": "npm run build"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Aevotum Vault",
+        "create": false,
+        "width": 1050,
+        "height": 770,
+        "minWidth": 680,
+        "minHeight": 560,
+        "dragDropEnabled": false,
+        "devtools": false
+      }
+    ],
+    "withGlobalTauri": false,
+    "security": {
+      "capabilities": [
+        "readonly"
+      ],
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src ipc: http://ipc.localhost https://ipc.localhost; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'; frame-ancestors 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "../../../LICENSE": "licenses/LICENSE",
+      "../../../NOTICE": "licenses/NOTICE",
+      "../../../third-party/": "licenses/third-party/",
+      "../src/dm-sans-OFL.txt": "licenses/apps/vault-desktop/src/dm-sans-OFL.txt",
+      "../dist/frontend-licenses.txt": "licenses/frontend-licenses.txt"
+    }
+  }
+}

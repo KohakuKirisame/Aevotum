@@ -1,5 +1,5 @@
 //! Bounded regular-file exchange. Private packages require owner-only access.
-use crate::{Error, Result, keystore::MAX_KEYFILE_BYTES};
+use crate::{Error, Result};
 use std::{fs::File, io::Read, path::Path};
 
 fn read_file(path: &Path, maximum: usize, private: bool) -> Result<Vec<u8>> {
@@ -14,7 +14,24 @@ fn read_file(path: &Path, maximum: usize, private: bool) -> Result<Vec<u8>> {
         .map_err(|_| Error::Io)?;
         File::from(fd)
     };
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    let file = {
+        use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+        if private {
+            return Err(Error::Unsupported);
+        }
+        // Open the selected reparse point itself. Never follow it to a different file.
+        let file = File::options()
+            .read(true)
+            .custom_flags(0x0020_0000)
+            .open(path)
+            .map_err(|_| Error::Io)?;
+        if file.metadata().map_err(|_| Error::Io)?.file_attributes() & 0x400 != 0 {
+            return Err(Error::Io);
+        }
+        file
+    };
+    #[cfg(not(any(unix, windows)))]
     let file = {
         if private {
             return Err(Error::Unsupported);
@@ -44,8 +61,9 @@ fn read_file(path: &Path, maximum: usize, private: bool) -> Result<Vec<u8>> {
     }
     Ok(bytes)
 }
+#[cfg(feature = "custody")]
 pub fn read_keyfile(path: &Path) -> Result<Vec<u8>> {
-    read_file(path, MAX_KEYFILE_BYTES, true)
+    read_file(path, crate::keystore::MAX_KEYFILE_BYTES, true)
 }
 pub fn read_exchange(path: &Path, maximum: usize) -> Result<Vec<u8>> {
     if maximum > crate::request::MAX_REQUEST_BYTES {

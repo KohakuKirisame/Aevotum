@@ -1,0 +1,12 @@
+fn main() {
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
+        tauri_build::AppManifest::new().commands(&[
+            "select_input",
+            "select_checkpoint",
+            "review_input",
+            "export_report",
+        ]),
+    ))
+    .expect("desktop permissions and assets");
+}

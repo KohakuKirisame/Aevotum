@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "apps/vault-desktop/src-tauri",
     "crates/core",
     "crates/crypto",
     "crates/policy",
@@ -32,7 +33,7 @@ aevotum-evidence = { path = "crates/evidence", default-features = false }
 aevotum-sdk = { path = "crates/sdk", default-features = false }
 aevotum-node = { path = "crates/node" }
 aevotum-scanner = { path = "crates/scanner" }
-aevotum-vault = { path = "crates/vault" }
+aevotum-vault = { path = "crates/vault", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

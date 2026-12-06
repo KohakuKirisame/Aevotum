@@ -1,0 +1,48 @@
+name: Vault Desktop native checks
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target: aarch64-apple-darwin
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24.17.0
+          package-manager-cache: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.13"
+      - name: Install pinned native toolchain
+        run: rustup show active-toolchain
+      - name: Cache registry downloads
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: ~/.cargo/registry
+          key: vault-registry-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - name: Run real WebView and public fixture checks
+        run: python scripts/check_desktop.py --output .local/native
+      - name: Archive the tested application and native results
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: vault-desktop-${{ matrix.target }}
+          path: |
+            .local/native/Vault-Desktop-*.zip
+            .local/native/native-results.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30

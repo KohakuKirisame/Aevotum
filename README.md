@@ -16,7 +16,7 @@
 ---
 
 > **Project stage · N0 Preview**  
-> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The local executor runs payments and frozen-target recovery with resource budgets, an in-memory Store and journals that a fresh process can replay. A local Python reference independently checks protocol semantics using shared signature providers. Offline evidence bundles require an explicit trusted genesis and expected endpoint. The local Security Scanner imports bounded manifests or verified evidence, reports four scoped risk classes, and compares deterministic inventories. The Vault CLI backs up individual keys and exchanges reviewed signatures between offline members. The SDK and CLI export a versioned VerificationReport for offline consumers. [N0 Preview reports](#n0-preview-reports) · [Project website](https://kohakukirisame.github.io/Aevotum-website/)
+> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The local executor runs payments and frozen-target recovery with resource budgets, an in-memory Store and journals that a fresh process can replay. A local Python reference independently checks protocol semantics using shared signature providers. Offline evidence bundles require an explicit trusted genesis and expected endpoint. The local Security Scanner imports bounded manifests or verified evidence, reports four scoped risk classes, and compares deterministic inventories. The Vault CLI backs up individual keys and exchanges reviewed signatures between offline members. Vault Desktop opens requests and verifies evidence on macOS ARM64 and Windows x86_64. The desktop, SDK and CLI share VerificationReport v1. [Desktop guide](apps/vault-desktop/README.md) · [N0 Preview reports](#n0-preview-reports) · [Project website](https://kohakukirisame.github.io/Aevotum-website/)
 
 ## The long game
 
@@ -91,6 +91,18 @@ flowchart LR
 ```
 
 One repository keeps the implementation coherent. Internal crates keep responsibilities precise. The SDK keeps the application interface approachable.
+
+## Vault Desktop
+
+Select a local evidence bundle or signing request, supply an independently recorded genesis and endpoint, and inspect the Rust result. Evidence reports can be saved to a new JSON file. The native interface has four read-only review commands. Offline signing and recovery submission remain available through the existing Vault CLI workflow.
+
+Build from the repository root on macOS ARM64 or Windows x86_64 with Node.js 24.17.0, Python 3.11+ and the pinned Rust toolchain. On Windows use `python` for the command below.
+
+```sh
+python3 scripts/check_desktop.py --output .local/desktop-check
+```
+
+The check produces a development application archive and a record of the real WebView calls. [Desktop guide](apps/vault-desktop/README.md) · [Native CI builds](https://github.com/KohakuKirisame/Aevotum/actions/workflows/desktop.yml)
 
 ## Start building
 
