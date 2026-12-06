@@ -367,7 +367,7 @@ button:not(:disabled):active {
 }
 input {
     width: 100%;
-    min-height: 42px;
+    min-height: 44px;
     border: 1px solid var(--line);
     border-radius: 4px;
     background: var(--paper);
@@ -453,7 +453,8 @@ output:not(:empty) {
     border-color: var(--bad);
 }
 .muted {
-    font-size: 14px;
+    color: var(--ink);
+    font-size: 15px;
 }
 .reason {
     border-left: 2px solid var(--bad);
@@ -588,12 +589,15 @@ pre {
     letter-spacing: -0.025em;
 }
 @media (max-width: 850px) {
+    .topline {
+        padding-block: 6px;
+    }
+    .preference {
+        display: grid;
+        gap: 1px;
+    }
     .preference span {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
+        font-size: 13px;
     }
     .preferences {
         gap: 5px;
