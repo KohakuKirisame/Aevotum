@@ -43,5 +43,9 @@ name = "replay_probe"
 required-features = ["verify"]
 test = true
 
+[[example]]
+name = "evidence"
+required-features = ["verify"]
+
 [lints]
 workspace = true

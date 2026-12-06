@@ -16,7 +16,7 @@
 ---
 
 > **Project stage · Research preview**  
-> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The local executor runs payments and frozen-target recovery with resource budgets, an in-memory Store and journals that a fresh process can replay. A local Python reference independently checks protocol semantics using shared signature providers. Evidence bundles and the settlement network are under development.
+> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The local executor runs payments and frozen-target recovery with resource budgets, an in-memory Store and journals that a fresh process can replay. A local Python reference independently checks protocol semantics using shared signature providers. Offline evidence bundles require an explicit trusted genesis and expected endpoint. The settlement network is under development.
 
 ## The long game
 
@@ -75,7 +75,7 @@ Aevotum starts with long-term asset control and reaches into a broader question:
 
 | Component | Role | Current stage |
 |---|---|---|
-| **Aevotum SDK** | A lightweight entry point for application developers, with opt-in functionality. | Encoding, signatures, authorization and pure local ledger transitions |
+| **Aevotum SDK** | A lightweight entry point for application developers, with opt-in functionality. | Encoding, signatures, authorization, local transitions and offline evidence |
 | **Aevotum Vault** | Offline authorization, long-term custody, and recovery tooling. | Component scaffold |
 | **Aevotum Security Scanner** | Evidence-based discovery of cryptographic dependencies and migration obstacles. | Component scaffold |
 | **Aevotum Network** | A settlement and authorization layer for ordered, verifiable state transitions. | N0 local executor, memory Store and journal replay |
@@ -122,6 +122,9 @@ python3 scripts/dev.py cargo run --locked -p aevotum-sdk \
 # Write recovery journals and verify them in fresh CLI processes.
 python3 scripts/recovery_demo.py --output .local/recovery-demo
 
+# Export synthetic evidence and verify it against producer-recorded endpoints.
+python3 scripts/evidence_demo.py --output .local/evidence-demo
+
 # Run license checks, formatting, Clippy, tests, and the SDK feature matrix.
 python3 scripts/check.py
 ```
@@ -141,7 +144,7 @@ features = ["verify", "agreements"]
 
 | Feature | Purpose |
 |---|---|
-| `verify` · default | Real signatures, authorization and local transitions; evidence namespace. |
+| `verify` · default | Real signatures, authorization, local transitions and offline evidence. |
 | `signing` | Key generation and signing with caller-supplied entropy; no Vault storage. |
 | `agreements` | The agreement namespace; also enables `verify`. |
 | `client` | The optional client namespace, reserved for future RPC adapters. |
@@ -208,6 +211,48 @@ acceptance, and **2** for adapter/store errors. `run` returns 0 when it writes t
 complete journal, which may contain rejected operations. All results say
 `execution_profile=local`. A self-consistent history needs an external expected
 endpoint to establish freshness; local replay establishes no distributed finality.
+
+### Verify an offline evidence bundle
+
+`local-replay-v1` packages a complete local journal with its protocol, chain,
+registry, genesis and initial-state commitments. It permits at most 1,024 events
+and 64 MiB of journal data plus a fixed 243-byte envelope. The verifier parses
+bounded inputs, verifies genesis and its proofs of possession, re-executes every
+event, and compares the complete history to the caller's expected endpoint.
+
+```text
+aevotum evidence export <log> <new-bundle> <trusted-genesis-hex>
+aevotum evidence verify <bundle> <trusted-genesis-hex> <count:height:execution-digest>
+```
+
+Verification requires **both** external inputs. Obtain the genesis anchor and
+expected endpoint from your trusted local record or another trusted channel.
+The exporter prints the endpoint of its verified source journal for the producer
+to record. A recipient who copies an endpoint from an untrusted bundle has not
+established that the history matches the intended record.
+
+The report separately tracks format, trust anchor, genesis, signatures,
+authorization, replay, completeness and endpoint checks. Successful reports give
+`as_of_height`, the terminal state and execution digests, and counts of accepted
+and rejected operations. Signature and authorization checks cover genesis and
+accepted operations; rejected requests must reproduce their recorded rejection.
+Failures include a stage, code and optional event index, with no partial state.
+The verifier exits 0 on success and 2 on failure. File and command-line errors
+are reported on stderr.
+
+An older complete bundle can pass against its historical endpoint. A shortened
+history fails against a later expected event count, even at the same height;
+a self-consistent alternative history fails the expected execution digest.
+Reports always say `execution_profile=local`, `latest_state=not_established` and
+`distributed_finality=not_applicable`. Evidence includes the complete history,
+so its size and verification work grow with that history.
+
+The default SDK exposes this verifier through `aevotum_sdk::evidence`, with no
+node, filesystem or network dependency. See the [SDK evidence example](crates/sdk/README.md#offline-evidence).
+A local acceptance run verified nine histories up to 1,024 events in fresh
+processes with network access denied, compared all bundle bytes and reports to
+independent Python, and rejected 33 altered or incomplete bundles. Signature
+providers remain shared; this does not establish a second cryptographic implementation.
 
 ## Engineering for trust
 

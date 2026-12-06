@@ -1,10 +1,20 @@
 use std::io::Read;
 use std::process::ExitCode;
+mod evidence;
 mod local;
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     match arguments.as_slice() {
+        [command, rest @ ..] if command == "evidence" => {
+            return match evidence::run(rest) {
+                Ok(code) => code,
+                Err(error) => {
+                    eprintln!("{error}");
+                    ExitCode::from(2)
+                }
+            };
+        }
         [command, rest @ ..] if command == "local" => {
             return match local::run(rest) {
                 Ok(code) => code,
@@ -27,11 +37,9 @@ fn main() -> ExitCode {
             );
             println!("Stage: {}", aevotum_sdk::IMPLEMENTATION_STAGE);
             println!(
-                "Implemented: canonical encoding, domain-separated IDs, real signatures, authorization, budgeted local execution, journal replay and SDK feature boundaries."
+                "Implemented: canonical encoding, domain-separated IDs, real signatures, authorization, budgeted local execution, offline evidence with external endpoints and SDK feature boundaries."
             );
-            println!(
-                "Next: evidence replay bundles and offline application workflows. Execution profile: local."
-            );
+            println!("Next: Security Scanner and Vault workflows. Execution profile: local.");
         }
         [command, action, path] if command == "intent" && action == "inspect" => {
             if let Err(error) = inspect(path) {
@@ -70,6 +78,10 @@ fn print_help() {
     println!("       aevotum local advance <log> <height> <trusted-genesis-hex>");
     println!("       aevotum local show|replay <log> <trusted-genesis-hex>");
     println!("       aevotum local run <steps.txt> <new-log> <trusted-genesis-hex>");
+    println!("       aevotum evidence export <log> <new-bundle> <trusted-genesis-hex>");
+    println!(
+        "       aevotum evidence verify <bundle> <trusted-genesis-hex> <count:height:execution-digest>"
+    );
     println!("Getting started: README.md");
 }
 

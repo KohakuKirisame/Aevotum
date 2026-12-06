@@ -1,5 +1,7 @@
 //! Bounded local journal framing. Decoding validates format, never authorization.
-use crate::execution::{Budget, ExecutionError, MAX_RECEIPT_BYTES, Receipt, Summary};
+use crate::execution::{
+    Budget, ExecutionError, ExecutionState, MAX_RECEIPT_BYTES, Outcome, Receipt, Summary,
+};
 use aevotum_core::*;
 
 pub const MAGIC: &[u8] = b"AEVOTUM/LOCAL_LOG/v1\nexecution_profile=local\n";
@@ -15,6 +17,77 @@ pub struct Journal {
     pub genesis_witnesses: Vec<u8>,
     pub events: Vec<Receipt>,
     pub terminal: Summary,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ReplayError {
+    Format(ExecutionError),
+    GenesisFormat(aevotum_core::Error),
+    Genesis(crate::Error),
+    Execution(ExecutionError),
+    EventMismatch { index: u64, actual: Outcome },
+    TerminalMismatch,
+}
+
+/// A complete re-execution from explicitly trusted genesis. No unchecked import.
+#[derive(Clone, Debug)]
+pub struct VerifiedJournal {
+    journal: Journal,
+    state: ExecutionState,
+    initial: Summary,
+    genesis_signature_checks: usize,
+}
+impl VerifiedJournal {
+    pub fn journal(&self) -> &Journal {
+        &self.journal
+    }
+    pub fn state(&self) -> &ExecutionState {
+        &self.state
+    }
+    pub fn initial(&self) -> Summary {
+        self.initial
+    }
+    pub fn genesis_signature_checks(&self) -> usize {
+        self.genesis_signature_checks
+    }
+    pub fn into_parts(self) -> (Journal, ExecutionState) {
+        (self.journal, self.state)
+    }
+}
+
+/// Shared offline replay for node and evidence consumers. Parse the entire
+/// bounded journal before cryptographic work; return no partial state on failure.
+pub fn replay(bytes: &[u8], trusted: Digest) -> Result<VerifiedJournal, ReplayError> {
+    let journal = decode(bytes).map_err(ReplayError::Format)?;
+    let configuration = decode_genesis(&journal.genesis).map_err(ReplayError::GenesisFormat)?;
+    let proof = decode_witnesses(&journal.genesis_witnesses).map_err(ReplayError::GenesisFormat)?;
+    let genesis = crate::verify_genesis(&configuration, trusted, &proof, MAX_WITNESSES)
+        .map_err(ReplayError::Genesis)?;
+    let registry = crate::Registry::n0_v1().map_err(ReplayError::Genesis)?;
+    let mut state =
+        ExecutionState::from_genesis(&genesis, &registry).map_err(ReplayError::Execution)?;
+    let initial = state.summary().map_err(ReplayError::Execution)?;
+    for expected in &journal.events {
+        let step = state
+            .execute(expected.command.clone(), &registry)
+            .map_err(ReplayError::Execution)?;
+        if step.receipt != *expected {
+            return Err(ReplayError::EventMismatch {
+                index: expected.index,
+                actual: step.receipt.outcome,
+            });
+        }
+        state = step.next;
+    }
+    if state.summary().map_err(ReplayError::Execution)? != journal.terminal {
+        return Err(ReplayError::TerminalMismatch);
+    }
+    Ok(VerifiedJournal {
+        journal,
+        state,
+        initial,
+        genesis_signature_checks: genesis.signature_checks(),
+    })
 }
 
 pub fn initial_size(genesis: &[u8], witnesses: &[u8]) -> Result<usize, ExecutionError> {

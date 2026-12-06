@@ -2,7 +2,7 @@
 
 **One entry point. Only the capabilities your application needs.**
 
-The lightweight Rust facade for Aevotum's shared authorization components. The current preview provides canonical encoding, domain-separated identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, N0 authorization and deterministic ledger transitions. Shared local execution rules add attempt budgets, event receipts and journal encoding. Evidence bundles, agreement workflows and RPC adapters are under development.
+The lightweight Rust facade for Aevotum's shared authorization components. The current preview provides canonical encoding, domain-separated identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, N0 authorization and deterministic ledger transitions. Shared local execution rules add attempt budgets, event receipts and journal encoding. Offline evidence verifies complete local histories against explicit external trust and endpoints. Agreement workflows and RPC adapters are under development.
 
 ## Add it to an application
 
@@ -280,3 +280,46 @@ This is a diagnostic adapter for local comparisons. Durable logs, per-height
 aggregate admission, evidence bundles and network finality have separate
 interfaces. The local Python reference shares only the raw signature provider;
 its decoder, policy rules and transitions run independently of this example.
+
+## Offline evidence
+
+The default `verify` feature exposes `aevotum_sdk::evidence` without node, storage
+or network dependencies. `verify(bytes, VerificationContext)` requires an explicit
+trusted genesis digest and `ExpectedEndpoint { event_count, height, execution_digest }`.
+The endpoint binds the ledger, budget and ordered event chain. Obtain it from the
+record you intend to verify, independently of the received bundle.
+
+```rust,ignore
+use aevotum_sdk::evidence::{verify, VerificationContext};
+// Both values come from the caller's trusted record.
+let verified = verify(&bundle_bytes, VerificationContext {
+    trusted_genesis,
+    expected_endpoint,
+})?;
+let report = verified.report().to_json();
+let historical_state = verified.state();
+```
+
+Run the complete, public synthetic example:
+
+```bash
+python3 scripts/dev.py cargo run --locked -p aevotum-sdk --example evidence
+```
+
+The example records a local endpoint before exporting and importing evidence,
+checks the reconstructed state, and rejects a different expected height. The
+external-consumer feature matrix executes it in every profile containing verify.
+
+`export(journal_bytes, trusted_genesis)` fully verifies a local-log-v1 journal
+and returns bundle bytes and the producer's endpoint. It never sets verification
+trust implicitly. `local-replay-v1` supports complete genesis-based histories
+only, with 1,024 events and a 64 MiB journal limit plus its fixed envelope.
+`VerifiedEvidence` has no unchecked constructor. Success reports give the verified
+`as_of_height`; failures expose a stable stage/code and no partial state.
+
+A recorded rejection is a valid historical outcome when replay reproduces it.
+The report's signature/authorization scope is genesis and accepted operations;
+it does not label rejected signatures as valid. Every report marks latest state
+as not established and distributed finality as not applicable. A self-consistent
+old history requires its own historical endpoint; it fails against the expected
+newer history. This API performs no fetching, decompression or wall-clock lookup.

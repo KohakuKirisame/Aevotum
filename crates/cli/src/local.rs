@@ -25,7 +25,7 @@ fn prefix(path: &Path, limit: usize) -> Result<Vec<u8>> {
         .read_to_end(&mut bytes)?;
     Ok(bytes)
 }
-fn bounded(path: &Path, limit: usize) -> Result<Vec<u8>> {
+pub(super) fn bounded(path: &Path, limit: usize) -> Result<Vec<u8>> {
     let bytes = prefix(path, limit + 1)?;
     if bytes.len() > limit {
         return Err("input exceeds transport limit".into());
@@ -41,7 +41,7 @@ fn submission(intent: &Path, witnesses: &Path) -> Result<Submission> {
     };
     Ok(Submission::capture(&intent, &witnesses))
 }
-fn anchor(value: &str) -> Result<Digest> {
+pub(super) fn anchor(value: &str) -> Result<Digest> {
     if value.len() != 96
         || !value
             .bytes()
@@ -90,7 +90,7 @@ fn load(path: &Path, trusted: Digest) -> Result<(LocalExecutor, Vec<u8>)> {
     Ok((LocalExecutor::replay(&bytes, trusted)?, bytes))
 }
 
-struct OwnedFile(PathBuf);
+pub(super) struct OwnedFile(PathBuf);
 impl Drop for OwnedFile {
     fn drop(&mut self) {
         let _ = fs::remove_file(&self.0);
@@ -106,7 +106,7 @@ fn new_file(path: &Path) -> Result<File> {
     }
     Ok(options.open(path)?)
 }
-fn lock(path: &Path) -> Result<OwnedFile> {
+pub(super) fn lock(path: &Path) -> Result<OwnedFile> {
     if let Ok(metadata) = fs::symlink_metadata(path)
         && !metadata.file_type().is_file()
     {
@@ -125,7 +125,7 @@ fn lock(path: &Path) -> Result<OwnedFile> {
     writeln!(file, "pid={}", std::process::id())?;
     Ok(guard)
 }
-fn publish(path: &Path, bytes: &[u8], previous: Option<&[u8]>) -> Result<()> {
+pub(super) fn publish(path: &Path, bytes: &[u8], previous: Option<&[u8]>) -> Result<()> {
     let parent = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())

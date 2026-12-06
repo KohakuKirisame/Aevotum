@@ -173,28 +173,25 @@ impl LocalExecutor {
     /// Full format validation precedes signature work. No partially replayed
     /// state is returned if a receipt or the terminal summary disagrees.
     pub fn replay(bytes: &[u8], trusted: Digest) -> Result<Self, Error> {
-        let journal = local_log::decode(bytes)?;
-        let mut executor = Self::create(&journal.genesis, &journal.genesis_witnesses, trusted)?;
-        executor
-            .store
-            .events
-            .try_reserve(journal.events.len())
-            .map_err(|_| Error::StoreCapacity)?;
-        for expected in journal.events {
-            let step = executor
-                .store
-                .state
-                .execute(expected.command.clone(), &executor.registry)?;
-            if step.receipt != expected {
-                return Err(Error::ReplayMismatch(expected.index));
-            }
-            let size = expected.encode()?.len();
-            // The complete decoded log already passed the exact global byte/event bounds.
-            executor.store.commit(step, size);
-        }
-        if executor.summary()? != journal.terminal {
-            return Err(Error::TerminalMismatch);
-        }
-        Ok(executor)
+        use local_log::ReplayError as R;
+        let verified = local_log::replay(bytes, trusted).map_err(|e| match e {
+            R::Format(e) | R::Execution(e) => Error::Execution(e),
+            R::GenesisFormat(e) => Error::Format(e),
+            R::Genesis(e) => Error::Protocol(e),
+            R::EventMismatch { index, .. } => Error::ReplayMismatch(index),
+            R::TerminalMismatch => Error::TerminalMismatch,
+        })?;
+        let (journal, state) = verified.into_parts();
+        Ok(Self {
+            store: MemoryStore {
+                genesis: journal.genesis,
+                genesis_witnesses: journal.genesis_witnesses,
+                state,
+                events: journal.events,
+                encoded_size: bytes.len(),
+                limits: StoreLimits::default(),
+            },
+            registry: Registry::n0_v1()?,
+        })
     }
 }

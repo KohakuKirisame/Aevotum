@@ -111,7 +111,12 @@ def main():
                 transition_example = "\n".join(line for line in transition_example.splitlines() if not line.startswith("//!"))
                 transition_example = transition_example.split("\nfn main()", 1)[0]
                 program += "\nmod transition_probe {\n" + transition_example + "\n}\n"
+                evidence_example = (ROOT / "crates/sdk/examples/evidence.rs").read_text()
+                evidence_example = "\n".join(line for line in evidence_example.splitlines() if not line.startswith("//!"))
+                evidence_example = evidence_example.split("\nfn main()", 1)[0]
+                program += "\nmod evidence_probe {\n" + evidence_example + "\n}\n"
                 fixture_path = json.dumps(str(ROOT / "crates/policy/tests/fixtures"), ensure_ascii=False)
+                program = program.replace('    exercise_encoding()', f'    evidence_probe::exercise_evidence(std::path::Path::new({fixture_path})).unwrap();\n    exercise_encoding()', 1)
                 program = program.replace('    exercise_encoding()', f'    transition_probe::exercise_transitions(std::path::Path::new({fixture_path})).unwrap();\n    exercise_encoding()', 1)
                 program = program.replace('    exercise_encoding()', f'    policy_probe::exercise_authorization(std::path::Path::new({fixture_path})).unwrap();\n    exercise_encoding()', 1)
                 program = program.replace('    exercise_encoding()', '    exercise_verification();\n    exercise_encoding()', 1)
@@ -198,13 +203,14 @@ fn exercise_signing() {
                 "both_suites_verified_without_signing_requirement": "verify" in active,
                 "policy_authorization_without_signing_requirement": "verify" in active,
                 "local_transitions_without_signing_requirement": "verify" in active,
+                "offline_evidence_with_external_endpoint": "verify" in active,
                 "signing_roundtrip_executed": "signing" in active,
             })
 
     output = ROOT / "artifacts" / "sdk-feature-matrix" / "results.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps({
-        "scope": "SDK packaging, encoding, real signatures, policy authorization, pure local ledger transitions and compile-time boundaries; no independent interpreter or distributed finality",
+        "scope": "SDK packaging, encoding, real signatures, policy authorization, pure local ledger transitions, offline evidence with external endpoint and compile-time boundaries; no independent interpreter or distributed finality",
         "toolchain": env["RUSTUP_TOOLCHAIN"],
         "sdk_manifest_sha256": hashlib.sha256(sdk_manifest.read_bytes()).hexdigest(),
         "profiles": results,

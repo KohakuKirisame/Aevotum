@@ -2,11 +2,12 @@
 //!
 //! The facade exposes canonical encoding, identifiers and real signature
 //! primitives, N0 authorization and deterministic local ledger transitions.
-//! Evidence bundle replay, agreements and RPC operations are under development.
+//! Offline evidence verifies a complete local history against explicit trust and
+//! an expected endpoint. Agreements and RPC operations are under development.
 //!
 //! # Features
 //!
-//! - `verify` (default): signatures, authorization and local transitions; evidence namespace.
+//! - `verify` (default): signatures, authorization and local transitions and offline evidence.
 //! - `signing`: real signature providers and caller-supplied entropy, without Vault storage.
 //! - `agreements`: an agreement namespace; also enables `verify`.
 //! - `client`: a namespace reserved for optional network client adapters.
