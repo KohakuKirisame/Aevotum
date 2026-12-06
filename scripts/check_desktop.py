@@ -239,6 +239,10 @@ def main():
                 if p.is_file():
                     zipped.write(p, p.relative_to(ROOT).as_posix())
     else:
+        # Seal the complete .app, including its Info.plist and bundled resources.
+        # The linker's ad-hoc executable signature alone does not seal a bundle.
+        run(["codesign", "--force", "--sign", "-", "--timestamp=none", app])
+        run(["codesign", "--verify", "--deep", "--strict", app])
         run(["ditto", "-c", "-k", "--keepParent", app, archive])
     with zipfile.ZipFile(archive, "a", zipfile.ZIP_DEFLATED) as zipped:
         zipped.writestr("THIRD-PARTY-RUST.txt", rust_notices(output,target,PACKAGE))
