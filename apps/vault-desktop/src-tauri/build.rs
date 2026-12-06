@@ -6,6 +6,7 @@ fn main() {
             "select_checkpoint",
             "review_input",
             "export_report",
+            "set_appearance",
         ]),
     ))
     .expect("desktop permissions and assets");

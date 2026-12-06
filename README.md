@@ -94,7 +94,7 @@ One repository keeps the implementation coherent. Internal crates keep responsib
 
 ## Vault Desktop
 
-Select a local evidence bundle or signing request, supply an independently recorded genesis and endpoint, and inspect the Rust result. Evidence reports can be saved to a new JSON file. The native interface has four read-only review commands. Offline signing and recovery submission remain available through the existing Vault CLI workflow.
+Select a local evidence bundle or signing request, supply an independently recorded genesis and endpoint, and inspect the Rust result. Evidence reports can be saved to a new JSON file. The workspace follows the system theme and language, with light and dark appearances and English, Simplified Chinese and Traditional Chinese. Four file and review commands handle the imported material. Offline signing and recovery submission remain available through the existing Vault CLI workflow.
 
 Build from the repository root on macOS ARM64 or Windows x86_64 with Node.js 24.17.0, Python 3.11+ and the pinned Rust toolchain. On Windows use `python` for the command below.
 

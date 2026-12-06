@@ -1,6 +1,10 @@
 # Aevotum Vault Desktop
 
-Vault Desktop inspects a Vault signing request or replays an N0 evidence bundle on macOS ARM64 and Windows x86_64. The app runs offline using the Rust SDK and the platform WebView. Only the local main window receives its four review commands.
+Vault Desktop inspects a Vault signing request or replays an N0 evidence bundle on macOS ARM64 and Windows x86_64. The app runs offline using the Rust SDK and the platform WebView. Only the local main window receives the four file and review commands and the window appearance setting.
+
+## Appearance and language
+
+The workspace follows the system theme and language on first launch. The two selectors in the title area also let you choose light or dark and English, Simplified Chinese or Traditional Chinese. The workspace remembers only these display preferences. You can switch while inspecting a file or reading a result. The checkpoint, report bytes, fixed diagnostic codes and canonical English signing review keep their protocol representation. Native file dialogs use localized prompts and the operating system’s standard controls.
 
 ## Open a file
 
@@ -34,6 +38,6 @@ npm run tauri -- build --no-bundle -- --locked
 
 The native picker selects one regular file. Rust checks its type and size before review, takes an immutable snapshot, and passes only a handle and basename to the interface. An evidence bundle allows 64 MiB plus its fixed envelope and at most 1,024 events. A Vault request adds the bounded operation, review text and framing. Checkpoints allow 4 KiB. One verification worker runs at a time. Replacing an input invalidates its outstanding review and export handle.
 
-The four commands are `select_input`, `select_checkpoint`, `review_input` and `export_report`. The local capability specifies each command by name. The CSP confines scripts, styles, fonts and images to bundled assets and connections to the native IPC transport. Generic filesystem, shell, signing, key import and ledger submission have no renderer interface. The offline signing and key-backup workflow is available in the [Vault CLI](../../crates/vault/README.md).
+The four file and review commands are `select_input`, `select_checkpoint`, `review_input` and `export_report`. The additional presentation command, `set_appearance`, accepts only system, light or dark and targets the invoking window. The local capability specifies each command by name. The CSP confines scripts, styles, fonts and images to bundled assets and connections to the native IPC transport. Generic filesystem, shell, signing, key import and ledger submission have no renderer interface. The offline signing and key-backup workflow is available in the [Vault CLI](../../crates/vault/README.md).
 
 The native acceptance driver runs the production UI, IPC handlers, file admission, export and window permissions. A separate test executable supplies deterministic responses in place of the interactive OS picker. The desktop binary always uses the native dialog. Tests compare accepted and rejected report bytes with the CLI and check that all original inputs retain their SHA-256 digests. [VerificationReport v1 schema](../../crates/evidence/schema/verification-report-v1.json)

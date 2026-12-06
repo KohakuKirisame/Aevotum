@@ -95,10 +95,21 @@ pub enum Review {
     },
     Request {
         request_id: String,
-        exchange_id: String,
-        intent_id: String,
-        review: String,
+        #[serde(flatten)]
+        details: Box<RequestDetails>,
     },
+}
+
+#[derive(Serialize)]
+pub struct RequestDetails {
+    exchange_id: String,
+    intent_id: String,
+    review: String,
+    subject: String,
+    purpose: &'static str,
+    epoch: String,
+    sequence: String,
+    fee: String,
 }
 
 #[derive(Default)]
@@ -222,11 +233,25 @@ impl Job {
             Kind::Request => {
                 let request =
                     ReviewedRequest::open(&self.bytes, trust.context()?).map_err(|e| e.code())?;
+                let intent = request.intent().intent();
+                let reference = intent.authorization_refs.first().ok_or("INTENT_REJECTED")?;
+                let purpose = match intent.purpose {
+                    aevotum_sdk::core::Purpose::Spend => "spend",
+                    aevotum_sdk::core::Purpose::RecoveryBegin => "recovery",
+                    _ => return Err("UNSUPPORTED_PROFILE"),
+                };
                 Ok(Review::Request {
                     request_id,
-                    exchange_id: request.id().to_string(),
-                    intent_id: request.intent().id().to_string(),
-                    review: request.review(),
+                    details: Box::new(RequestDetails {
+                        subject: reference.subject_id.to_string(),
+                        purpose,
+                        epoch: reference.auth_epoch.to_string(),
+                        sequence: reference.sequence.to_string(),
+                        fee: intent.exact_fee.to_string(),
+                        exchange_id: request.id().to_string(),
+                        intent_id: request.intent().id().to_string(),
+                        review: request.review(),
+                    }),
                 })
             }
         }

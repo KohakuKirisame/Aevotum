@@ -1,6 +1,6 @@
 {
   "identifier": "readonly",
-  "description": "Inspect a selected local file and save its native verification report.",
+  "description": "Select a local input, review it, save its native report, and set the invoking window theme.",
   "local": true,
   "windows": [
     "main"
@@ -9,6 +9,7 @@
     "allow-select-input",
     "allow-select-checkpoint",
     "allow-review-input",
-    "allow-export-report"
+    "allow-export-report",
+    "allow-set-appearance"
   ]
 }

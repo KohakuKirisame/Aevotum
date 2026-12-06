@@ -6,6 +6,8 @@ import json
 import os
 from pathlib import Path
 import platform
+import plistlib
+import struct
 import shutil
 import subprocess
 import sys
@@ -25,7 +27,7 @@ def check_config():
     app = config["app"]
     security = app["security"]
     cap = json.loads((APP / "src-tauri/capabilities/readonly.json").read_bytes())
-    expected = {"allow-select-input", "allow-select-checkpoint", "allow-review-input", "allow-export-report"}
+    expected = {"allow-select-input", "allow-select-checkpoint", "allow-review-input", "allow-export-report", "allow-set-appearance"}
     if (set(cap["permissions"]) != expected or cap["windows"] != ["main"] or cap.get("remote")
             or cap.get("webviews") or cap["local"] is not True or security["capabilities"] != ["readonly"]
             or app.get("withGlobalTauri") or any(w["dragDropEnabled"] or w["devtools"] for w in app["windows"])
@@ -97,7 +99,7 @@ def prepare(root, cli):
         ["evidence", recover], ["report", "rejected.json"], ["report", "accepted.json"],
         ["evidence", "large.evidence"], ["evidence", "checkpoint.json"], ["evidence", None],
         ["evidence", "too-many.evidence"], ["evidence", "preview/histories/truncated.evidence"],
-        ["avreq", "payment.avreq"], ["checkpoint", "request-context.json"], ["avreq", "changed.avreq"],
+        ["avreq", "payment.avreq"], ["checkpoint", "request-context.json"], ["avreq", "recovery.avreq"], ["avreq", "changed.avreq"],
         ["checkpoint", "unknown.json"], ["checkpoint", "large.json"],
     ]
     write(root / "smoke.json", {"context": context, "dialogs": dialogs})
@@ -173,6 +175,22 @@ def main():
     if not all(r["passed"] and r["cases"] for r in results.values()):
         raise ValueError("Incomplete native window checks")
     app = release / (PACKAGE + suffix) if win else release / "bundle/macos/Aevotum Vault.app"
+    if win:
+        executable = app
+        with executable.open("rb") as stream:
+            if stream.read(2) != b"MZ":
+                raise ValueError("Missing PE header")
+            stream.seek(0x3c)
+            offset, = struct.unpack("<I", stream.read(4))
+            stream.seek(offset)
+            if stream.read(6) != b"PE\0\0\x64\x86":
+                raise ValueError("Expected AMD64 PE machine")
+    else:
+        info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+        executable = app / "Contents/MacOS" / info["CFBundleExecutable"]
+        with executable.open("rb") as stream:
+            if struct.unpack("<II", stream.read(8)) != (0xfeedfacf, 0x0100000c):
+                raise ValueError("Expected ARM64 Mach-O header")
     archive = out / ("Vault-Desktop-" + target + ".zip")
     if win:
         import zipfile
@@ -186,8 +204,11 @@ def main():
         run(["ditto", "-c", "-k", "--keepParent", app, archive])
     record = {"target": target, "system": platform.platform(), "source_commit": output("git","rev-parse","HEAD"),
               "versions": {"rust": rust, "node": output("node","--version"), "npm": output(npm,"--version")},
-              "webview": "WebView2" if win else "WKWebView", "cases":results, "source_sha256":hashes,
+              "webview": "WebView2" if win else "WKWebView",
+              "webview_version": (fixture / "webview-version.txt").read_text().strip(),
+              "source_dirty": bool(output("git", "status", "--porcelain")), "cases":results, "source_sha256":hashes,
               "native_and_cli_exports_byte_equal": ["matched","mismatched"], "archive":archive.name,
+              "binary_sha256":sha(executable), "binary_bytes":executable.stat().st_size,
               "archive_bytes":archive.stat().st_size,"archive_sha256":sha(archive),"timings":timings}
     write(out / "native-results.json", record)
     print(f"Native desktop checks passed on {target}. Evidence: {out}", flush=True)
