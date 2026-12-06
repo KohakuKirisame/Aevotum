@@ -2,10 +2,20 @@ use std::io::Read;
 use std::process::ExitCode;
 mod evidence;
 mod local;
+mod scan;
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     match arguments.as_slice() {
+        [command, rest @ ..] if command == "scan" => {
+            return match scan::run(rest) {
+                Ok(code) => code,
+                Err(error) => {
+                    eprintln!("{}", error.to_json());
+                    ExitCode::from(2)
+                }
+            };
+        }
         [command, rest @ ..] if command == "evidence" => {
             return match evidence::run(rest) {
                 Ok(code) => code,
@@ -37,9 +47,9 @@ fn main() -> ExitCode {
             );
             println!("Stage: {}", aevotum_sdk::IMPLEMENTATION_STAGE);
             println!(
-                "Implemented: canonical encoding, domain-separated IDs, real signatures, authorization, budgeted local execution, offline evidence with external endpoints and SDK feature boundaries."
+                "Implemented: canonical encoding, domain-separated IDs, real signatures, authorization, budgeted local execution, offline evidence, bounded security inventory and report diff."
             );
-            println!("Next: Security Scanner and Vault workflows. Execution profile: local.");
+            println!("Next: Vault offline signing workflows. Execution profile: local.");
         }
         [command, action, path] if command == "intent" && action == "inspect" => {
             if let Err(error) = inspect(path) {
@@ -82,6 +92,11 @@ fn print_help() {
     println!(
         "       aevotum evidence verify <bundle> <trusted-genesis-hex> <count:height:execution-digest>"
     );
+    println!("       aevotum scan manifest <manifest.json> <new-directory>");
+    println!(
+        "       aevotum scan evidence <manifest.json> <bundle> <genesis> <endpoint> <new-directory>"
+    );
+    println!("       aevotum scan diff <old-inventory.json> <new-inventory.json> <new-directory>");
     println!("Getting started: README.md");
 }
 

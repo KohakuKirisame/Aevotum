@@ -16,7 +16,7 @@
 ---
 
 > **Project stage · Research preview**  
-> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The local executor runs payments and frozen-target recovery with resource budgets, an in-memory Store and journals that a fresh process can replay. A local Python reference independently checks protocol semantics using shared signature providers. Offline evidence bundles require an explicit trusted genesis and expected endpoint. The settlement network is under development.
+> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The local executor runs payments and frozen-target recovery with resource budgets, an in-memory Store and journals that a fresh process can replay. A local Python reference independently checks protocol semantics using shared signature providers. Offline evidence bundles require an explicit trusted genesis and expected endpoint. The local Security Scanner imports bounded manifests or verified evidence, reports four scoped risk classes, and compares deterministic inventories. The settlement network is under development.
 
 ## The long game
 
@@ -77,7 +77,7 @@ Aevotum starts with long-term asset control and reaches into a broader question:
 |---|---|---|
 | **Aevotum SDK** | A lightweight entry point for application developers, with opt-in functionality. | Encoding, signatures, authorization, local transitions and offline evidence |
 | **Aevotum Vault** | Offline authorization, long-term custody, and recovery tooling. | Component scaffold |
-| **Aevotum Security Scanner** | Evidence-based discovery of cryptographic dependencies and migration obstacles. | Component scaffold |
+| **Aevotum Security Scanner** | Evidence-based discovery of cryptographic dependencies and migration obstacles. | Bounded local imports, four risk rules, deterministic inventory and diff |
 | **Aevotum Network** | A settlement and authorization layer for ordered, verifiable state transitions. | N0 local executor, memory Store and journal replay |
 
 ```mermaid
@@ -124,6 +124,9 @@ python3 scripts/recovery_demo.py --output .local/recovery-demo
 
 # Export synthetic evidence and verify it against producer-recorded endpoints.
 python3 scripts/evidence_demo.py --output .local/evidence-demo
+
+# Produce synthetic security inventories and compare their findings.
+python3 scripts/scanner_demo.py --output .local/scanner-demo
 
 # Run license checks, formatting, Clippy, tests, and the SDK feature matrix.
 python3 scripts/check.py
@@ -253,6 +256,53 @@ A local acceptance run verified nine histories up to 1,024 events in fresh
 processes with network access denied, compared all bundle bytes and reports to
 independent Python, and rejected 33 altered or incomplete bundles. Signature
 providers remain shared; this does not establish a second cryptographic implementation.
+
+### Inspect local security observations
+
+The read-only Scanner accepts public Aevotum manifest declarations and state
+reconstructed from `local-replay-v1` evidence. Every scan requires an explicit
+observation height and source identifier. Evidence mode requires the G8 trusted
+genesis and expected endpoint; its policies come from the verified state.
+Custody and target-environment capabilities remain separately labeled declarations.
+
+```text
+aevotum scan manifest <manifest.json> <new-directory>
+aevotum scan evidence <manifest.json> <bundle> <genesis> <endpoint> <new-directory>
+aevotum scan diff <old-inventory.json> <new-inventory.json> <new-directory>
+```
+
+| Rule | Observation |
+|---|---|
+| `SINGLE-FAMILY` | A sufficient participant subset depends on one algorithm family; every member's AND requirements remain intact. |
+| `RECOVERY-MISSING` | Recovery is explicitly declared absent. Omitted or unknown configuration remains `unknown`. |
+| `RECOVERY-COLOCATED` | Payment and recovery keys share a declared device, backup or seed-group label, including across different algorithms. |
+| `SUITE-UNAVAILABLE` | A required suite is missing from the target environment's declared complete capabilities. |
+
+Findings distinguish `observed`, `not_observed_in_scope` and `unknown`, with
+scoped evidence and suggested actions. Different keys or algorithms do not
+establish independent custody. Unrecognized suite families remain unknown
+observations and never enable a new authorization algorithm.
+
+The manifest limit is 256 KiB and 64 subjects, with bounded nesting, nodes,
+strings and per-policy components. The importer rejects duplicate keys, unknown
+fields and secret fields. Secret-key detection handles JSON escapes and common
+case/separator variants before reading the value; errors contain only a fixed
+code and safe field location. Public labels must contain public metadata only.
+See the [synthetic manifests](crates/scanner/tests/fixtures/README.md).
+
+Each successful scan writes `inventory.json`, `report.md` and `metadata.json`
+to a new directory. Inventory bytes and their SHA3-384 digest are deterministic;
+generation time appears only in display metadata. Input digests, observation
+height, policy source and coverage remain explicit. Rejected inputs create no
+reports, and existing directories are preserved.
+
+Diff checks both inventories, recomputes findings, and reports added, removed
+and changed observations plus source/height changes. Removing an object from
+scope is not a remediation claim. Imported reports' source claims are not
+reauthenticated by comparison; retain the original evidence for that check.
+The Scanner evaluates policy definitions and never authorizes an operation or
+claims an externally latest state. It has no RPC or recursive directory collector,
+and remains outside the default SDK dependency graph.
 
 ## Engineering for trust
 

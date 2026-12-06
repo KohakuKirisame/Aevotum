@@ -1,0 +1,71 @@
+{
+  "schema": "aevotum-scan-manifest-v1",
+  "source_id": "public-synthetic",
+  "observed_height": "32",
+  "capabilities": {
+    "knowledge": "known",
+    "environment_id": "synthetic-target",
+    "suites": [
+      1,
+      2
+    ]
+  },
+  "subjects": [
+    {
+      "id": "subject-a",
+      "payment": {
+        "knowledge": "known",
+        "threshold": 1,
+        "members": [
+          {
+            "id": "member-1",
+            "all_of": [
+              {
+                "id": "010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101",
+                "suite": 1
+              }
+            ]
+          }
+        ]
+      },
+      "recovery": {
+        "knowledge": "known",
+        "threshold": 1,
+        "members": [
+          {
+            "id": "member-1",
+            "all_of": [
+              {
+                "id": "020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202",
+                "suite": 2
+              }
+            ]
+          }
+        ]
+      },
+      "custody": [
+        {
+          "key_id": "010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101",
+          "device": "device-a",
+          "backup": "shared-backup",
+          "seed_group": "seed-group-a"
+        },
+        {
+          "key_id": "020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202",
+          "device": "device-b",
+          "backup": "separate-backup",
+          "seed_group": "seed-group-b"
+        }
+      ]
+    },
+    {
+      "id": "subject-missing",
+      "recovery": {
+        "knowledge": "unknown"
+      }
+    },
+    {
+      "id": "subject-unknown"
+    }
+  ]
+}
