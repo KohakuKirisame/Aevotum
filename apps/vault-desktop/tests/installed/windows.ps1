@@ -54,13 +54,31 @@ function Find-Element($name, $button, $edit=$false) {
     }
 }
 function Set-VaultField($name,$text,$password) {
-    $el=Wait-For "editable $name" { Find-Element $name $false $true }
-    if ($password -and !$el.Current.IsPassword) {throw "Unmasked password field"}
-    $el.SetFocus()
-    try { $el.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($text) }
-    catch {
-        [System.Windows.Forms.SendKeys]::SendWait('^a')
-        [System.Windows.Forms.SendKeys]::SendWait($text)
+    $null=Wait-For "writable $name" {
+        $el=Find-Element $name $false $true
+        if (!$el -or !$el.Current.IsEnabled) {return}
+        if ($password -and !$el.Current.IsPassword) {throw "Unmasked password field"}
+        # A newly re-enabled WebView2 edit can expose ValuePattern before it accepts focus.
+        # Route input to the exact edit. Never send a password to an unconfirmed foreground field.
+        $set=$false
+        try {
+            $vp=$el.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+            if (!$vp.Current.IsReadOnly) { $vp.SetValue($text); $set=$true }
+        } catch { }
+        if ($set -and $name -ne 'Confirmation') {return $true}
+        if ($set) {
+            Start-Sleep -Milliseconds 100
+            $save=Find-Element 'Approve and save' $true
+            if ($save -and $save.Current.IsEnabled) {return $true}
+        }
+        try {
+            if (!$el.Current.IsKeyboardFocusable) {return}
+            $el.SetFocus()
+            if (!$el.Current.HasKeyboardFocus) {return}
+            [System.Windows.Forms.SendKeys]::SendWait('^a')
+            [System.Windows.Forms.SendKeys]::SendWait($text)
+            return $true
+        } catch { return }
     }
 }
 function Find-Panel {

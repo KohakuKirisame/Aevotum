@@ -66,6 +66,9 @@ pub struct BoundKey {
 }
 impl BoundKey {
     pub fn new(binding: Binding, key: SecretKey) -> Result<Self> {
+        if binding.role == AuthorityPurpose::AgreementSign && !cfg!(feature = "agreements") {
+            return Err(Error::Unsupported);
+        }
         let id = key_id(key.suite(), &key.public_key()).map_err(|_| Error::KeyMismatch)?;
         Ok(Self { binding, key, id })
     }
