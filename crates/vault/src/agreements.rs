@@ -105,15 +105,17 @@ pub fn approval(request: &Reviewed<'_>, id: SubjectId, capacity: Capacity) -> Re
     request
         .signer(id, capacity)
         .map_err(|_| Error::KeyMismatch)?;
+    let mut binding = request
+        .intent()
+        .id()
+        .map_err(|_| Error::Intent)?
+        .as_bytes()
+        .to_vec();
+    binding.extend(id.as_bytes());
+    binding.push(capacity as u8);
     Ok(format!(
-        "{} {} {}",
-        if capacity == Capacity::Party {
-            "AGREEMENT_SIGN"
-        } else {
-            "FEE_SPONSOR"
-        },
-        id,
-        request.intent().id().map_err(|_| Error::Intent)?
+        "SIGN {}",
+        app::tagged_digest(b"AEVOTUM/AGREEMENT_APPROVAL/v1", &binding)
     ))
 }
 pub fn review(request: &Reviewed<'_>, documents: &Opening) -> Result<String> {

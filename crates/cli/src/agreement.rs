@@ -143,6 +143,7 @@ pub fn run(args: &[String]) -> Result<()> {
             let mut tty = Terminal::open()?;
             let doc = documents(private, &mut tty)?;
             tty.display(&vault::review(&r, doc.opening())?)?;
+            tty.display(&format!("Signing capacity: {capacity:?} · subject {id}\n"))?;
             let confirmation = vault::approval(&r, id, capacity)?;
             let answer = tty.approval(&format!("Type {confirmation} to sign: "))?;
             if answer != confirmation {

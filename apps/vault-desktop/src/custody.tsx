@@ -3,9 +3,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { usePreferences } from "./preferences";
 import type { Checkpoint } from "./review-types";
 
-const actions = ["party_one","party_two","sponsor","register","recovery_sign","begin","complete"] as const;
+const actions = ["party_one","party_two","sponsor","register","payment_sign","recovery_sign","begin","complete"] as const;
 type Action = typeof actions[number];
-type Slot = "agreement"|"documents"|"recovery"|"evidence"|"checkpoint"|"key"|"party_response"|"recovery_response";
+type Slot = "payment"|"agreement"|"documents"|"recovery"|"evidence"|"checkpoint"|"key"|"party_response"|"recovery_response";
 type Preview = {ticket:string; summary:string; confirmation:string};
 type Saved = {state:string; checkpoint:Checkpoint|null};
 const labels = {
@@ -14,6 +14,7 @@ const labels = {
     sponsor:["Authorize exact fee","授权固定费用","授權固定費用"], register:["Register agreement","登记电子协议","登記電子協議"],
     recovery_sign:["Sign recovery request","签署恢复请求","簽署恢復請求"], begin:["Start recovery","提交恢复","提交恢復"],
     complete:["Complete frozen recovery","完成已冻结的恢复","完成已凍結的恢復"],
+    payment_sign:["Sign a payment","签署支付","簽署支付"], payment:["Select payment request","选择支付请求","選取支付請求"],
     agreement:["Select agreement request","选择协议请求","選取協議請求"], documents:["Select encrypted documents","选择加密文档","選取加密文件"],
     recovery:["Select recovery request","选择恢复请求","選取恢復請求"], evidence:["Select pending evidence","选择待恢复证据","選取待恢復證據"],
     checkpoint:["Select independent checkpoint","选择独立检查点","選取獨立檢查點"], key:["Add encrypted key","添加加密钥包","加入加密鑰包"],
@@ -40,8 +41,8 @@ export function Custody(){
     const [preview,setPreview]=useState<Preview|null>(null),[saved,setSaved]=useState<Saved|null>(null),[notice,setNotice]=useState<string>("");
     const [busy,setBusy]=useState(false),[height,setHeight]=useState(""),[subject,setSubject]=useState(""),[answer,setAnswer]=useState("");
     const password=useRef<HTMLInputElement>(null), keys=useRef<Array<HTMLInputElement|null>>([]), flight=useRef(false);
-    const agreement=actions.indexOf(mode)<4, signing=agreement?mode!=="register":mode==="recovery_sign";
-    const slots:Slot[]=[agreement?"agreement":mode==="complete"?"evidence":"recovery","checkpoint"];
+    const agreement=actions.indexOf(mode)<4, signing=agreement?mode!=="register":(mode==="recovery_sign"||mode==="payment_sign");
+    const slots:Slot[]=[agreement?"agreement":mode==="complete"?"evidence":mode==="payment_sign"?"payment":"recovery","checkpoint"];
     if(agreement&&signing)slots.push("documents");
     if(signing)slots.push("key");
     if(mode==="register")slots.push("party_response");
@@ -70,8 +71,8 @@ export function Custody(){
         invalidate();setSaved(result);setNotice(t(result.state as Label));
     });
     return <main className="custody wrap"><header><span>Aevotum Vault</span><h1>{t("heading")}</h1><p>{t("hint")}</p></header>
-        <fieldset disabled={busy}><legend>{t("overview")}</legend><div className="custody-actions">{actions.map(a=><button type="button" aria-pressed={a===mode} key={a} onClick={()=>reset(a)}>{t(a)}</button>)}</div></fieldset>
-        <fieldset disabled={busy}><legend>{t(mode)}</legend><div className="custody-files">{slots.map(slot=><div key={slot}><button type="button" onClick={()=>choose(slot)}>{t(slot)}</button>
+        <fieldset disabled={busy}><legend>{t("overview")}</legend><div className="custody-actions">{actions.map(a=><button type="button" aria-current={a===mode?"step":undefined} aria-controls="custody-operation" key={a} onClick={()=>reset(a)}>{t(a)}</button>)}</div></fieldset>
+        <fieldset id="custody-operation" disabled={busy}><legend>{t(mode)}</legend><div className="custody-files">{slots.map(slot=><div key={slot}><button type="button" onClick={()=>choose(slot)}>{t(slot)}</button>
         {(files[slot]??[]).map((n,i)=><span key={i}>{n}</span>)}</div>)}</div>
         {mode==="complete"&&<><label>{t("height")}<input aria-label={t("height")} inputMode="numeric" maxLength={20} value={height} onChange={e=>{invalidate();setHeight(e.target.value)}}/></label>
         <label>{t("subject")}<input aria-label={t("subject")} maxLength={96} value={subject} onChange={e=>{invalidate();setSubject(e.target.value)}}/></label></>}

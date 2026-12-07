@@ -38,7 +38,7 @@ function run(argv) {
                     String(names[i] || "")
                         .trim()
                         .replace(/…$/, "") === name &&
-                    (!button || children[i].role() === "AXButton")
+                    (!button || ["AXButton","AXCheckBox","AXRadioButton","AXToggleButton"].includes(children[i].role()))
                 )
                     return children[i];
             }

@@ -48,7 +48,7 @@ function Find-Element($name, $button, $edit=$false) {
     foreach ($window in (Vault-Windows)) {
         foreach ($el in $window.FindAll($scope::Descendants, $any)) {
             if (([string]$el.Current.Name).Trim().TrimEnd([char]0x2026) -ceq $name -and
-                (!$button -or $el.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button) -and
+                (!$button -or $el.Current.ControlType -in @([System.Windows.Automation.ControlType]::Button,[System.Windows.Automation.ControlType]::CheckBox,[System.Windows.Automation.ControlType]::RadioButton)) -and
                 (!$edit -or $el.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit)) {return $el}
         }
     }
@@ -71,7 +71,10 @@ function Find-Panel {
     return $main.FindFirst($scope::Descendants, $cond)
 }
 function Press($el) {
-    $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $pattern=$null
+    if($el.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$pattern)){ $pattern.Invoke() }
+    elseif($el.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern,[ref]$pattern)){ $pattern.Toggle() }
+    else { $el.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() }
 }
 foreach ($step in $plan) {
     $action, $value = $step

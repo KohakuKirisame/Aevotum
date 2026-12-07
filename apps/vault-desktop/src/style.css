@@ -904,7 +904,7 @@ pre {
 .custody fieldset, .custody section { border: 1px solid var(--line); border-radius: 9px; padding: 1rem; margin: .85rem 0; min-width: 0; }
 .custody legend, .custody output { font-weight: 650; }
 .custody-actions { display: flex; gap:.45rem; flex-wrap:wrap; }
-.custody button[aria-pressed=true] { box-shadow:inset 0 0 0 2px currentColor; }
+.custody button[aria-current=step] { box-shadow:inset 0 0 0 2px currentColor; }
 .custody-files { display:grid; gap:.5rem; }
 .custody-files div { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; }
 .custody-files span, .custody pre { overflow-wrap:anywhere; }

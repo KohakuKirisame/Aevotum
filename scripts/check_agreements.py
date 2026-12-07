@@ -21,14 +21,14 @@ def restrict_test_keys(folder):
     # Public synthetic fixture packages are given the same owner-only access as real backups.
     script = """$ErrorActionPreference='Stop'
 $me=[System.Security.Principal.WindowsIdentity]::GetCurrent().User
-foreach($file in Get-ChildItem -LiteralPath $env:AEVOTUM_FIXTURE_KEYS -Filter '*.avkey'){
+foreach($file in [System.IO.Directory]::EnumerateFiles($env:AEVOTUM_FIXTURE_KEYS,'*.avkey')){
  $acl=New-Object System.Security.AccessControl.FileSecurity
  $acl.SetOwner($me)
  $acl.SetAccessRuleProtection($true,$false)
  $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new($me,'FullControl','Allow'))
- Set-Acl -LiteralPath $file.FullName -AclObject $acl
+ [System.IO.File]::SetAccessControl($file,$acl)
 }"""
-    subprocess.run(["powershell","-NoProfile","-NonInteractive","-Command",script],
+    subprocess.run([Path(os.environ["SystemRoot"])/"System32/WindowsPowerShell/v1.0/powershell.exe","-NoProfile","-NonInteractive","-Command",script],
                    env={**os.environ,"AEVOTUM_FIXTURE_KEYS":str(folder)},check=True)
 
 def main():
@@ -50,9 +50,25 @@ def main():
     demo=release/"examples"/("agreement_demo"+ext);cli=release/("aevotum"+ext)
     folder=out/"inputs";run("prepare",[demo,"prepare",folder]);restrict_test_keys(folder)
     checkpoint=read(folder/"agreement-checkpoint.json");trust=[checkpoint["trusted_genesis"],checkpoint["expected_endpoint"]]
-    signatures=[]
-    for role in ("a","b","sponsor"):
-        path=folder/(role+".agsig");run("member_"+role,[demo,"member",folder,role,path]);signatures.append(path)
+    signatures=[];tty_approvals=[]
+    subjects=read(folder/"subjects.json")
+    for role,keys in (("a",["party-a-0","party-a-1"]),("b",["party-b-0"]),("sponsor",["sponsor-0"])):
+        path=folder/(role+".agsig")
+        if os.name=="posix":
+            from vault_demo import terminal_command
+            # This passphrase belongs exclusively to this public synthetic demonstration.
+            secret=b"public-synthetic-demo-passphrase"
+            capacity="sponsor" if role=="sponsor" else "party";who=subjects["a" if role=="a" else "b"]
+            tag=b"AEVOTUM/AGREEMENT_APPROVAL/v1"
+            payload=bytes.fromhex(subjects["first_intent"]+who)+bytes([int(role=="sponsor")])
+            approval="SIGN "+hashlib.sha3_384(len(tag).to_bytes(8,"big")+tag+len(payload).to_bytes(8,"big")+payload).hexdigest()
+            prompts=[(b"Document password: ",secret,True),(f"Type {approval} to sign: ".encode(),approval.encode(),False)]
+            prompts.extend((b"Key password: ",secret,True) for _ in keys)
+            tty_approvals.append(terminal_command([cli,"agreement","sign",folder/"round-1.agreq",*trust,folder/"round-1.agdoc",
+                                                   capacity,who,path,*[folder/(k+".avkey") for k in keys]],folder,prompts))
+        else:
+            run("member_"+role,[demo,"member",folder,role,path])
+        signatures.append(path)
     first=folder/"confirmed.agledger"
     origin=json.loads(run("register",[cli,"agreement","register",folder/"round-1.agreq",*trust,first,*signatures],capture_output=True))
     (folder/"confirmed-checkpoint.json").write_text(json.dumps(origin,indent=2)+"\n")
@@ -83,7 +99,7 @@ def main():
             if n==1:
                 different=subprocess.run(cmd,cwd=consumer,input=run("different_opening",[demo,"disclose-synthetic","2"],capture_output=True),capture_output=True)
                 if different.returncode!=1 or json.loads(different.stdout)["document"]!="mismatch":raise ValueError("Changed document accepted")
-    result={"passed":True,"profile":e5["profile"],"synthetic_member_processes":3,"external_recipient":True,
+    result={"passed":True,"profile":e5["profile"],"synthetic_member_processes":3,"terminal_approvals":tty_approvals,"external_recipient":True,
             "original":read(folder/"original-report.json"),"revision":read(folder/"revision-report.json"),"e5":e5,
             "cargo_lock_sha256":hashlib.sha256((ROOT/"Cargo.lock").read_bytes()).hexdigest(),"timings_seconds":timings,"seconds":time.monotonic()-start}
     (out/"verification.json").write_text(json.dumps(result,indent=2)+"\n")

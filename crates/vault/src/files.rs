@@ -90,7 +90,7 @@ fn windows_key_acl(path: &Path) -> Result<()> {
     let system = std::env::var_os("SystemRoot").ok_or(Error::Permissions)?;
     let shell = Path::new(&system).join("System32/WindowsPowerShell/v1.0/powershell.exe");
     let script = r#"$ErrorActionPreference='Stop'
-$acl=Get-Acl -LiteralPath $env:AEVOTUM_KEY_ACL_PATH
+$acl=[System.IO.File]::GetAccessControl($env:AEVOTUM_KEY_ACL_PATH)
 $sid=[System.Security.Principal.SecurityIdentifier]
 $me=[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 if($acl.GetOwner($sid).Value -ne $me){exit 2}

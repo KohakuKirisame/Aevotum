@@ -44,7 +44,7 @@ def check_config():
     permitted = {"allow-custody-select","allow-custody-review","allow-custody-execute","allow-custody-clear","allow-custody-checkpoint","allow-set-appearance"}
     if (set(custody["permissions"]) != permitted or custody["windows"] != ["custody"] or not custody["local"]
             or custody.get("remote") or custody.get("webviews") or [w["label"] for w in app["windows"]] != ["main","custody"]
-            or any(w.get("create",True) for w in app["windows"]) or app["windows"][1]["url"]!="index.html?workspace=custody"):
+            or any(w.get("create",True) for w in app["windows"]) or app["windows"][1]["url"]!="index.html"):
         raise ValueError("Unexpected signing-window privileges")
     windows = config["bundle"]["windows"]
     if windows["nsis"]["installMode"] != "currentUser" or windows["webviewInstallMode"] != {"type":"skip"}:
@@ -297,6 +297,9 @@ def main():
             "npm_lock_sha256":sha(APP/"package-lock.json"),"installed_ui":None}
     if args.installed:
         run([sys.executable,ROOT/"scripts/check_agreements.py","--output",fixture/"m3"],timeout=900,log="agreement-fixture.log")
+        import desktop_custody
+        run(["cargo","build","--release","--locked","-p",PACKAGE,"--example","custody_smoke"])
+        gate["custody_webview"]=desktop_custody.webview(fixture,out/"custody-webview",cli,release/"examples"/("custody_smoke"+suffix),run)
         with install(installer, out, executable, rust_notice, version, run) as (installed, receipt):
             with outbound_block(installed) as blocked:
                 receipt.update(exercise(installed, fixture, out/"first-run", cli))

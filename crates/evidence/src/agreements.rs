@@ -91,6 +91,14 @@ impl History<'_> {
             },
         ))
     }
+    pub fn event(&self, index: usize) -> Result<Event> {
+        let fields = unframe(HISTORY, self.bytes, MAX_HISTORY_BYTES, 4 + MAX_EVENTS)?;
+        let bytes = fields
+            .get(4..)
+            .and_then(|events| events.get(index))
+            .ok_or(Failure::new("history", "EVENT_NOT_FOUND"))?;
+        Event::decode(bytes)
+    }
     pub fn report(&self, target: Digest, documents: Option<&Opening>) -> Result<RecordReport> {
         let r = self
             .state

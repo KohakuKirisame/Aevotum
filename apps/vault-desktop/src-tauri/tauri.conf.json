@@ -30,7 +30,7 @@
         "minHeight": 560,
         "dragDropEnabled": false,
         "devtools": false,
-        "url": "index.html?workspace=custody"
+        "url": "index.html"
       }
     ],
     "withGlobalTauri": false,

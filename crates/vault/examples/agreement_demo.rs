@@ -323,6 +323,26 @@ fn prepare(dir: &Path) -> R<()> {
         "n0-checkpoint.json",
         json!({"trusted_genesis":ctx.trusted_genesis.to_string(),"expected_endpoint":ctx.expected_endpoint.to_string()}),
     )?;
+    let spend = fixture("transitions/spend-10.cbor")?;
+    let payment_request = request::export(
+        &spend,
+        &encode_witnesses(&WitnessSet::default())?,
+        &base,
+        ctx,
+    )?;
+    put(dir, "payment.avreq", &payment_request)?;
+    PAY.backups(
+        dir,
+        "spend",
+        Binding {
+            chain_id: chain.chain_id,
+            genesis: ctx.trusted_genesis,
+            subject: a,
+            role: AuthorityPurpose::Spend,
+            epoch: 0,
+            participant: [1; 32],
+        },
+    )?;
     let begin = fixture("begin.cbor")?;
     let mut witnesses = decode_witnesses(&fixture("begin-witnesses.cbor")?)?;
     witnesses.authorization.clear();
@@ -718,20 +738,124 @@ fn finish(dir: &Path, first_path: &Path, anchor: &str, end: &str) -> R<()> {
         initial.policy(a, AuthorityPurpose::AgreementSign)?,
         initial.policy(b, AuthorityPurpose::AgreementSign)?,
     ];
-    let timed = Instant::now();
-    let checks = app::verify_claimed_signatures(stale_intent, policies, approvals)?;
-    let static_ns = timed.elapsed().as_nanos() as u64;
+    let stale_checks = app::verify_claimed_signatures(stale_intent, policies, approvals)?;
+    let app::Event::Record {
+        intent: original,
+        approvals: original_votes,
+        ..
+    } = first.event(0)?
+    else {
+        unreachable!()
+    };
     let static_bundle = app::frame(
         b"AEVOTUM/STATIC_SIGNATURES/v1\n",
         &[
-            &stale_intent.encode()?,
+            &original.encode()?,
             &encode_policy(policies[0])?,
             &encode_policy(policies[1])?,
-            &app::encode_votes(&approvals[0])?,
-            &app::encode_votes(&approvals[1])?,
+            &app::encode_votes(&original_votes[0])?,
+            &app::encode_votes(&original_votes[1])?,
         ],
         MAX_OPERATION_BYTES,
     )?;
+    let timed = Instant::now();
+    let parts = app::unframe(
+        b"AEVOTUM/STATIC_SIGNATURES/v1\n",
+        &static_bundle,
+        MAX_OPERATION_BYTES,
+        5,
+    )?;
+    let message = app::AgreementIntent::decode(parts[0])?;
+    let static_policies = [
+        app::decode_business_policy(parts[1])?,
+        app::decode_business_policy(parts[2])?,
+    ];
+    let static_votes = [app::decode_votes(parts[3])?, app::decode_votes(parts[4])?];
+    assert_eq!(docs.commitment()?, message.commitment);
+    let checks = app::verify_claimed_signatures(
+        &message,
+        [&static_policies[0], &static_policies[1]],
+        &static_votes,
+    )?;
+    let static_ns = timed.elapsed().as_nanos() as u64;
+    assert_eq!(checks, stale_checks);
+    let mut invalid_votes = static_votes.clone();
+    invalid_votes[1][0].signature[0] ^= 1;
+    rejected(
+        &mut controls,
+        "static-altered-signature",
+        app::verify_claimed_signatures(&message, policies, &invalid_votes),
+        "SIGNATURE_INVALID",
+    )?;
+    let mut changed_event = first.event(0)?;
+    let app::Event::Record { approvals, .. } = &mut changed_event else {
+        unreachable!()
+    };
+    approvals[1][0].signature[0] ^= 1;
+    let mut raw = app::unframe(
+        b"AEVOTUM/EVIDENCE/agreement-replay-v1\n",
+        &bytes,
+        app::MAX_HISTORY_BYTES,
+        4 + app::MAX_EVENTS,
+    )?;
+    let changed_wire = changed_event.encode()?;
+    *raw.last_mut().unwrap() = &changed_wire;
+    let altered_history = app::frame(
+        b"AEVOTUM/EVIDENCE/agreement-replay-v1\n",
+        &raw,
+        app::MAX_HISTORY_BYTES,
+    )?;
+    rejected(
+        &mut controls,
+        "imported-altered-party",
+        app::verify(&altered_history, first_trust),
+        "SIGNATURE_INVALID",
+    )?;
+    rejected(
+        &mut controls,
+        "truncated-evidence",
+        app::verify(&final_bytes[..final_bytes.len() - 1], t),
+        "MALFORMED_ENCODING",
+    )?;
+    let mut wrong_nonce = round2.clone();
+    wrong_nonce.payer.sequence -= 1;
+    rejected(
+        &mut controls,
+        "stale-sponsor-nonce",
+        paid_history.state().apply(&signed(&wrong_nonce, NEXT)?),
+        "STALE_AUTHORIZATION",
+    )?;
+    wrong_nonce = round2.clone();
+    wrong_nonce.parties[1].authority.sequence -= 1;
+    rejected(
+        &mut controls,
+        "stale-party-nonce",
+        paid_history.state().apply(&signed(&wrong_nonce, NEXT)?),
+        "STALE_AUTHORIZATION",
+    )?;
+    let mut drain = intent.clone();
+    if let Payload::Spend(s) = &mut drain.payload {
+        s.amount = acc.balance - N0_SPEND_FEE;
+    }
+    let drain = encode_intent(&drain)?;
+    let w = PAY.votes(AuthorityPurpose::Spend, drain.as_bytes(), SIGNING_CONTEXT)?;
+    let empty = before.apply(&app::Event::Spend {
+        intent: drain.as_bytes().to_vec(),
+        witnesses: encode_witnesses(&WitnessSet {
+            authorization: w,
+            key_pop: vec![],
+        })?,
+    })?;
+    let attempt = propose(&empty)?;
+    let nonce = empty.reference(a, AuthorityPurpose::AgreementSign)?;
+    rejected(
+        &mut controls,
+        "insufficient-sponsor-balance",
+        empty.apply(&signed(&attempt, NEXT)?),
+        "INSUFFICIENT_BALANCE",
+    )?;
+    assert_eq!(empty.reference(a, AuthorityPurpose::AgreementSign)?, nonce);
+    assert_eq!(empty.ledger().account(b).unwrap().balance, 0);
     let mut changed = doc(1);
     changed.files[1].data.push(0);
     assert_ne!(changed.commitment()?, i.commitment);

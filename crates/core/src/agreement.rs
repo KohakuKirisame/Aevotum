@@ -131,6 +131,10 @@ fn app_policy(p: &Policy) -> Result<Value, Error> {
     }
     policy_value(p)
 }
+/// Decode an application policy for inspection or primitive-only comparisons.
+pub fn decode_business_policy(input: &[u8]) -> Result<Policy, Error> {
+    parse_policy_with(&wire::decode(input)?, app_purpose)
+}
 fn pair<T>(items: Vec<T>) -> Result<[T; 2], Error> {
     items.try_into().map_err(|_| Error::MalformedEncoding)
 }

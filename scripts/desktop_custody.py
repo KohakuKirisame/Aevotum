@@ -33,6 +33,10 @@ def plan(fixture, out, step):
     for role in ["party-b","sponsor"]:pick("Add agreement response",folders[role])
     review();approve("REGISTER",dest("agreement","confirmed.agledger"),"Agreement registered")
     step("click","Save new checkpoint");step("save",dest("agreement-pin","checkpoint.json"));step("expect","Checkpoint saved")
+    choose_action("Sign a payment");pick("Select payment request",inputs/"payment.avreq");pick("Select independent checkpoint",inputs/"n0-checkpoint.json")
+    pick("Add encrypted key",inputs/"spend-0.avkey");review()
+    field("Confirmation","SIGN");step("secret","Key password 1");step("click","Approve and save");step("cancel");step("expect","Operation stopped · CANCELLED")
+    review();approve("SIGN",dest("native-payment","payment-member.avsig"),"Signature saved",1)
     choose_action("Sign recovery request");pick("Select recovery request",inputs/"recovery.avreq");pick("Select independent checkpoint",inputs/"n0-checkpoint.json")
     for key in ["cold-a-0","cold-a-1"]:pick("Add encrypted key",inputs/(key+".avkey"))
     review();approve("SIGN",dest("cold-a","recovery-member.avsig"),"Signature saved",2)
@@ -54,6 +58,9 @@ def verify(paths, fixture, cli):
         pin=json.loads(paths[name].read_bytes());return [pin["trusted_genesis"],pin["expected_endpoint"]]
     history=subprocess.check_output([cli,"agreement","history",paths["agreement"],*ctx("agreement-pin")],text=True).splitlines()
     assert len(history)==2 and history[1].split()[1:]==["1","10"]
+    base=json.loads((inputs/"n0-checkpoint.json").read_bytes())
+    # The Vault assembler checks signature, balance, epoch and spend nonce on the verified N0 reducer.
+    subprocess.run([cli,"vault","assemble",inputs/"payment.avreq",base["trusted_genesis"],base["expected_endpoint"],paths["native-payment"].with_suffix(".witnesses"),paths["native-payment"]],check=True)
     states={}
     for name,pin in (("pending","pending-pin"),("complete","complete-pin")):
         states[name]=json.loads(subprocess.check_output([demo,"recovery-state",paths[name],*ctx(pin),subjects["a"]]))
@@ -61,7 +68,22 @@ def verify(paths, fixture, cli):
     assert states["complete"]["epoch"]=="1" and states["complete"]["height"]=="30" and states["complete"]["pending"] is None
     assert states["complete"]["payment"]==states["pending"]["pending"]["next_payment"] and states["complete"]["reserved_fee"]=="0"
     assert states["complete"]["recovery_seq"]==states["pending"]["recovery_seq"]=="1"
-    return {"agreement_members_signed":2,"separate_fee_signature":True,"confirmed_record":history[1].split()[0],
+    return {"native_payment_signed_and_checked":True,"cancelled_export_requires_new_review":True,"agreement_members_signed":2,"separate_fee_signature":True,"confirmed_record":history[1].split()[0],
             "recovery_member_signed":True,"second_recovery_member":"separate offline fixture process",
             "wrong_document_password_rejected":True,"incomplete_agreement_rejected":True,"early_completion_rejected":True,
             "pending":states["pending"],"complete":states["complete"],"real_file_dialogs":True,"masked_inputs":True}
+
+def webview(fixture, out, cli, driver, run):
+    """Run the same React controls and Rust handlers with a scripted native-picker port."""
+    import sys
+    out.mkdir()
+    steps=[]
+    outputs=plan(fixture,out,lambda action,value="":steps.append([action,str(value)]))
+    (out/"plan.json").write_text(json.dumps(steps),encoding="utf-8")
+    command=[driver,out]
+    if sys.platform=="darwin":
+        command=["/usr/bin/sandbox-exec","-p",'(version 1)(allow default)(deny network-outbound (remote ip "*:*"))',*command]
+    run(command,timeout=240)
+    data=json.loads((out/"webview.json").read_bytes())
+    if not data["passed"]:raise ValueError("Custody WebView failed: "+str(data))
+    return {**data,**verify(outputs,fixture,cli),"real_file_dialogs":False,"picker":"scripted native test host"}

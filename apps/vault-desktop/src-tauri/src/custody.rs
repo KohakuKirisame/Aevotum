@@ -19,6 +19,7 @@ use zeroize::Zeroizing;
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Slot {
+    Payment,
     Agreement,
     Documents,
     Recovery,
@@ -33,7 +34,7 @@ impl Slot {
         match self {
             Self::Agreement => "agreq",
             Self::Documents => "agdoc",
-            Self::Recovery => "avreq",
+            Self::Payment | Self::Recovery => "avreq",
             Self::Evidence => "evidence",
             Self::Checkpoint => "json",
             Self::Key => "avkey",
@@ -45,7 +46,7 @@ impl Slot {
         match self {
             Self::Agreement => app::MAX_REQUEST_BYTES,
             Self::Documents => vault::MAX_DELIVERY_BYTES,
-            Self::Recovery => request::MAX_REQUEST_BYTES,
+            Self::Payment | Self::Recovery => request::MAX_REQUEST_BYTES,
             Self::Evidence => evidence::MAX_BUNDLE_BYTES,
             Self::Checkpoint => 4096,
             Self::Key => aevotum_vault::keystore::MAX_KEYFILE_BYTES,
@@ -56,6 +57,7 @@ impl Slot {
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Action {
+    PaymentSign,
     PartyOne,
     PartyTwo,
     Sponsor,
@@ -69,6 +71,7 @@ impl Action {
         match self {
             Self::PartyOne | Self::PartyTwo | Self::Sponsor => ("agsig", "agreement-member.agsig"),
             Self::Register => ("agledger", "confirmed.agledger"),
+            Self::PaymentSign => ("avsig", "payment-member.avsig"),
             Self::RecoverySign => ("avsig", "recovery-member.avsig"),
             Self::Begin => ("evidence", "pending.evidence"),
             Self::Complete => ("evidence", "recovered.evidence"),
@@ -76,7 +79,11 @@ impl Action {
     }
     fn verb(self) -> &'static str {
         match self {
-            Self::PartyOne | Self::PartyTwo | Self::Sponsor | Self::RecoverySign => "SIGN",
+            Self::PartyOne
+            | Self::PartyTwo
+            | Self::Sponsor
+            | Self::RecoverySign
+            | Self::PaymentSign => "SIGN",
             Self::Register => "REGISTER",
             Self::Begin => "BEGIN",
             Self::Complete => "COMPLETE",
@@ -140,7 +147,7 @@ impl Custody {
         match slot {
             Slot::Agreement => self.proposal = None,
             Slot::Documents => self.private = None,
-            Slot::Recovery => self.recovery = None,
+            Slot::Payment | Slot::Recovery => self.recovery = None,
             Slot::Evidence => self.evidence = None,
             Slot::Checkpoint => self.checkpoint = None,
             _ => {}
@@ -174,7 +181,7 @@ impl Custody {
         match slot {
             Slot::Agreement => self.proposal = Some(Arc::new(data)),
             Slot::Documents => self.private = Some(data),
-            Slot::Recovery => self.recovery = Some(data),
+            Slot::Payment | Slot::Recovery => self.recovery = Some(data),
             Slot::Evidence => self.evidence = Some(data),
             Slot::Checkpoint => {
                 let cp: Checkpoint =
@@ -222,14 +229,20 @@ impl Custody {
         )
         .map_err(|e| e.code)
     }
-    fn recovery(&self) -> Result<(request::ReviewedRequest, &[u8])> {
+    fn native_request(&self, action: Action) -> Result<(request::ReviewedRequest, &[u8])> {
         let r = request::ReviewedRequest::open_with_evidence(
             self.recovery.as_deref().ok_or("REQUEST_REQUIRED")?,
             self.cp()?.context()?,
         )
         .map_err(|e| e.code())?;
-        if r.0.intent().intent().purpose != Purpose::RecoveryBegin {
-            return Err("RECOVERY_BEGIN_REQUIRED");
+        if r.0.intent().intent().purpose
+            != if action == Action::PaymentSign {
+                Purpose::Spend
+            } else {
+                Purpose::RecoveryBegin
+            }
+        {
+            return Err("WRONG_REQUEST_PURPOSE");
         }
         Ok(r)
     }
@@ -277,7 +290,7 @@ impl Custody {
                 private = Some(d);
                 (
                     r.intent().id().map_err(|e| e.code())?.to_string(),
-                    format!("{role}\n{summary}"),
+                    format!("{cap:?} · {id}\n{role}\n{summary}"),
                 )
             }
             Action::Register => {
@@ -300,8 +313,8 @@ impl Custody {
                     ),
                 )
             }
-            Action::RecoverySign | Action::Begin => {
-                let (r, _) = self.recovery()?;
+            Action::PaymentSign | Action::RecoverySign | Action::Begin => {
+                let (r, _) = self.native_request(action)?;
                 if action == Action::Begin {
                     r.assemble(&self.files()).map_err(|e| e.code())?;
                 } else if self.keys.is_empty() {
@@ -382,7 +395,11 @@ impl Custody {
         let mut keys = Vec::new();
         if matches!(
             action,
-            Action::PartyOne | Action::PartyTwo | Action::Sponsor | Action::RecoverySign
+            Action::PartyOne
+                | Action::PartyTwo
+                | Action::Sponsor
+                | Action::RecoverySign
+                | Action::PaymentSign
         ) {
             if self.keys.len() != passwords.len() || self.keys.len() > MAX_KEYS_PER_PARTICIPANT {
                 return Err("KEY_COUNT");
@@ -429,8 +446,8 @@ impl Custody {
                     "agreement_confirmed",
                 )
             }
-            Action::RecoverySign => {
-                let (req, _) = self.recovery()?;
+            Action::PaymentSign | Action::RecoverySign => {
+                let (req, _) = self.native_request(action)?;
                 (
                     req.confirm(&req.approval_text())
                         .and_then(|c| c.sign(&keys))
@@ -442,7 +459,7 @@ impl Custody {
             Action::Begin | Action::Complete => {
                 let ctx = self.cp()?.context()?;
                 let export = if action == Action::Begin {
-                    let (req, base) = self.recovery()?;
+                    let (req, base) = self.native_request(action)?;
                     let w = req.assemble(&self.files()).map_err(|e| e.code())?;
                     app::extend_recovery(
                         base,
