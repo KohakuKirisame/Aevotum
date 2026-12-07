@@ -8,7 +8,7 @@ Aevotum replays post-quantum recovery and authorization history locally. Applica
 
 | Consumer | Installation and entry point |
 |---|---|
-| Rust | Follow the [current Cargo installation command](https://aevotum.dev/sdk/#rust) for the versioned registry or Git release. Implement `CheckpointAnchor` for the host's publish and resolve operations. |
+| Rust | Install `aevotum-sdk` from crates.io with the `client` feature. Implement `CheckpointAnchor` for the host's publish and resolve operations. |
 | TypeScript / JavaScript | Install the release's `.tgz` with npm. `initialize()` provides the browser/Node worker methods `checkpointCommitment` and `verifyAnchoredEvidence`. |
 | Java / Kotlin JVM | Install the Maven project under `bindings/jvm` with `mvn install`, then depend on `dev.aevotum:aevotum-sdk:0.1.0-preview.2`. Java and Kotlin call `dev.aevotum.Verifier` through JNA 5.17.0. |
 | Python | Run `python -m pip install ./bindings/python`. Construct `aevotum_sdk.Verifier(library_path)`. The binding uses ctypes. |
@@ -65,12 +65,12 @@ Download the example ZIP alongside the SDK. It contains a synthetic release mani
 
 ### Rust
 
-A new consumer needs Rust 1.100 or later. These commands create an independent Cargo project using the tagged release. The [installation guide](https://aevotum.dev/sdk/#rust) tracks availability of the equivalent crates.io version.
+Use Rust 1.100 or later. These commands install the SDK from crates.io in a new Cargo project and run the file-reading example from the matching release tag.
 
 ```sh
 cargo new verify-release
 cd verify-release
-cargo add --git https://github.com/KohakuKirisame/Aevotum --tag sdk-v0.1.0-preview.2 aevotum-sdk --features client
+cargo add aevotum-sdk@=0.1.0-preview.2 --features client
 curl -fsSL https://raw.githubusercontent.com/KohakuKirisame/Aevotum/sdk-v0.1.0-preview.2/crates/sdk/examples/verify_checkpoint.rs -o src/main.rs
 cargo run --release -- /absolute/path/to/extracted-example
 ```
