@@ -913,3 +913,18 @@ pre {
 .custody pre { white-space: pre-wrap; font: .83rem/1.5 ui-monospace,monospace; }
 .custody button { min-height: 36px; }
 .custody output { display:block; min-height:1.5em; }
+
+.custody.wrap{max-width:1080px}
+.custody-layout{display:grid;grid-template-columns:minmax(155px,22%) minmax(0,1fr);gap:1.15rem;align-items:start}
+.custody-rail{position:sticky;top:.7rem;background:var(--pane)}
+.custody-rail h2{font-size:.76rem;letter-spacing:.04em;color:var(--muted);margin:1rem 0 .4rem}
+.custody-rail .custody-actions{display:grid;gap:.3rem}
+.custody-rail button{text-align:start;border-color:transparent;background:transparent}
+.custody-rail button[aria-current=step]{background:var(--paper);color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
+.custody-body{min-width:0}.custody-body fieldset,.custody-body section{background:var(--paper)}
+.custody-body details>summary{cursor:pointer;color:var(--accent);font-weight:600;margin-bottom:.6rem}
+.custody-body pre{max-height:38vh;overflow:auto;background:var(--bg);padding:.8rem;border-radius:.35rem}
+.custody-body .actions{margin-top:.7rem}
+@media(max-width:740px){.custody-layout{grid-template-columns:1fr;gap:0}.custody-rail{position:static}.custody-rail .custody-actions{display:flex}}
+
+.custody output[hidden]{display:none}

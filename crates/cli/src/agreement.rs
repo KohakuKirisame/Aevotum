@@ -7,7 +7,7 @@ use aevotum_vault::{
 };
 use std::path::Path;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-const USAGE: &str = "agreement history HISTORY ANCHOR END | verify HISTORY ANCHOR END RECORD [PRIVATE.agdoc] | seal OUT.agdoc NAME MIME FILE [...] | propose HISTORY ANCHOR END ID ROLE SUBJECT ROLE SUBJECT PAYER EXPIRY PRIVATE OUT.agreq | review REQUEST ANCHOR END PRIVATE | sign REQUEST ANCHOR END PRIVATE party|sponsor SUBJECT OUT.agsig KEY [KEY] | register REQUEST ANCHOR END OUT.agledger RESPONSE [...] | enroll-proof CONFIG ANCHOR BASE KEY OUT | initialize CONFIG ANCHOR BASE OUT PROOF [...] | rotate-vote HISTORY ANCHOR END ROTATION old|cold|new KEY OUT | rotate HISTORY ANCHOR END ROTATION OUT VOTE [...]";
+const USAGE: &str = "agreement history HISTORY ANCHOR END | verify HISTORY ANCHOR END RECORD [PRIVATE.agdoc] | seal OUT.agdoc NAME MIME FILE [...] | propose HISTORY ANCHOR END ID ROLE SUBJECT ROLE SUBJECT PAYER EXPIRY PRIVATE OUT.agreq | review REQUEST ANCHOR END PRIVATE | sign REQUEST ANCHOR END PRIVATE party|sponsor SUBJECT OUT.agsig KEY [KEY] | register REQUEST ANCHOR END OUT.agledger RESPONSE [...] | key-scope N0_GENESIS NAMESPACE | enroll-proof CONFIG ANCHOR BASE KEY OUT | initialize CONFIG ANCHOR BASE OUT PROOF [...] | rotate-vote HISTORY ANCHOR END ROTATION old|cold|new KEY OUT | rotate HISTORY ANCHOR END ROTATION OUT VOTE [...]";
 fn read(p: &str, cap: usize) -> Result<Vec<u8>> {
     Ok(read_agreement_file(Path::new(p), cap)?)
 }
@@ -61,6 +61,10 @@ pub fn run(args: &[String]) -> Result<()> {
     let args: Vec<_> = args.iter().map(String::as_str).collect();
     match args.as_slice() {
         ["--help"] | ["-h"] => println!("{USAGE}"),
+        ["key-scope", base_genesis, namespace] => println!(
+            "{}",
+            app::key_scope(Digest::from_bytes(hex(base_genesis)?), hex(namespace)?)
+        ),
         ["enroll-proof", config, anchor, base, key, out] => {
             let g = app::Genesis::decode(&read(config, MAX_INTENT_BYTES)?)?;
             let pin = Digest::from_bytes(hex(anchor)?);

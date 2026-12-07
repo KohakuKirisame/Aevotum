@@ -52,6 +52,14 @@ export function usePreferences() {
         window.addEventListener("languagechange", update);
         return () => window.removeEventListener("languagechange", update);
     }, []);
+    useEffect(() => {
+        const sync = (event: StorageEvent) => {
+            if (event.key === "vault.theme" || event.key === null) setTheme(read("theme", themes, "system"));
+            if (event.key === "vault.language" || event.key === null) setChoice(read("language", languages, "system"));
+        };
+        window.addEventListener("storage", sync);
+        return () => window.removeEventListener("storage", sync);
+    }, []);
     useLayoutEffect(() => {
         document.documentElement.lang = lang;
         document.documentElement.dataset.theme = theme;

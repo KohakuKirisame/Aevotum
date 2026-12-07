@@ -283,14 +283,28 @@ impl Custody {
                 .map_err(|e| e.code())?;
                 let (id, cap) = Self::who(&r, action);
                 let summary = vault::review(&r, d.opening()).map_err(|e| e.code())?;
-                let role = vault::approval(&r, id, cap).map_err(|e| e.code())?;
+                let (reference, _) = r.signer(id, cap).map_err(|e| e.code)?;
+                let role = if cap == app::Capacity::Sponsor {
+                    format!("FEE_SPONSOR · spend nonce {}", reference.sequence)
+                } else {
+                    let party = r
+                        .intent()
+                        .parties
+                        .iter()
+                        .find(|p| p.authority.subject_id == id)
+                        .ok_or("UNKNOWN_SUBJECT")?;
+                    format!(
+                        "AGREEMENT_SIGN · role {} · epoch {}",
+                        party.role, reference.auth_epoch
+                    )
+                };
                 if self.keys.is_empty() {
                     return Err("KEY_REQUIRED");
                 }
                 private = Some(d);
                 (
                     r.intent().id().map_err(|e| e.code())?.to_string(),
-                    format!("{cap:?} · {id}\n{role}\n{summary}"),
+                    format!("{role}\n{summary}"),
                 )
             }
             Action::Register => {

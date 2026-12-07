@@ -63,6 +63,10 @@ def main():
     if not denied.returncode or b"Permissions" not in denied.stderr:raise ValueError("Loose private key access was not rejected")
     loose.unlink()
     checkpoint=read(folder/"agreement-checkpoint.json");trust=[checkpoint["trusted_genesis"],checkpoint["expected_endpoint"]]
+    n0=read(folder/"n0-checkpoint.json");ns=bytes([42])*32;domain=b"AEVOTUM/AGREEMENT_KEY_SCOPE/v1";scoped=bytes.fromhex(n0["trusted_genesis"])+ns
+    expected=hashlib.sha3_384(len(domain).to_bytes(8,"big")+domain+len(scoped).to_bytes(8,"big")+scoped).hexdigest()
+    if run("independent_key_scope",[cli,"agreement","key-scope",n0["trusted_genesis"],ns.hex()],capture_output=True).decode().strip()!=expected:
+        raise ValueError("Business key scope disagrees with independent derivation")
     produced=json.loads(run("initialize_from_offline_proofs",[cli,"agreement","initialize",folder/"opening.aggen",trust[0],folder/"base.evidence",folder/"enrolled.agledger",*sorted(folder.glob("enroll-*.agproof"))],capture_output=True))
     if (produced["trusted_genesis"],produced["expected_endpoint"])!=tuple(trust):raise ValueError("Enrollment checkpoint mismatch")
     signatures=[];tty_approvals=[]

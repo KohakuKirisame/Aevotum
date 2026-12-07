@@ -153,12 +153,17 @@ impl LedgerState {
     }
 
     #[cfg(feature = "agreements")]
-    pub(crate) fn advance_business_epoch(&mut self, subject: SubjectId) -> Result<(), Error> {
+    pub(crate) fn advance_business_epoch(
+        &mut self,
+        subject: SubjectId,
+        authority_event: Digest,
+    ) -> Result<(), Error> {
         let account = self
             .accounts
             .get_mut(&subject)
             .ok_or(Error::UnknownSubject)?;
         account.authority.auth_epoch = increment(account.authority.auth_epoch, 1)?;
+        account.last_authority_event_id = authority_event;
         Ok(())
     }
     /// Structural/supply checks on derived state, not authentication of imports.

@@ -1,10 +1,10 @@
-async function exercise(steps) {
+async function exercise(steps, capture) {
     const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     async function wait(fn) {
         for (let i=0;i<320;i++) { const value=fn(); if(value) return value; await delay(50); }
         throw new Error("Timed out: " + document.querySelector("output")?.textContent);
     }
-    let step = "startup", masked = 0;
+    let step = "startup", masked = 0, captured=false;
     try {
         await wait(()=>document.querySelector(".custody"));
         for (const [action,value] of steps) {
@@ -21,6 +21,23 @@ async function exercise(steps) {
                 Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,content);
                 input.dispatchEvent(new Event("input",{bubbles:true}));
             } else throw Error("Unexpected test action");
+            if(capture && !captured && action==="expect" && value==="Ready for confirmation"){
+                captured=true;
+                for(const [lang,theme] of [["en","light"],["en","dark"],["zh-Hans","light"],["zh-Hans","dark"]]){
+                    for(const [k,v] of [["language",lang],["theme",theme]]){
+                        localStorage.setItem("vault."+k,v);window.dispatchEvent(new StorageEvent("storage",{key:"vault."+k,newValue:v}));
+                    }
+                    await wait(()=>document.documentElement.lang===lang && document.documentElement.dataset.theme===theme);
+                    await delay(80);
+                    if(Array.from(document.querySelectorAll('input[type=password]')).some(e=>e.value))throw Error("credential present during capture");
+                    window.custodyShotReady=false;document.title="M3.capture-"+lang+"-"+theme;
+                    await wait(()=>window.custodyShotReady);
+                }
+                for(const [k,v] of [["language","en"],["theme","system"]]){
+                    localStorage.setItem("vault."+k,v);window.dispatchEvent(new StorageEvent("storage",{key:"vault."+k,newValue:v}));
+                }
+                await wait(()=>document.documentElement.lang==="en");
+            }
             await delay(30);
         }
         let denied=false;

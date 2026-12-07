@@ -6,6 +6,7 @@ fn main() {
     use std::{collections::VecDeque, fs, path::PathBuf, sync::Mutex};
     use tauri::{Manager, webview::PageLoadEvent};
     let root = PathBuf::from(std::env::args_os().nth(1).expect("fixture"));
+    let capture = std::env::args().nth(2).as_deref() == Some("--capture");
     let plan: Vec<[String; 2]> =
         serde_json::from_slice(&fs::read(root.join("plan.json")).unwrap()).unwrap();
     let mut files = VecDeque::new();
@@ -18,9 +19,10 @@ fn main() {
         }
     }
     let script = format!(
-        "({})({})",
+        "({})({}, {})",
         include_str!("../../tests/custody-native.js"),
-        serde_json::to_string(&actions).unwrap()
+        serde_json::to_string(&actions).unwrap(),
+        capture
     );
     let picker = Mutex::new(files);
     native::builder(move |dialog, _| {
@@ -57,6 +59,27 @@ fn main() {
                 }
             })
             .on_document_title_changed(move |window, title| {
+                if capture
+                    && let Some(view) = title.strip_prefix("M3.capture-")
+                    && matches!(
+                        view,
+                        "en-light" | "en-dark" | "zh-Hans-light" | "zh-Hans-dark"
+                    )
+                {
+                    let path = root.join(format!("{view}.html"));
+                    let ack = window.clone();
+                    window
+                        .eval_with_callback(include_str!("../../tests/snapshot.js"), move |raw| {
+                            let html: String = serde_json::from_str(&raw).expect("captured HTML");
+                            assert!(
+                                html.len() < 1_000_000
+                                    && !html.contains("public-synthetic-demo-passphrase")
+                            );
+                            fs::write(&path, html).unwrap();
+                            ack.eval("window.custodyShotReady=true").unwrap();
+                        })
+                        .unwrap();
+                }
                 if title == "M3.result" {
                     let handle = window.app_handle().clone();
                     let out = root.join("webview.json");

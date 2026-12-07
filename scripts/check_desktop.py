@@ -299,7 +299,7 @@ def main():
         run([sys.executable,ROOT/"scripts/check_agreements.py","--output",fixture/"m3"],timeout=900,log="agreement-fixture.log")
         import desktop_custody
         run(["cargo","build","--release","--locked","-p",PACKAGE,"--example","custody_smoke"])
-        gate["custody_webview"]=desktop_custody.webview(fixture,out/"custody-webview",cli,release/"examples"/("custody_smoke"+suffix),run)
+        gate["custody_webview"]=desktop_custody.webview(fixture,out/"custody-webview",cli,release/"examples"/("custody_smoke"+suffix),run,args.capture_views)
         with install(installer, out, executable, rust_notice, version, run) as (installed, receipt):
             with outbound_block(installed) as blocked:
                 receipt.update(exercise(installed, fixture, out/"first-run", cli))

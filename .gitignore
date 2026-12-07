@@ -18,6 +18,15 @@ __pycache__/
 *.avkey
 *.avreq
 *.avsig
+*.agdoc
+*.agopen
+*.agreq
+*.agsig
+*.agledger
+*.aggen
+*.agrot
+*.agproof
+*.agvote
 /fuzz/target/
 /fuzz/artifacts/
 /kotowari/states/

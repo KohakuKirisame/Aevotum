@@ -548,7 +548,7 @@ impl State {
                     RECOVERY_CONTEXT,
                 )?;
                 all_proofs(self.root, intent.id()?, subject, &intent.next, proofs)?;
-                next.ledger.advance_business_epoch(subject)?;
+                next.ledger.advance_business_epoch(subject, intent.id()?)?;
                 let a = next
                     .business
                     .get_mut(&subject)

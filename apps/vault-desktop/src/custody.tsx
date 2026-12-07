@@ -9,6 +9,7 @@ type Slot = "payment"|"agreement"|"documents"|"recovery"|"evidence"|"checkpoint"
 type Preview = {ticket:string; summary:string; confirmation:string};
 type Saved = {state:string; checkpoint:Checkpoint|null};
 const labels = {
+    contracts:["Agreements","电子协议","電子協議"], accounts:["Account","账户操作","帳戶操作"], edit:["Files and checkpoint","文件与检查点","檔案與檢查點"],
     heading:["Signing and recovery","签署与恢复","簽署與恢復"], overview:["Choose an operation","选择操作","選取操作"],
     party_one:["Sign as first party","第一方签署","第一方簽署"], party_two:["Sign as second party","第二方签署","第二方簽署"],
     sponsor:["Authorize exact fee","授权固定费用","授權固定費用"], register:["Register agreement","登记电子协议","登記電子協議"],
@@ -63,7 +64,7 @@ export function Custody(){
     });
     const inspect=()=>task(async()=>{
         invalidate();const secret=password.current?.value??"";if(password.current)password.current.value="";
-        const p=await call<Preview>("custody_review",{action:mode,password:secret,height,subject});setPreview(p);setNotice(t("ready"));
+        const p=await call<Preview>("custody_review",{action:mode,password:secret,height,subject});setPreview(p);
     });
     const execute=()=>task(async()=>{
         if(!preview)return;const passwords=signing?(files.key??[]).map((_,i)=>keys.current[i]?.value??""):[];
@@ -71,18 +72,20 @@ export function Custody(){
         invalidate();setSaved(result);setNotice(t(result.state as Label));
     });
     return <main className="custody wrap"><header><span>Aevotum Vault</span><h1>{t("heading")}</h1><p>{t("hint")}</p></header>
-        <fieldset disabled={busy}><legend>{t("overview")}</legend><div className="custody-actions">{actions.map(a=><button type="button" aria-current={a===mode?"step":undefined} aria-controls="custody-operation" key={a} onClick={()=>reset(a)}>{t(a)}</button>)}</div></fieldset>
-        <fieldset id="custody-operation" disabled={busy}><legend>{t(mode)}</legend><div className="custody-files">{slots.map(slot=><div key={slot}><button type="button" onClick={()=>choose(slot)}>{t(slot)}</button>
+        <div className="custody-layout"><fieldset disabled={busy} className="custody-rail"><legend>{t("overview")}</legend>
+        {([[t("contracts"),actions.slice(0,4)],[t("accounts"),actions.slice(4)]] as const).map(([group,modes])=><div key={group}><h2>{group}</h2><div className="custody-actions">{modes.map(a=><button type="button" aria-current={a===mode?"step":undefined} aria-controls="custody-operation" key={a} onClick={()=>reset(a)}>{t(a)}</button>)}</div></div>)}</fieldset>
+        <div className="custody-body"><fieldset id="custody-operation" disabled={busy}><legend>{t(mode)}</legend>
+        <details open={!preview}><summary>{t("edit")}</summary><div className="custody-files">{slots.map(slot=><div key={slot}><button type="button" onClick={()=>choose(slot)}>{t(slot)}</button>
         {(files[slot]??[]).map((n,i)=><span key={i}>{n}</span>)}</div>)}</div>
         {mode==="complete"&&<><label>{t("height")}<input aria-label={t("height")} inputMode="numeric" maxLength={20} value={height} onChange={e=>{invalidate();setHeight(e.target.value)}}/></label>
         <label>{t("subject")}<input aria-label={t("subject")} maxLength={96} value={subject} onChange={e=>{invalidate();setSubject(e.target.value)}}/></label></>}
         {agreement&&signing&&<label>{t("docPass")}<input ref={password} aria-label={t("docPass")} type="password" autoComplete="off" maxLength={1024}/></label>}
-        <div className="actions"><button type="button" className="primary" onClick={inspect}>{t("review")}</button><button type="button" onClick={()=>reset(mode)}>{t("clear")}</button></div></fieldset>
-        <output role="status">{busy?t("stage"):notice}</output>
-        {preview&&<fieldset disabled={busy}><legend>{t("ready")}</legend><pre>{preview.summary}</pre><p>{t("consent")} <strong>{preview.confirmation}</strong></p>
+        </details><div className="actions"><button type="button" className="primary" onClick={inspect}>{t("review")}</button><button type="button" onClick={()=>reset(mode)}>{t("clear")}</button></div></fieldset>
+        <output role="status" hidden={!busy&&!notice}>{busy?t("stage"):notice}</output>
+        {preview&&<fieldset disabled={busy}><legend>{t("ready")}</legend><pre tabIndex={0} aria-label={t("review")}>{preview.summary}</pre><p>{t("consent")} <strong>{preview.confirmation}</strong></p>
         <label>{t("confirm")}<input aria-label={t("confirm")} value={answer} maxLength={10} autoComplete="off" onChange={e=>setAnswer(e.target.value)}/></label>
         {signing&&(files.key??[]).map((_,i)=><label key={i}>{t("keyPass")} {i+1}<input ref={n=>{keys.current[i]=n;}} aria-label={t("keyPass")+" "+(i+1)} type="password" autoComplete="off" maxLength={1024}/></label>)}
         <button type="button" className="primary" disabled={answer!==preview.confirmation} onClick={execute}>{t("save")}</button></fieldset>}
         {saved?.checkpoint&&<section><pre>{JSON.stringify(saved.checkpoint,null,2)}</pre><button type="button" disabled={busy} onClick={()=>task(async()=>{await call("custody_checkpoint",{language:lang});setNotice(t("checkpointSaved"));})}>{t("saveCP")}</button></section>}
-    </main>;
+    </div></div></main>;
 }

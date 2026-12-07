@@ -124,6 +124,11 @@ mod tests {
             files: vec![file("terms.txt", b"a\n"), file("annex.txt", b"b")],
         };
         let expected = open.commitment().unwrap();
+        // Independent canonical CBOR and SHA3-384 answer for these public bytes.
+        assert_eq!(
+            expected.to_string(),
+            "977915c0eb9295ff5a61bb817d5edddc98d0391d2e6c0868bb56b6156f35c827f9158816fd8c85213acd389a66758e2a"
+        );
         assert_eq!(
             Opening::decode(&open.encode().unwrap())
                 .unwrap()

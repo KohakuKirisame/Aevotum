@@ -13,7 +13,7 @@ python3 scripts/check_agreements.py --output .local/agreements
 
 The example opens two registered N0 subjects, gives them separate business keys and funds a local account. It exchanges responses between three processes, including independent consent from the fee payer. On Unix the signers use the normal Vault CLI through controlling terminals with password echo disabled. A standalone Rust consumer runs outside the workspace with only the `agreements` feature. All keys and passwords in this example are synthetic.
 
-`verification.json` contains the results. In `inputs/`, `original-report.json` shows round one signed at epoch zero and verified after the first party moved to epoch one. `revision-report.json` shows round two linked to the confirmed digest of round one. `e5.json` compares the document commitment, a package of static signatures, and a complete authorized history. Each measurement records the bytes and verification time for its own operation.
+`verification.json` contains the results. In `inputs/`, `original-report.json` shows round one signed at epoch zero and verified after the first party moved to epoch one. `revision-report.json` shows round two linked to the confirmed digest of round one. `e5.json` compares the document commitment, a package of static signatures, and a complete authorized history. The ordinary commitment archive checks a locally recorded receipt against an independently saved pin. The static package checks the actual party signatures against its supplied policies. Only replay checks their authority at inclusion. Each measurement records the bytes and verification time for its own operation.
 
 ## Use the SDK
 
@@ -58,7 +58,7 @@ The coordinating organization supplies numeric role IDs. Subject IDs and digests
 
 ## Enrollment and key changes
 
-An application can construct a canonical `Genesis` from its independent N0 checkpoint and its two business policies. The `enroll-proof` and `initialize` commands check key possession and the pinned setup. Agreement key packages bind to the agreement genesis, subject, epoch and member. Existing N0 spending and cold recovery packages bind to the N0 genesis.
+An application can construct a canonical `Genesis` from its independent N0 checkpoint and its two business policies. The `enroll-proof` and `initialize` commands check key possession and the pinned setup. Before generating business keys, run `aevotum agreement key-scope N0_GENESIS NAMESPACE`. Use the result as the scope field of `aevotum vault keygen` with role `agreement`. It binds the key package to the N0 genesis and application namespace before the public key enters the roster. Every approval also checks its subject, epoch, member and independently authenticated agreement genesis. Existing N0 spending and cold recovery packages bind to the N0 genesis.
 
 Use `Rotation` to replace an existing business policy. The old business policy, current cold recovery quorum and every new key supply separate approvals. The local reducer advances the shared epoch and business nonce while retaining the recovery root. Responses collected under an older reference become stale. Earlier records still replay under their original policies. The source checkout provides these file operations:
 

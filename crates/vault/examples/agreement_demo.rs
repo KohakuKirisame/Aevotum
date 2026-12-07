@@ -239,6 +239,42 @@ fn doc(revision: u8) -> app::Opening {
     app::Document{name:"agreement.txt".into(),media_type:"text/plain".into(),data:format!("Synthetic delivery agreement, version {revision}. Both parties approve this exact text.").into_bytes()},
     app::Document{name:"schedule.txt".into(),media_type:"text/plain".into(),data:format!("Delivery batch {revision}").into_bytes()}]}
 }
+const PLAIN_RECEIPT: &[u8] = b"AEVOTUM/COMMITMENT_ARCHIVE/v1\n";
+fn plain_receipt(commitment: Digest, height: u64) -> R<Vec<u8>> {
+    Ok(app::frame(
+        PLAIN_RECEIPT,
+        &[
+            &NS,
+            &ID,
+            &1u64.to_be_bytes(),
+            &height.to_be_bytes(),
+            commitment.as_bytes(),
+        ],
+        MAX_INTENT_BYTES,
+    )?)
+}
+fn verify_plain(record: &[u8], pin: Digest, opening: Option<&app::Opening>) -> R<&'static str> {
+    if app::tagged_digest(PLAIN_RECEIPT, record) != pin {
+        return Err("ANCHOR_MISMATCH".into());
+    }
+    let fields = app::unframe(PLAIN_RECEIPT, record, MAX_INTENT_BYTES, 5)?;
+    let [ns, id, round, height, commitment] = fields.as_slice() else {
+        return Err("invalid plain receipt".into());
+    };
+    if *ns != NS
+        || *id != ID
+        || *round != 1u64.to_be_bytes()
+        || height.len() != 8
+        || commitment.len() != 48
+    {
+        return Err("invalid plain receipt".into());
+    }
+    Ok(match opening {
+        None => "missing",
+        Some(open) if open.commitment()?.as_bytes() == *commitment => "matched",
+        Some(_) => "mismatch",
+    })
+}
 fn prepare(dir: &Path) -> R<()> {
     fs::create_dir(dir)?;
     let (base, ctx, a, b) = base()?;
@@ -263,10 +299,11 @@ fn prepare(dir: &Path) -> R<()> {
     let checked = app::verify(&history, t)?;
     let state = checked.state();
     let chain = state.ledger().chain();
+    let scope = app::key_scope(ctx.trusted_genesis, NS);
     for (group, name, subject, role, epoch, genesis) in [
-        (A, "party-a", a, AuthorityPurpose::AgreementSign, 0, root),
-        (B, "party-b", b, AuthorityPurpose::AgreementSign, 0, root),
-        (NEXT, "a-next", a, AuthorityPurpose::AgreementSign, 1, root),
+        (A, "party-a", a, AuthorityPurpose::AgreementSign, 0, scope),
+        (B, "party-b", b, AuthorityPurpose::AgreementSign, 0, scope),
+        (NEXT, "a-next", a, AuthorityPurpose::AgreementSign, 1, scope),
         (
             PAY,
             "sponsor",
@@ -320,6 +357,13 @@ fn prepare(dir: &Path) -> R<()> {
     }
     let first = doc(1);
     let second = doc(2);
+    let plain = plain_receipt(first.commitment()?, state.ledger().height())?;
+    put(dir, "plain-commitment.receipt", &plain)?;
+    put(
+        dir,
+        "plain-anchor.pin",
+        app::tagged_digest(PLAIN_RECEIPT, &plain).as_bytes(),
+    )?;
     let intent = state.propose(ID, first.commitment()?, [(1, a), (2, b)], b, 40)?;
     put(dir, "opening.agledger", &history)?;
     save(dir, "agreement-checkpoint.json", cp(t))?;
@@ -624,6 +668,16 @@ fn finish(dir: &Path, first_path: &Path, anchor: &str, end: &str) -> R<()> {
         initial.ledger().account(b).unwrap().balance - next.ledger().account(b).unwrap().balance,
         1
     );
+    let mut bounded = initial.clone();
+    for h in 1..=app::MAX_EVENTS {
+        bounded = bounded.apply(&app::Event::Height(initial.ledger().height() + h as u64))?;
+    }
+    rejected(
+        &mut controls,
+        "history-event-limit",
+        bounded.apply(&app::Event::Height(bounded.ledger().height() + 1)),
+        "EVENT_LIMIT",
+    )?;
     let orig = next.ledger().account(a).unwrap().authority.clone();
     let propose =
         |state: &app::State| state.propose(ID, amended.commitment()?, [(1, a), (2, b)], b, 50);
@@ -670,6 +724,7 @@ fn finish(dir: &Path, first_path: &Path, anchor: &str, end: &str) -> R<()> {
         }
     }
     let [current, recovery, proofs] = groups;
+    let rotation_id = rotate.id()?;
     let rotation = app::Event::Rotate {
         intent: Box::new(rotate),
         current,
@@ -702,6 +757,15 @@ fn finish(dir: &Path, first_path: &Path, anchor: &str, end: &str) -> R<()> {
     put(dir, "rotated.agledger", &rotated)?;
     save(dir, "rotated-checkpoint.json", cp(t))?;
     let rotated = app::verify(&rotated, t)?;
+    assert_eq!(
+        rotated
+            .state()
+            .ledger()
+            .account(a)
+            .unwrap()
+            .last_authority_event_id,
+        rotation_id
+    );
     assert_eq!(
         rotated
             .state()
@@ -827,8 +891,14 @@ fn finish(dir: &Path, first_path: &Path, anchor: &str, end: &str) -> R<()> {
         app::verify(&final_bytes, bad),
         "ENDPOINT_MISMATCH",
     )?;
+    let plain = fs::read(dir.join("plain-commitment.receipt"))?;
+    let pin = Digest::from_bytes(
+        fs::read(dir.join("plain-anchor.pin"))?
+            .try_into()
+            .map_err(|_| "invalid anchor pin")?,
+    );
     let timed = Instant::now();
-    assert_eq!(docs.commitment()?, i.commitment);
+    assert_eq!(verify_plain(&plain, pin, Some(&docs))?, "matched");
     let commitment_ns = timed.elapsed().as_nanos() as u64;
     let app::Event::Record {
         intent: stale_intent,
@@ -960,6 +1030,10 @@ fn finish(dir: &Path, first_path: &Path, anchor: &str, end: &str) -> R<()> {
     )?;
     assert_eq!(empty.reference(a, AuthorityPurpose::AgreementSign)?, nonce);
     assert_eq!(empty.ledger().account(b).unwrap().balance, 0);
+    assert_eq!(verify_plain(&plain, pin, None)?, "missing");
+    assert_eq!(verify_plain(&plain, pin, Some(&amended))?, "mismatch");
+    assert!(verify_plain(&plain, Digest::from_bytes([0; 48]), Some(&docs)).is_err());
+    controls.push(json!({"case":"incorrect-ordinary-anchor","checked":true}));
     let mut changed = doc(1);
     changed.files[1].data.push(0);
     assert_ne!(changed.commitment()?, i.commitment);
@@ -995,7 +1069,7 @@ fn finish(dir: &Path, first_path: &Path, anchor: &str, end: &str) -> R<()> {
           {"claim":"precollected before rotation","commitment":"matched","static":"signatures_valid","history":"STALE_AUTHORIZATION"},
           {"claim":"missing history","commitment":"matched","static":"signatures_valid","history":"EVENT_COUNT_MISMATCH"}
       ],
-      "commitment_only":{"bytes":48,"elapsed_ns":commitment_ns,"document":"matched","historical_authority":"unknown"},
+      "commitment_only":{"bytes":plain.len(),"commitment_bytes":48,"trusted_pin_bytes":48,"anchor":"independent_local_receipt","elapsed_ns":commitment_ns,"document":"matched","historical_authority":"unknown"},
       "static_signatures":{"bytes":static_bundle.len(),"elapsed_ns":static_ns,"checks":checks,"stale_signatures":"valid","historical_authority":"unknown"},
       "authorized_history":{"bytes":final_bytes.len(),"elapsed_ns":history_ns,"stale_submission":"rejected","old_record":"verified","rounds":2},
       "opening_bytes":docs.encode()?.len(),"encrypted_delivery_bytes":encrypted.len(),"supply":full.state().ledger().total_supply().to_string()}),

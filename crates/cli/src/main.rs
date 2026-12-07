@@ -128,7 +128,7 @@ fn print_help() {
     );
     println!("       aevotum scan diff <old-inventory.json> <new-inventory.json> <new-directory>");
     println!(
-        "       aevotum vault keygen <chain> <genesis> <subject> <spend|recovery> <epoch> <participant> <suite> <new-keypack>"
+        "       aevotum vault keygen <chain> <genesis> <subject> <spend|recovery|agreement> <epoch> <participant> <suite> <new-keypack>"
     );
     println!(
         "       aevotum evidence report <bundle> <trusted-genesis-hex> <count:height:execution-digest>"

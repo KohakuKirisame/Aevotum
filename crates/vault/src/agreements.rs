@@ -124,17 +124,43 @@ pub fn review(request: &Reviewed<'_>, documents: &Opening) -> Result<String> {
         return Err(Error::ReviewMismatch);
     }
     let mut text = format!(
-        "Agreement {} · round {}\nApplication {}\nProposal {}\nPrevious {}\nDocument {}\nValid heights {}–{}\n",
+        "Round {} · valid heights {}–{} · exact fee {}\n",
+        i.round, i.valid_from, i.expires, i.exact_fee
+    );
+    for f in &documents.files {
+        use sha3::{Digest as Hash, Sha3_384};
+        writeln!(
+            text,
+            "\n{} · {} · {} bytes",
+            f.name,
+            f.media_type,
+            f.data.len()
+        )
+        .unwrap();
+        if f.media_type.starts_with("text/")
+            && f.data.len() <= 4096
+            && let Ok(s) = std::str::from_utf8(&f.data)
+        {
+            writeln!(text, "Document text (quoted): {s:?}").unwrap();
+        }
+        writeln!(
+            text,
+            "File SHA3-384 {}",
+            crate::request::hex(&Sha3_384::digest(&f.data))
+        )
+        .unwrap();
+    }
+    writeln!(
+        text,
+        "\nAgreement {}\nApplication {}\nProposal {}\nPrevious {}\nCommitment {}",
         crate::request::hex(&i.agreement_id),
-        i.round,
         crate::request::hex(&i.namespace),
         i.id().map_err(|_| Error::Intent)?,
         i.previous
             .map_or_else(|| "first round".into(), |d| d.to_string()),
-        i.commitment,
-        i.valid_from,
-        i.expires
-    );
+        i.commitment
+    )
+    .unwrap();
     for p in &i.parties {
         writeln!(
             text,
@@ -153,24 +179,6 @@ pub fn review(request: &Reviewed<'_>, documents: &Opening) -> Result<String> {
         i.payer.subject_id, i.exact_fee, i.payer.sequence
     )
     .unwrap();
-    for f in &documents.files {
-        use sha3::{Digest as Hash, Sha3_384};
-        writeln!(
-            text,
-            "{} · {} · {} bytes · {}",
-            f.name,
-            f.media_type,
-            f.data.len(),
-            crate::request::hex(&Sha3_384::digest(&f.data))
-        )
-        .unwrap();
-        if f.media_type.starts_with("text/")
-            && f.data.len() <= 4096
-            && let Ok(s) = std::str::from_utf8(&f.data)
-        {
-            writeln!(text, "Document text (quoted): {s:?}").unwrap();
-        }
-    }
     Ok(text)
 }
 pub fn sign(
@@ -191,7 +199,7 @@ pub fn sign(
     let state = request.history().state();
     let binding = keys.first().ok_or(Error::Member)?.binding();
     let genesis = if capacity == Capacity::Party {
-        state.root()
+        app::key_scope(state.ledger().chain().genesis_digest, state.namespace())
     } else {
         state.ledger().chain().genesis_digest
     };
@@ -292,7 +300,7 @@ pub fn opening_approval<'a>(
             endpoint.height,
             endpoint.execution_digest,
         ) != (g.base_events, g.base_height, g.base_end)
-        || b.genesis != root
+        || b.genesis != app::key_scope(g.base_genesis, g.namespace)
         || b.chain_id != base.state().chain().chain_id
         || b.role != AuthorityPurpose::AgreementSign
     {
@@ -356,7 +364,7 @@ pub fn rotation_approval<'a>(
                 .policy(subject, AuthorityPurpose::AgreementSign)
                 .map_err(|_| Error::Member)?,
             r.current.auth_epoch,
-            r.root,
+            app::key_scope(state.ledger().chain().genesis_digest, state.namespace()),
             app::ROTATE_CONTEXT,
         ),
         RotationRole::Recovery => (
@@ -370,7 +378,7 @@ pub fn rotation_approval<'a>(
         RotationRole::NewKey => (
             &r.next,
             r.current.auth_epoch.checked_add(1).ok_or(Error::Limit)?,
-            r.root,
+            app::key_scope(state.ledger().chain().genesis_digest, state.namespace()),
             app::POP_CONTEXT,
         ),
     };
@@ -415,6 +423,33 @@ pub fn rotation_approval<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn generation_scope_precedes_enrollment_and_separates_applications() {
+        let base = Digest::from_bytes([32; 48]);
+        let namespace = [8; 32];
+        let scope = app::key_scope(base, namespace);
+        assert_ne!(scope, app::key_scope(base, [9; 32]));
+        assert_ne!(
+            scope,
+            app::key_scope(Digest::from_bytes([31; 48]), namespace)
+        );
+        let binding = crate::keystore::Binding {
+            chain_id: [1; 32],
+            genesis: scope,
+            subject: SubjectId::from_bytes([3; 48]),
+            role: AuthorityPurpose::AgreementSign,
+            epoch: 0,
+            participant: [4; 32],
+        };
+        let generated = BoundKey::generate(binding, Suite::MlDsa65).unwrap();
+        let data = generated.seal(b"public-test-password").unwrap();
+        let restored = crate::keystore::LockedKey::parse(&data)
+            .unwrap()
+            .unlock(b"public-test-password")
+            .unwrap();
+        assert_eq!(generated.id(), restored.id());
+        assert_eq!(binding, restored.binding());
+    }
     #[test]
     fn private_delivery_checks_cost_before_unlock_and_authenticates_all_bytes() {
         let open = Opening {

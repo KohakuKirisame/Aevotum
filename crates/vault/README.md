@@ -24,7 +24,7 @@ one host.
 ## Generate, back up and restore a key
 
 ```text
-aevotum vault keygen <chain-id> <genesis> <subject> <spend|recovery> <epoch> <participant> <suite> <new-key.avkey>
+aevotum vault keygen <chain-id> <genesis> <subject> <spend|recovery|agreement> <epoch> <participant> <suite> <new-key.avkey>
 aevotum vault public <key.avkey> <new-public-key.bin>
 aevotum vault backup <key.avkey> <new-backup.avkey>
 aevotum vault import <backup.avkey> <new-restored-key.avkey>

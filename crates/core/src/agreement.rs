@@ -27,6 +27,14 @@ pub fn tagged_digest(tag: &[u8], data: &[u8]) -> Digest {
     Digest::from_bytes(h.finalize().into())
 }
 
+/// A key can be generated before its public key enters the independently trusted roster.
+pub fn key_scope(base_genesis: Digest, namespace: [u8; 32]) -> Digest {
+    let mut binding = [0u8; 80];
+    binding[..48].copy_from_slice(base_genesis.as_bytes());
+    binding[48..].copy_from_slice(&namespace);
+    tagged_digest(b"AEVOTUM/AGREEMENT_KEY_SCOPE/v1", &binding)
+}
+
 pub fn frame(tag: &[u8], parts: &[&[u8]], limit: usize) -> Result<Vec<u8>, Error> {
     let count = u32::try_from(parts.len()).map_err(|_| Error::ResourceLimit)?;
     let size = parts

@@ -73,7 +73,7 @@ def verify(paths, fixture, cli):
             "wrong_document_password_rejected":True,"incomplete_agreement_rejected":True,"early_completion_rejected":True,
             "pending":states["pending"],"complete":states["complete"],"real_file_dialogs":True,"masked_inputs":True}
 
-def webview(fixture, out, cli, driver, run):
+def webview(fixture, out, cli, driver, run, capture=False):
     """Run the same React controls and Rust handlers with a scripted native-picker port."""
     import sys
     out.mkdir()
@@ -81,6 +81,7 @@ def webview(fixture, out, cli, driver, run):
     outputs=plan(fixture,out,lambda action,value="":steps.append([action,str(value)]))
     (out/"plan.json").write_text(json.dumps(steps),encoding="utf-8")
     command=[driver,out]
+    if capture: command.append("--capture")
     if sys.platform=="darwin":
         command=["/usr/bin/sandbox-exec","-p",'(version 1)(allow default)(deny network-outbound (remote ip "*:*"))',*command]
     run(command,timeout=240)
