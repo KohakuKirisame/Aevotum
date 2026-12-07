@@ -203,7 +203,7 @@ impl RecordReport {
             write!(parties,r#"{{"role":"{}","subject":"{}","signing_epoch":"{}","current_epoch":"{}","action_nonce":"{}","policy_digest":"{}"}}"#,p.role,p.authority.subject_id,p.authority.auth_epoch,self.current_epochs[i],p.authority.sequence,p.authority.policy_digest).unwrap();
         }
         format!(
-            r#"{{"profile":"agreement-replay-v1","outcome":"{}","document":"{}","document_commitment":"{}","signatures":"passed","historical_authority":"passed","local_inclusion":"passed","round":"{}","latest_round":"{}","record":"{}","event_index":"{}","confirmed_height":"{}","as_of_height":"{}","trusted_genesis":"{}","expected_endpoint":"{}","parties":[{}],"freshness":"unknown","distributed_finality":"not_applicable","civil_identity":"not_evaluated","trusted_wall_time":"not_evaluated"}}"#,
+            r#"{{"profile":"agreement-replay-v1","outcome":"{}","document":"{}","document_commitment":"{}","signatures":"passed","historical_authority":"passed","local_inclusion":"passed","round":"{}","latest_round":"{}","record":"{}","event_index":"{}","confirmed_height":"{}","as_of_height":"{}","trusted_genesis":"{}","expected_endpoint":"{}","parties":[{}],"freshness":"unknown","distributed_finality":"not_applicable","civil_identity":"not_evaluated","representative_mandate":"not_evaluated","legal_effect":"not_evaluated","trusted_wall_time":"not_evaluated"}}"#,
             if self.document == "matched" {
                 "verified"
             } else if self.document == "missing" {

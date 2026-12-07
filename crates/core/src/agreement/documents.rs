@@ -106,3 +106,61 @@ impl Opening {
         Ok(result)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn file(name: &str, bytes: &[u8]) -> Document {
+        Document {
+            name: name.into(),
+            media_type: "text/plain".into(),
+            data: bytes.to_vec(),
+        }
+    }
+    #[test]
+    fn exact_bytes_names_order_and_blind_bind_the_opening() {
+        let mut open = Opening {
+            blind: [17; 32],
+            files: vec![file("terms.txt", b"a\n"), file("annex.txt", b"b")],
+        };
+        let expected = open.commitment().unwrap();
+        assert_eq!(
+            Opening::decode(&open.encode().unwrap())
+                .unwrap()
+                .commitment()
+                .unwrap(),
+            expected
+        );
+        open.files.swap(0, 1);
+        assert_ne!(open.commitment().unwrap(), expected);
+        open.files.swap(0, 1);
+        open.files[0].name = "annex.txt".into();
+        assert_eq!(open.commitment(), Err(Error::MalformedEncoding));
+        open.files[0].name = "../terms".into();
+        assert_eq!(open.commitment(), Err(Error::MalformedEncoding));
+        open.files[0].name = "terms.txt".into();
+        open.blind[0] ^= 1;
+        assert_ne!(open.commitment().unwrap(), expected);
+        open.blind[0] ^= 1;
+        open.files[0].data.push(0);
+        assert_ne!(open.commitment().unwrap(), expected);
+    }
+    #[test]
+    fn file_frames_reject_truncation_trailing_bytes_and_forged_lengths() {
+        let input = frame(b"demo", &[b"one", b"two"], 32).unwrap();
+        assert_eq!(unframe(b"demo", &input, 32, 2).unwrap(), [b"one", b"two"]);
+        for n in 0..input.len() {
+            assert!(unframe(b"demo", &input[..n], 32, 2).is_err());
+        }
+        let mut trailing = input.clone();
+        trailing.push(0);
+        assert_eq!(
+            unframe(b"demo", &trailing, 32, 2),
+            Err(Error::NoncanonicalEncoding)
+        );
+        let mut huge = input.clone();
+        huge[4..8].copy_from_slice(&u32::MAX.to_be_bytes());
+        assert_eq!(unframe(b"demo", &huge, 32, 2), Err(Error::ResourceLimit));
+        assert_eq!(unframe(b"other", &input, 32, 2), Err(Error::WrongDomain));
+    }
+}

@@ -99,7 +99,7 @@ def terminal_command(args, cwd, exchanges, *, expected=0, expected_error=None):
         if expected_error and expected_error.encode() not in transcript:
             raise RuntimeError("Unexpected terminal rejection code")
         return {"pid": pid, "exit": code, "hidden_prompts_checked": hidden, "echo_restored": True,
-                "approval_entries": sum(prompt in (CONFIRM, PROVE) for prompt, _, _ in exchanges),
+                "approval_entries": sum(prompt in (CONFIRM, PROVE) or prompt.startswith(b"Type SIGN ") for prompt, _, _ in exchanges),
                 "wall_seconds": time.monotonic() - start}
     finally:
         if not reaped:

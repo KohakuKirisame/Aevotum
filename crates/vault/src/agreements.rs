@@ -238,3 +238,212 @@ pub fn sign(
         .response(id, capacity, &votes)
         .map_err(|_| Error::Proofs)
 }
+
+/// Human-reviewed component for establishing or replacing an existing agreement signing policy.
+pub struct PolicyApproval<'a> {
+    key: &'a BoundKey,
+    message: Vec<u8>,
+    domain: &'static [u8],
+    description: String,
+}
+impl PolicyApproval<'_> {
+    pub fn description(&self) -> &str {
+        &self.description
+    }
+    pub fn phrase(&self) -> String {
+        format!("SIGN {}", app::tagged_digest(self.domain, &self.message))
+    }
+    pub fn confirm(self, answer: &str) -> Result<Witness> {
+        if self.phrase() != answer {
+            return Err(Error::Confirmation);
+        }
+        Ok(Witness {
+            role: self.key.binding().role,
+            participant_id: self.key.binding().participant,
+            suite: self.key.suite(),
+            key_id: self.key.id(),
+            signature: self.key.sign_agreement(&self.message, self.domain)?,
+        })
+    }
+}
+fn registered_component<'a>(p: &'a Policy, key: &BoundKey) -> Result<&'a KeyRequirement> {
+    p.participants
+        .iter()
+        .find(|m| m.participant_id == key.binding().participant)
+        .and_then(|m| {
+            m.all_of.iter().find(|k| {
+                k.suite == key.suite() && k.key_id == key.id() && k.public_key == key.public_key()
+            })
+        })
+        .ok_or(Error::KeyMismatch)
+}
+pub fn opening_approval<'a>(
+    g: &app::Genesis,
+    root: Digest,
+    base: &aevotum_sdk::evidence::VerifiedEvidence,
+    key: &'a BoundKey,
+) -> Result<PolicyApproval<'a>> {
+    let b = key.binding();
+    let endpoint = base.endpoint();
+    if g.anchor().map_err(|_| Error::Format)? != root
+        || base.state().chain().genesis_digest != g.base_genesis
+        || (
+            endpoint.event_count,
+            endpoint.height,
+            endpoint.execution_digest,
+        ) != (g.base_events, g.base_height, g.base_end)
+        || b.genesis != root
+        || b.chain_id != base.state().chain().chain_id
+        || b.role != AuthorityPurpose::AgreementSign
+    {
+        return Err(Error::KeyMismatch);
+    }
+    let account = base.state().account(b.subject).ok_or(Error::KeyMismatch)?;
+    if account.authority.auth_epoch != b.epoch
+        || account.authority.status != aevotum_sdk::policy::AuthorityStatus::Active
+    {
+        return Err(Error::KeyMismatch);
+    }
+    let p = &g
+        .authorities
+        .iter()
+        .find(|(id, _)| *id == b.subject)
+        .ok_or(Error::Member)?
+        .1;
+    let digest = policy_digest(p).map_err(|_| Error::Proofs)?;
+    let message = app::proof_message(
+        root,
+        root,
+        b.subject,
+        digest,
+        b.participant,
+        registered_component(p, key)?,
+    )
+    .map_err(|_| Error::Proofs)?;
+    Ok(PolicyApproval {
+        key,
+        message,
+        domain: app::POP_CONTEXT,
+        description: format!(
+            "AGREEMENT_KEY_POP · initial registration\nRoot {root}\nSubject {} · epoch {}\nPolicy {digest} · key {}",
+            b.subject,
+            b.epoch,
+            key.id()
+        ),
+    })
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum RotationRole {
+    Current,
+    Recovery,
+    NewKey,
+}
+pub fn rotation_approval<'a>(
+    history: &app::History<'_>,
+    r: &app::Rotation,
+    role: RotationRole,
+    key: &'a BoundKey,
+) -> Result<PolicyApproval<'a>> {
+    let state = history.state();
+    state
+        .review_rotation(r)
+        .map_err(|_| Error::ReviewMismatch)?;
+    let subject = r.current.subject_id;
+    let b = key.binding();
+    let (p, epoch, genesis, domain) = match role {
+        RotationRole::Current => (
+            state
+                .policy(subject, AuthorityPurpose::AgreementSign)
+                .map_err(|_| Error::Member)?,
+            r.current.auth_epoch,
+            r.root,
+            app::ROTATE_CONTEXT,
+        ),
+        RotationRole::Recovery => (
+            state
+                .policy(subject, AuthorityPurpose::Recovery)
+                .map_err(|_| Error::Member)?,
+            r.recovery.auth_epoch,
+            state.ledger().chain().genesis_digest,
+            app::RECOVERY_CONTEXT,
+        ),
+        RotationRole::NewKey => (
+            &r.next,
+            r.current.auth_epoch.checked_add(1).ok_or(Error::Limit)?,
+            r.root,
+            app::POP_CONTEXT,
+        ),
+    };
+    if b.subject != subject
+        || b.epoch != epoch
+        || b.genesis != genesis
+        || b.role != p.purpose
+        || b.chain_id != state.ledger().chain().chain_id
+    {
+        return Err(Error::KeyMismatch);
+    }
+    let component = registered_component(p, key)?;
+    let target = policy_digest(&r.next).map_err(|_| Error::Format)?;
+    let message = if role == RotationRole::NewKey {
+        app::proof_message(
+            r.root,
+            r.id().map_err(|_| Error::Format)?,
+            subject,
+            target,
+            b.participant,
+            component,
+        )
+    } else {
+        r.encode()
+    }
+    .map_err(|_| Error::Format)?;
+    Ok(PolicyApproval {
+        key,
+        message,
+        domain,
+        description: format!(
+            "{}\nSubject {subject} · current epoch {}\nOld policy {} · approved target {target}\nValidity {}–{}",
+            std::str::from_utf8(domain).map_err(|_| Error::Format)?,
+            r.current.auth_epoch,
+            r.current.policy_digest,
+            r.valid_from,
+            r.expires
+        ),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn private_delivery_checks_cost_before_unlock_and_authenticates_all_bytes() {
+        let open = Opening {
+            blind: [7; 32],
+            files: vec![app::Document {
+                name: "terms.txt".into(),
+                media_type: "text/plain".into(),
+                data: b"private sample terms".to_vec(),
+            }],
+        };
+        let password = b"public test password";
+        let encrypted = seal(&open, password).unwrap();
+        assert!(!encrypted.windows(20).any(|s| s == b"private sample terms"));
+        assert_ne!(encrypted, seal(&open, password).unwrap());
+        assert_eq!(
+            unseal(&encrypted, password)
+                .unwrap()
+                .opening()
+                .commitment()
+                .unwrap(),
+            open.commitment().unwrap()
+        );
+        let mut bad = encrypted.clone();
+        bad[MAGIC.len() + 3..MAGIC.len() + 7].copy_from_slice(&u32::MAX.to_be_bytes());
+        assert_eq!(unseal(&bad, b"").err(), Some(Error::KdfLimit));
+        let mut bad = encrypted.clone();
+        bad[MAGIC.len() + 15] ^= 1;
+        assert_eq!(unseal(&bad, password).err(), Some(Error::Unlock));
+        assert_eq!(unseal(&encrypted, b"wrong").err(), Some(Error::Unlock));
+        assert!(unseal(&encrypted[..encrypted.len() - 1], password).is_err());
+    }
+}

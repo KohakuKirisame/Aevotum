@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 45
     env:
       CARGO_INCREMENTAL: "0"
+      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
@@ -51,3 +52,15 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 30
+      - name: Preserve native diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: desktop-diagnostics-${{ matrix.target }}
+          path: |
+            .local/native/custody-webview/webview.json
+            .local/native/component-tests.tap
+            .local/native/rust-command-tests.log
+            .local/native/first-run/driver-progress.txt
+          include-hidden-files: true
+          if-no-files-found: warn

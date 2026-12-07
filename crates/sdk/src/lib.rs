@@ -9,7 +9,7 @@
 //!
 //! - `verify` (default): signatures, authorization and local transitions and offline evidence.
 //! - `signing`: real signature providers and caller-supplied entropy, without Vault storage.
-//! - `agreements`: an agreement namespace; also enables `verify`.
+//! - `agreements`: two-party agreement authorization, local registration and historical verification; also enables `verify`.
 //! - `cnsa2`: ML-DSA-87 verification, ML-KEM-1024 and SHA-384 for applications.
 //!   Add `signing` to create ML-DSA-87 signatures.
 //! - `client`: checkpoint commitments and a host-supplied external anchor transport.

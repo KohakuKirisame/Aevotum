@@ -68,7 +68,7 @@ fn main() -> ExitCode {
             );
             println!("Stage: {}", aevotum_sdk::IMPLEMENTATION_STAGE);
             println!(
-                "Implemented: canonical encoding, domain-separated IDs, real signatures, authorization, budgeted local execution, offline evidence, security inventory and offline Vault signing with encrypted backups."
+                "Implemented: canonical encoding, domain-separated IDs, real signatures, authorization, budgeted local execution, offline evidence, security inventory and offline Vault signing with encrypted backups, and two-party agreement replay."
             );
             println!(
                 "Integrated recovery demo: python3 scripts/demo_recovery.py --output .local/integrated-recovery. Execution profile: local."
@@ -97,6 +97,9 @@ fn main() -> ExitCode {
 }
 
 fn print_help() {
+    println!(
+        "       aevotum agreement --help    Two-party offline signing, registration and replay"
+    );
     println!("Aevotum CLI (research preview)");
     println!("Usage: aevotum [status | intent inspect <file.cbor> | --version | --help]");
     println!(

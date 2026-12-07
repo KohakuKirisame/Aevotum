@@ -49,7 +49,22 @@ def main():
     run("fixture_build",[cargo,"build","--release","--locked","-p","aevotum-vault","--features","agreements","--example","agreement_demo"])
     demo=release/"examples"/("agreement_demo"+ext);cli=release/("aevotum"+ext)
     folder=out/"inputs";run("prepare",[demo,"prepare",folder]);restrict_test_keys(folder)
+    # Broader file permissions must fail before decryption on each native OS.
+    loose=folder/"loose.avkey";shutil.copyfile(folder/"party-a-0.avkey",loose)
+    if os.name=="nt":
+        command="[System.IO.File]::GetAccessControl($env:AEVOTUM_FIXTURE_FILE)"
+        rule=("$a="+command+"; $sid=[System.Security.Principal.SecurityIdentifier]::new('S-1-1-0'); "
+              "$a.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new($sid,'Read','Allow')); "
+              "[System.IO.File]::SetAccessControl($env:AEVOTUM_FIXTURE_FILE,$a)")
+        subprocess.run([Path(os.environ["SystemRoot"])/"System32/WindowsPowerShell/v1.0/powershell.exe","-NoProfile","-NonInteractive","-Command","$ErrorActionPreference='Stop'; "+rule],
+                       env={**env,"AEVOTUM_FIXTURE_FILE":str(loose)},check=True)
+    else:loose.chmod(0o644)
+    denied=subprocess.run([demo,"key-access",loose],capture_output=True)
+    if not denied.returncode or b"Permissions" not in denied.stderr:raise ValueError("Loose private key access was not rejected")
+    loose.unlink()
     checkpoint=read(folder/"agreement-checkpoint.json");trust=[checkpoint["trusted_genesis"],checkpoint["expected_endpoint"]]
+    produced=json.loads(run("initialize_from_offline_proofs",[cli,"agreement","initialize",folder/"opening.aggen",trust[0],folder/"base.evidence",folder/"enrolled.agledger",*sorted(folder.glob("enroll-*.agproof"))],capture_output=True))
+    if (produced["trusted_genesis"],produced["expected_endpoint"])!=tuple(trust):raise ValueError("Enrollment checkpoint mismatch")
     signatures=[];tty_approvals=[]
     subjects=read(folder/"subjects.json")
     for role,keys in (("a",["party-a-0","party-a-1"]),("b",["party-b-0"]),("sponsor",["sponsor-0"])):
@@ -73,6 +88,10 @@ def main():
     origin=json.loads(run("register",[cli,"agreement","register",folder/"round-1.agreq",*trust,first,*signatures],capture_output=True))
     (folder/"confirmed-checkpoint.json").write_text(json.dumps(origin,indent=2)+"\n")
     run("historical_controls",[demo,"finish",folder,first,origin["trusted_genesis"],origin["expected_endpoint"]])
+    rotated=json.loads(run("rotated_from_offline_votes",[cli,"agreement","rotate",first,origin["trusted_genesis"],origin["expected_endpoint"],folder/"rotate.agrot",folder/"rotated-by-cli.agledger",*sorted(folder.glob("rotate-*.agvote"))],capture_output=True))
+    if (rotated["expected_endpoint"]!=read(folder/"rotated-checkpoint.json")["expected_endpoint"] or
+            (folder/"rotated-by-cli.agledger").read_bytes()!=(folder/"rotated.agledger").read_bytes()):
+        raise ValueError("Fresh rotation registration differs")
     e5=read(folder/"e5.json");end=read(folder/"final-checkpoint.json")
     with tempfile.TemporaryDirectory(prefix="aevotum-agreement-consumer-") as tmp:
         consumer=Path(tmp).resolve()
@@ -86,7 +105,7 @@ def main():
         graph=run("external_graph",[cargo,"tree","--locked","-e","normal,features"],cwd=consumer,capture_output=True).decode()
         if any(s in graph for s in ('aevotum-sdk feature "signing"','aevotum-node v','aevotum-vault v','aevotum-cli v','tokio v','reqwest v')):
             raise ValueError("Unexpected offline SDK dependency")
-        (out/"external-features.txt").write_text(graph)
+        (out/"external-features.txt").write_text(graph,encoding="utf-8")
         binary=consumer/"target/release"/("agreement-recipient"+ext)
         for label,n in (("original",1),("revision",2)):
             opening=run("synthetic_opening_"+label,[demo,"disclose-synthetic",str(n)],capture_output=True)
@@ -99,7 +118,7 @@ def main():
             if n==1:
                 different=subprocess.run(cmd,cwd=consumer,input=run("different_opening",[demo,"disclose-synthetic","2"],capture_output=True),capture_output=True)
                 if different.returncode!=1 or json.loads(different.stdout)["document"]!="mismatch":raise ValueError("Changed document accepted")
-    result={"passed":True,"profile":e5["profile"],"synthetic_member_processes":3,"terminal_approvals":tty_approvals,"external_recipient":True,
+    result={"passed":True,"profile":e5["profile"],"synthetic_member_processes":3,"terminal_approvals":tty_approvals,"external_recipient":True,"key_permissions_rejected":True,
             "original":read(folder/"original-report.json"),"revision":read(folder/"revision-report.json"),"e5":e5,
             "cargo_lock_sha256":hashlib.sha256((ROOT/"Cargo.lock").read_bytes()).hexdigest(),"timings_seconds":timings,"seconds":time.monotonic()-start}
     (out/"verification.json").write_text(json.dumps(result,indent=2)+"\n")

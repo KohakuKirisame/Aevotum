@@ -439,6 +439,26 @@ impl State {
         require(i.exact_fee == RECORD_FEE, "accounting", "FEE_MISMATCH")?;
         Ok(())
     }
+    pub fn review_rotation(&self, intent: &Rotation) -> Result<()> {
+        intent.encode()?;
+        validate_policy(&intent.next, AuthorityPurpose::AgreementSign)?;
+        require(intent.root == self.root, "context", "WRONG_APPLICATION")?;
+        self.window(intent.valid_from, intent.expires)?;
+        self.check_ref(&intent.current)?;
+        self.check_ref(&intent.recovery)?;
+        let mut old = Vec::new();
+        for id in self.business.keys() {
+            for role in [
+                AuthorityPurpose::Spend,
+                AuthorityPurpose::Recovery,
+                AuthorityPurpose::AgreementSign,
+            ] {
+                old.push(self.policy(*id, role)?);
+            }
+        }
+        disjoint(&intent.next, &old)?;
+        Ok(())
+    }
     pub fn apply(&self, event: &Event) -> Result<Self> {
         require(self.count < MAX_EVENTS as u64, "limits", "EVENT_LIMIT")?;
         let bytes = event.encode()?;
@@ -513,22 +533,8 @@ impl State {
                 proofs,
             } => {
                 let msg = intent.encode()?;
-                require(intent.root == self.root, "context", "WRONG_APPLICATION")?;
-                self.window(intent.valid_from, intent.expires)?;
-                self.check_ref(&intent.current)?;
-                self.check_ref(&intent.recovery)?;
+                self.review_rotation(intent)?;
                 let subject = intent.current.subject_id;
-                let mut old = Vec::new();
-                for id in self.business.keys() {
-                    for role in [
-                        AuthorityPurpose::Spend,
-                        AuthorityPurpose::Recovery,
-                        AuthorityPurpose::AgreementSign,
-                    ] {
-                        old.push(self.policy(*id, role)?);
-                    }
-                }
-                disjoint(&intent.next, &old)?;
                 check_votes(
                     self.policy(subject, AuthorityPurpose::AgreementSign)?,
                     current,

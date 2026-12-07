@@ -109,3 +109,7 @@ their deployment.
 Vault uses `aevotum-sdk` with `verify` and `signing`. Encryption, terminal access
 and secret storage are application dependencies. The offline verification SDK
 can verify the resulting local evidence on its own.
+
+## Two-party agreements
+
+The `agreements` feature supports encrypted document delivery, reviewed business signatures, fee sponsorship, policy enrollment and rotation approvals. The local custody adapter checks the subject, purpose, epoch, participant and public key for every selected component. [Agreement workflow](../sdk/AGREEMENTS.md) · [Desktop signing and recovery](../../apps/vault-desktop/README.md#sign-and-recover-offline)

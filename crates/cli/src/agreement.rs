@@ -7,7 +7,7 @@ use aevotum_vault::{
 };
 use std::path::Path;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-const USAGE: &str = "agreement history HISTORY ANCHOR END | verify HISTORY ANCHOR END RECORD [PRIVATE.agdoc] | seal OUT.agdoc NAME MIME FILE [...] | propose HISTORY ANCHOR END ID ROLE SUBJECT ROLE SUBJECT PAYER EXPIRY PRIVATE OUT.agreq | review REQUEST ANCHOR END PRIVATE | sign REQUEST ANCHOR END PRIVATE party|sponsor SUBJECT OUT.agsig KEY [KEY] | register REQUEST ANCHOR END OUT.agledger RESPONSE [...]";
+const USAGE: &str = "agreement history HISTORY ANCHOR END | verify HISTORY ANCHOR END RECORD [PRIVATE.agdoc] | seal OUT.agdoc NAME MIME FILE [...] | propose HISTORY ANCHOR END ID ROLE SUBJECT ROLE SUBJECT PAYER EXPIRY PRIVATE OUT.agreq | review REQUEST ANCHOR END PRIVATE | sign REQUEST ANCHOR END PRIVATE party|sponsor SUBJECT OUT.agsig KEY [KEY] | register REQUEST ANCHOR END OUT.agledger RESPONSE [...] | enroll-proof CONFIG ANCHOR BASE KEY OUT | initialize CONFIG ANCHOR BASE OUT PROOF [...] | rotate-vote HISTORY ANCHOR END ROTATION old|cold|new KEY OUT | rotate HISTORY ANCHOR END ROTATION OUT VOTE [...]";
 fn read(p: &str, cap: usize) -> Result<Vec<u8>> {
     Ok(read_agreement_file(Path::new(p), cap)?)
 }
@@ -43,10 +43,144 @@ fn print_trust(trust: app::Trust) {
         trust.genesis, trust.endpoint
     );
 }
+fn read_votes(paths: &[&str]) -> Result<Vec<Witness>> {
+    let mut remaining = MAX_OPERATION_BYTES;
+    let mut result = vec![];
+    for path in paths {
+        let data = read(path, remaining)?;
+        remaining -= data.len();
+        let votes = app::decode_votes(&data)?;
+        if result.len() + votes.len() > MAX_WITNESSES {
+            return Err("RESOURCE_LIMIT".into());
+        }
+        result.extend(votes);
+    }
+    Ok(result)
+}
 pub fn run(args: &[String]) -> Result<()> {
     let args: Vec<_> = args.iter().map(String::as_str).collect();
     match args.as_slice() {
         ["--help"] | ["-h"] => println!("{USAGE}"),
+        ["enroll-proof", config, anchor, base, key, out] => {
+            let g = app::Genesis::decode(&read(config, MAX_INTENT_BYTES)?)?;
+            let pin = Digest::from_bytes(hex(anchor)?);
+            if g.anchor()? != pin {
+                return Err("WRONG_GENESIS".into());
+            }
+            let ctx = aevotum_sdk::evidence::VerificationContext {
+                trusted_genesis: g.base_genesis,
+                expected_endpoint: aevotum_sdk::evidence::ExpectedEndpoint {
+                    event_count: g.base_events,
+                    height: g.base_height,
+                    execution_digest: g.base_end,
+                },
+            };
+            let state = aevotum_sdk::evidence::verify(
+                &read(base, aevotum_sdk::evidence::MAX_BUNDLE_BYTES)?,
+                ctx,
+            )?;
+            let mut tty = Terminal::open()?;
+            let data = read_keyfile(Path::new(key))?;
+            let key = LockedKey::parse(&data)?.unlock(&tty.password("Key password: ")?)?;
+            let approval = vault::opening_approval(&g, pin, &state, &key)?;
+            tty.display(approval.description())?;
+            let answer = tty.approval(&format!("\nType {} to approve: ", approval.phrase()))?;
+            write(out, &app::encode_votes(&[approval.confirm(&answer)?])?)?;
+        }
+        ["initialize", config, anchor, base, out, votes @ ..]
+            if !votes.is_empty() && votes.len() <= MAX_WITNESSES =>
+        {
+            let g = app::Genesis::decode(&read(config, MAX_INTENT_BYTES)?)?;
+            if g.anchor()? != Digest::from_bytes(hex(anchor)?) {
+                return Err("WRONG_GENESIS".into());
+            }
+            let mut grant = [Vec::new(), Vec::new()];
+            for w in read_votes(votes)? {
+                let idx = g
+                    .authorities
+                    .iter()
+                    .position(|(_, p)| {
+                        p.participants
+                            .iter()
+                            .flat_map(|m| &m.all_of)
+                            .any(|k| k.key_id == w.key_id)
+                    })
+                    .ok_or("UNKNOWN_MEMBER")?;
+                grant[idx].push(w);
+            }
+            for group in &mut grant {
+                group.sort_by_key(Witness::sort_key);
+            }
+            let (data, trust) = app::opening(
+                &g,
+                &read(base, aevotum_sdk::evidence::MAX_BUNDLE_BYTES)?,
+                &grant,
+            )?;
+            write(out, &data)?;
+            print_trust(trust);
+        }
+        [
+            "rotate-vote",
+            history,
+            anchor,
+            end,
+            rotation,
+            role,
+            key,
+            out,
+        ] => {
+            let data = read(history, app::MAX_HISTORY_BYTES)?;
+            let h = selected(&data, anchor, end)?;
+            let r = app::Rotation::decode(&read(rotation, MAX_INTENT_BYTES)?)?;
+            let role = match *role {
+                "old" => vault::RotationRole::Current,
+                "cold" => vault::RotationRole::Recovery,
+                "new" => vault::RotationRole::NewKey,
+                _ => return Err("INVALID_CAPACITY".into()),
+            };
+            let mut tty = Terminal::open()?;
+            let data = read_keyfile(Path::new(key))?;
+            let key = LockedKey::parse(&data)?.unlock(&tty.password("Key password: ")?)?;
+            let approval = vault::rotation_approval(&h, &r, role, &key)?;
+            tty.display(approval.description())?;
+            let answer = tty.approval(&format!("\nType {} to approve: ", approval.phrase()))?;
+            write(out, &app::encode_votes(&[approval.confirm(&answer)?])?)?;
+        }
+        ["rotate", history, anchor, end, rotation, out, votes @ ..]
+            if !votes.is_empty() && votes.len() <= MAX_WITNESSES =>
+        {
+            let data = read(history, app::MAX_HISTORY_BYTES)?;
+            let h = selected(&data, anchor, end)?;
+            let r = app::Rotation::decode(&read(rotation, MAX_INTENT_BYTES)?)?;
+            h.state().review_rotation(&r)?;
+            let (mut current, mut recovery, mut proofs) = (vec![], vec![], vec![]);
+            for w in read_votes(votes)? {
+                if w.role == AuthorityPurpose::Recovery {
+                    recovery.push(w);
+                } else if r
+                    .next
+                    .participants
+                    .iter()
+                    .flat_map(|m| &m.all_of)
+                    .any(|k| k.key_id == w.key_id)
+                {
+                    proofs.push(w);
+                } else {
+                    current.push(w);
+                }
+            }
+            for group in [&mut current, &mut recovery, &mut proofs] {
+                group.sort_by_key(Witness::sort_key);
+            }
+            let (data, trust) = h.append(&app::Event::Rotate {
+                intent: Box::new(r),
+                current,
+                recovery,
+                proofs,
+            })?;
+            write(out, &data)?;
+            print_trust(trust);
+        }
         ["history", p, anchor, end] => {
             let bytes = read(p, app::MAX_HISTORY_BYTES)?;
             let h = selected(&bytes, anchor, end)?;

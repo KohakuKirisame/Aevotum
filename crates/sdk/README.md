@@ -6,6 +6,8 @@ The lightweight Rust facade for Aevotum's shared authorization components. The c
 
 [SDK usage guide](https://aevotum.dev/sdk/) · [中文接入指南](https://aevotum.dev/zh/sdk/) · [crates.io](https://crates.io/crates/aevotum-sdk)
 
+The M3 source checkout adds agreement construction, fee sponsorship and historical record verification. Use the checkout's Rust package 0.1.0-preview.4 for this feature. The registry installation below refers to the published N0 and external-checkpoint release. [Two-party agreement API](AGREEMENTS.md)
+
 ## Add it to an application
 
 Add the exact preview version to your application manifest.
@@ -50,7 +52,7 @@ Construct a checkpoint from independently selected subject and trust fields. Pub
 | No default or optional features | `core` and SDK metadata | Canonical encoding and SHA3-384 IDs through `aevotum-core`; no network or storage runtime |
 | `verify` · default | `verify_signature`, `verify_intent_signature`, `CryptoError`, `policy`, `evidence` | Real signatures, authorization, registration and local ledger transitions; offline evidence replay against a trusted genesis and endpoint |
 | `signing` | `signing` | Key generation, seed import/export, deterministic and randomized signing; excludes Vault storage |
-| `agreements` | `agreements`, plus `verify` | Reserves the agreement API namespace |
+| `agreements` | `agreements`, plus `verify` | Two-party signing policies, document commitments, revision registration and historical evidence |
 | `client` | `client` | Checkpoint commitments and host-supplied anchor publication and lookup |
 | `cnsa2` | `cnsa2` | ML-DSA-87 verification, ML-KEM-1024 key establishment and SHA-384. Add `signing` for ML-DSA-87 signing. |
 

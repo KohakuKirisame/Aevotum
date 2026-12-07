@@ -63,3 +63,26 @@ fn checkpoint_schema_and_file_admission() {
         ));
     }
 }
+
+#[test]
+fn custody_writes_new_scoped_files_and_requires_a_current_review() {
+    use aevotum_vault_desktop::custody::{Custody, Slot, save_new};
+    let temp = tempfile::tempdir().unwrap();
+    let mut session = Custody::default();
+    assert!(matches!(
+        session.authorized_output("bogus", "SIGN"),
+        Err("REVIEW_REQUIRED")
+    ));
+    let rev = session.begin_slot(Slot::Key).unwrap();
+    session.reset().unwrap();
+    assert!(session.revision() > rev);
+    let p = temp.path().join("share.agsig");
+    save_new(&p, "agsig", b"first").unwrap();
+    assert_eq!(save_new(&p, "agsig", b"second"), Err("OUTPUT_EXISTS"));
+    assert_eq!(std::fs::read(&p).unwrap(), b"first");
+    assert_eq!(save_new(&p, "avkey", b"x"), Err("FILE_SCOPE"));
+    assert_eq!(
+        session.save_checkpoint(&temp.path().join("cp.json")),
+        Err("NO_CHECKPOINT")
+    );
+}

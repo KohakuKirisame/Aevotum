@@ -26,7 +26,7 @@ def static_checks():
         seen.add(package["name"])
         if not any((path / "src" / name).is_file() for name in ("lib.rs", "main.rs")):
             raise SystemExit(f"Missing crate source: {member}")
-    for relative in ("README.md", "CONTRIBUTING.md", "apps/vault-desktop/README.md", "crates/sdk/README.md", "crates/sdk-wasm/README.md", "packages/sdk-js/README.md", "crates/vault/README.md", "crates/evidence/tests/fixtures/reports/README.md", "assets/brand/README.md"):
+    for relative in ("README.md", "CONTRIBUTING.md", "apps/vault-desktop/README.md", "crates/sdk/README.md", "crates/sdk/AGREEMENTS.md", "crates/sdk-wasm/README.md", "packages/sdk-js/README.md", "crates/vault/README.md", "crates/evidence/tests/fixtures/reports/README.md", "assets/brand/README.md"):
         text = (ROOT / relative).read_text()
         if len(re.findall(r"^```", text, re.MULTILINE)) % 2:
             raise SystemExit(f"Unclosed code fence: {relative}")

@@ -4,4 +4,6 @@ import { Vault } from "./vault";
 import { Custody } from "./custody";
 import "./style.css";
 
-createRoot(document.getElementById("root")!).render(getCurrentWindow().label==="custody" ? <Custody/> : <Vault />);
+const custody = getCurrentWindow().label === "custody";
+if (custody) document.title = "Aevotum Vault · Signing and recovery";
+createRoot(document.getElementById("root")!).render(custody ? <Custody /> : <Vault />);

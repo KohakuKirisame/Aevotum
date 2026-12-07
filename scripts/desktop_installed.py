@@ -122,7 +122,12 @@ def exercise(application, fixture, out, cli):
                 "-File",
                 DRIVERS / "windows.ps1",
             ]
-        subprocess.run([*driver, str(child.pid), plan], check=True, timeout=1150)
+        log = out/"driver-progress.txt"
+        try:
+            with log.open("wb") as stream:
+                subprocess.run([*driver, str(child.pid), plan], check=True, timeout=1150,stdout=stream,stderr=subprocess.STDOUT)
+        finally:
+            print(log.read_text(encoding="utf-8",errors="replace")[-8000:],flush=True)
     finally:
         if child.poll() is None:
             child.terminate()

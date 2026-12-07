@@ -16,7 +16,7 @@
 ---
 
 > **Project stage · N0 Preview**  
-> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The local executor runs payments and frozen-target recovery with resource budgets, an in-memory Store and journals that a fresh process can replay. A local Python reference independently checks protocol semantics using shared signature providers. Offline evidence bundles require an explicit trusted genesis and expected endpoint. The Security Scanner inventories repository cryptography, exports CycloneDX CBOMs and compares policy observations. The Vault CLI backs up individual keys and exchanges reviewed signatures between offline members. Vault Desktop opens requests and verifies evidence on macOS ARM64 and Windows x86_64. The verify-only TypeScript SDK runs both signature families and replays local evidence in browser and Node.js workers. The external checkpoint interface binds an application subject and a local history to a 48-byte commitment. Wallets, Sigstore pipelines, AI model registries and chain clients can verify the same evidence. Desktop, CLI, native SDK and WebAssembly share VerificationReport v1. [SDK usage guide](https://aevotum.dev/sdk/) · [Language SDKs](packages/README.md) · [Rust SDK on crates.io](https://crates.io/crates/aevotum-sdk/0.1.0-preview.3) · [TypeScript download and browser demo](https://aevotum.dev/docs/#typescript) · [Package and upgrade guide](packages/sdk-js/README.md) · [WebAssembly guide](crates/sdk-wasm/README.md) · [Desktop guide](apps/vault-desktop/README.md) · [N0 Preview reports](#n0-preview-reports) · [Project website](https://aevotum.dev/)
+> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The local executor runs payments and frozen-target recovery with resource budgets, an in-memory Store and journals that a fresh process can replay. A local Python reference independently checks protocol semantics using shared signature providers. Offline evidence bundles require an explicit trusted genesis and expected endpoint. The Security Scanner inventories repository cryptography, exports CycloneDX CBOMs and compares policy observations. The Vault CLI backs up individual keys and exchanges reviewed signatures between offline members. Vault Desktop 0.4.0 signs reviewed payments and two-party agreements and completes frozen-target recovery on macOS ARM64 and Windows x86_64. The Rust agreement verifier uses the same account and threshold rules to verify earlier document rounds after a key change. The verify-only TypeScript SDK runs both signature families and replays local evidence in browser and Node.js workers. The external checkpoint interface binds an application subject and a local history to a 48-byte commitment. Wallets, Sigstore pipelines, AI model registries and chain clients can verify the same evidence. Desktop, CLI, native SDK and WebAssembly share VerificationReport v1. [Agreement guide](crates/sdk/AGREEMENTS.md) · [SDK usage guide](https://aevotum.dev/sdk/) · [Language SDKs](packages/README.md) · [Rust SDK on crates.io](https://crates.io/crates/aevotum-sdk/0.1.0-preview.3) · [TypeScript download and browser demo](https://aevotum.dev/docs/#typescript) · [Package and upgrade guide](packages/sdk-js/README.md) · [WebAssembly guide](crates/sdk-wasm/README.md) · [Desktop guide](apps/vault-desktop/README.md) · [N0 Preview reports](#n0-preview-reports) · [Project website](https://aevotum.dev/)
 
 ## The long game
 
@@ -94,9 +94,9 @@ One repository keeps the implementation coherent. Internal crates keep responsib
 
 ## Vault Desktop
 
-Vault Desktop 0.3.0 offers three read-only views. Review a proposed payment or recovery, verify an evidence bundle against an independent checkpoint, and follow account openings, payments, freezes and authority changes in order. A historical report gives the local height it covers. Each rejected operation retains its reason code. Only a verified checkpoint unlocks the timeline.
+Vault Desktop 0.4.0 combines three review views with a separate signing and recovery window. Review a proposed payment or recovery, verify an evidence bundle against an independent checkpoint, and follow account openings, payments, freezes and authority changes in order. A historical report gives the local height it covers. Each rejected operation retains its reason code. Only a verified checkpoint unlocks the timeline.
 
-Install the preview from the macOS ARM64 disk image or the Windows x86_64 current-user installer. The macOS application has an ad-hoc resource seal and has not been notarized. The Windows installer is unsigned and uses an existing Microsoft Edge WebView2 runtime. The workspace supports English, Simplified Chinese and Traditional Chinese with light, dark and system appearances. [macOS ARM64 DMG](https://github.com/KohakuKirisame/Aevotum/releases/download/vault-desktop-v0.3.0/Vault-Desktop-macOS-arm64.dmg) · [Windows x86_64 installer](https://github.com/KohakuKirisame/Aevotum/releases/download/vault-desktop-v0.3.0/Vault-Desktop-Windows-x86_64-setup.exe) · [SHA-256 checksums](https://github.com/KohakuKirisame/Aevotum/releases/download/vault-desktop-v0.3.0/SHA256SUMS.txt)
+Install the preview from the macOS ARM64 disk image or the Windows x86_64 current-user installer. The macOS application has an ad-hoc resource seal and has not been notarized. The Windows installer is unsigned and uses an existing Microsoft Edge WebView2 runtime. The workspace supports English, Simplified Chinese and Traditional Chinese with light, dark and system appearances. [macOS ARM64 DMG](https://github.com/KohakuKirisame/Aevotum/releases/download/vault-desktop-v0.4.0/Vault-Desktop-macOS-arm64.dmg) · [Windows x86_64 installer](https://github.com/KohakuKirisame/Aevotum/releases/download/vault-desktop-v0.4.0/Vault-Desktop-Windows-x86_64-setup.exe) · [SHA-256 checksums](https://github.com/KohakuKirisame/Aevotum/releases/download/vault-desktop-v0.4.0/SHA256SUMS.txt)
 
 The full regression installs the package in a fresh destination, opens real system file dialogs and compares accepted and rejected exports with the CLI. Run it in a clean GUI test account with Node.js 24.17.0, Python 3.11+ and the pinned Rust toolchain. On Windows use `python`.
 
@@ -105,6 +105,16 @@ python3 scripts/check_desktop.py --installed --output .local/desktop-check
 ```
 
 Component tests, Rust command tests, native WebView checks, installed-app results and license checks have separate evidence. [Desktop guide](apps/vault-desktop/README.md) · [Software and native CI](https://github.com/KohakuKirisame/Aevotum/actions/workflows/ci.yml)
+
+## Verify an earlier agreement after a key change
+
+Two subjects approve the same blinded document commitment. A separate payment authorization fixes the fee. An amendment points to the preceding confirmed record. The example registers both rounds, rotates a business policy with cold recovery consent, and independently replays the original record through the new endpoint.
+
+```sh
+python3 scripts/check_agreements.py --output .local/agreements
+```
+
+Open `inputs/original-report.json` in the output directory to compare the signing epoch with the current epoch. The source-checkout Rust API is available with `features = ["agreements"]`. [Signing and verification guide](crates/sdk/AGREEMENTS.md)
 
 ## Start building
 
@@ -178,7 +188,7 @@ features = ["verify", "client"]
 |---|---|
 | `verify` · default | Real signatures, authorization, local transitions and offline evidence. |
 | `signing` | Key generation and signing with caller-supplied entropy; no Vault storage. |
-| `agreements` | The agreement namespace; also enables `verify`. |
+| `agreements` | Two-party agreement construction, historical verification and atomic registration; also enables `verify`. |
 | `client` | Checkpoint commitments and a host-supplied log or chain receipt adapter. |
 | `cnsa2` | Application ML-DSA-87 verification, ML-KEM-1024 and SHA-384. Add `signing` for ML-DSA-87 key generation and signing. |
 

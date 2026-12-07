@@ -29,6 +29,13 @@ function run(argv) {
         }
         throw Error("Did not observe " + label);
     }
+    let inCustody=false;
+    function windows(){
+        const all=app.windows();
+        if (!inCustody) return all;
+        const chosen=all.filter(w => /Signing and recovery/.test(String(w.name())));
+        return chosen.length ? chosen : all;
+    }
     function find(name, button) {
         function visit(node) {
             const children = node.uiElements();
@@ -47,7 +54,7 @@ function run(argv) {
                 if (found) return found;
             }
         }
-        for (const w of app.windows()) {
+        for (const w of windows()) {
             const result = visit(w);
             if (result) return result;
         }
@@ -66,7 +73,7 @@ function run(argv) {
                 const found = visit(e); if (found) return found;
             }
         }
-        for (const w of app.windows()) { const hit=visit(w); if(hit) return hit; }
+        for (const w of windows()) { const hit=visit(w); if(hit) return hit; }
     }
     function focused() {
         if (!app.frontmost()) throw Error("The Vault window lost focus");
@@ -116,6 +123,7 @@ function run(argv) {
                 return e && e.enabled() && e;
             });
             b.actions.byName("AXPress").perform();
+            if(value==="Signing and recovery") inCustody=true;
         } else {
             waitFor("native file panel", panel);
             function nativeButton(name) {

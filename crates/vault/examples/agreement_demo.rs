@@ -305,6 +305,19 @@ fn prepare(dir: &Path) -> R<()> {
             },
         )?;
     }
+    put(dir, "opening.aggen", &g.encode()?)?;
+    let authenticated = evidence::verify(&base, ctx)?;
+    for prefix in ["party-a-0", "party-a-1", "party-b-0"] {
+        let keys = read_keys(dir, &[prefix])?;
+        let review = vault::opening_approval(&g, root, &authenticated, &keys[0])?;
+        let phrase = review.phrase();
+        let proof = review.confirm(&phrase)?;
+        put(
+            dir,
+            &format!("enroll-{prefix}.agproof"),
+            &app::encode_votes(&[proof])?,
+        )?;
+    }
     let first = doc(1);
     let second = doc(2);
     let intent = state.propose(ID, first.commitment()?, [(1, a), (2, b)], b, 40)?;
@@ -489,6 +502,41 @@ fn finish(dir: &Path, first_path: &Path, anchor: &str, end: &str) -> R<()> {
     assert_eq!(first.report(id, Some(&docs))?.document, "matched");
     assert_eq!(first.report(id, None)?.document, "missing");
     assert_eq!(first.report(id, Some(&amended))?.document, "mismatch");
+    let keys = read_keys(dir, &["party-a-0", "party-a-1"])?;
+    let approval = vault::approval(&req, a, app::Capacity::Party)?;
+    for (name, result, code) in [
+        (
+            "wrong-human-confirmation",
+            vault::sign(&req, &docs, a, app::Capacity::Party, "SIGN", &keys),
+            "CONFIRMATION_REQUIRED",
+        ),
+        (
+            "wrong-private-opening",
+            vault::sign(&req, &amended, a, app::Capacity::Party, &approval, &keys),
+            "REQUEST_MISMATCH",
+        ),
+        (
+            "partial-key-bundle",
+            vault::sign(&req, &docs, a, app::Capacity::Party, &approval, &keys[..1]),
+            "MEMBER_MISMATCH",
+        ),
+        (
+            "other-subject-key",
+            vault::sign(
+                &req,
+                &docs,
+                b,
+                app::Capacity::Party,
+                &vault::approval(&req, b, app::Capacity::Party)?,
+                &keys,
+            ),
+            "KEY_MISMATCH",
+        ),
+    ] {
+        let error = result.err().ok_or("unexpected signature")?;
+        assert_eq!(error.code(), code, "{name}");
+        controls.push(json!({"case":name,"stage":"custody","code":code}));
+    }
     let verified_event = signed(i, A)?;
     for (name, code) in [
         ("missing-party", "POLICY_UNSATISFIED"),
@@ -536,6 +584,36 @@ fn finish(dir: &Path, first_path: &Path, anchor: &str, end: &str) -> R<()> {
         }
         rejected(&mut controls, name, initial.apply(&e), code)?;
     }
+    for name in ["native-payment-domain", "native-fee-domain"] {
+        let mut event = verified_event.clone();
+        let app::Event::Record {
+            intent,
+            approvals,
+            sponsor,
+        } = &mut event
+        else {
+            unreachable!()
+        };
+        if name == "native-payment-domain" {
+            approvals[0] = A.votes(
+                AuthorityPurpose::AgreementSign,
+                &intent.encode()?,
+                SIGNING_CONTEXT,
+            )?;
+        } else {
+            *sponsor = PAY.votes(
+                AuthorityPurpose::Spend,
+                &intent.fee_message()?,
+                SIGNING_CONTEXT,
+            )?;
+        }
+        rejected(
+            &mut controls,
+            name,
+            initial.apply(&event),
+            "SIGNATURE_INVALID",
+        )?;
+    }
     rejected(
         &mut controls,
         "duplicate-record",
@@ -559,20 +637,44 @@ fn finish(dir: &Path, first_path: &Path, anchor: &str, end: &str) -> R<()> {
         valid_from: 10,
         expires: 40,
     };
-    let message = rotate.encode()?;
-    let mut cold = vec![];
-    for group in COLD {
-        cold.extend(group.votes(AuthorityPurpose::Recovery, &message, app::RECOVERY_CONTEXT)?);
+    put(dir, "rotate.agrot", &rotate.encode()?)?;
+    let mut groups = [vec![], vec![], vec![]];
+    for (index, role, names) in [
+        (
+            0,
+            vault::RotationRole::Current,
+            &["party-a-0", "party-a-1"][..],
+        ),
+        (
+            1,
+            vault::RotationRole::Recovery,
+            &["cold-a-0", "cold-a-1", "cold-b-0", "cold-b-1"][..],
+        ),
+        (
+            2,
+            vault::RotationRole::NewKey,
+            &["a-next-0", "a-next-1"][..],
+        ),
+    ] {
+        for name in names {
+            let keys = read_keys(dir, &[name])?;
+            let auth = vault::rotation_approval(&first, &rotate, role, &keys[0])?;
+            let phrase = auth.phrase();
+            let vote = auth.confirm(&phrase)?;
+            put(
+                dir,
+                &format!("rotate-{name}.agvote"),
+                &app::encode_votes(std::slice::from_ref(&vote))?,
+            )?;
+            groups[index].push(vote);
+        }
     }
+    let [current, recovery, proofs] = groups;
     let rotation = app::Event::Rotate {
-        current: A.votes(
-            AuthorityPurpose::AgreementSign,
-            &message,
-            app::ROTATE_CONTEXT,
-        )?,
-        recovery: cold,
-        proofs: pops(NEXT, a, &new_policy, start.genesis, rotate.id()?)?,
         intent: Box::new(rotate),
+        current,
+        recovery,
+        proofs,
     };
     for (name, code) in [
         ("rotate-without-recovery", "POLICY_UNSATISFIED"),
@@ -597,6 +699,8 @@ fn finish(dir: &Path, first_path: &Path, anchor: &str, end: &str) -> R<()> {
         rejected(&mut controls, name, next.apply(&e), code)?;
     }
     let (rotated, t) = first.append(&rotation)?;
+    put(dir, "rotated.agledger", &rotated)?;
+    save(dir, "rotated-checkpoint.json", cp(t))?;
     let rotated = app::verify(&rotated, t)?;
     assert_eq!(
         rotated
@@ -883,7 +987,14 @@ fn finish(dir: &Path, first_path: &Path, anchor: &str, end: &str) -> R<()> {
     save(
         dir,
         "e5.json",
-        json!({"profile":app::PROFILE,"first_record":id.to_string(),"revision_record":latest.to_string(),"history":cp(t),"controls":controls,
+        json!({"profile":app::PROFILE,"first_record":id.to_string(),"revision_record":latest.to_string(),"history":cp(t),"controls":controls,"false_full_accepts":0,
+      "comparison":[
+          {"claim":"original after rotation","commitment":"matched","static":"signatures_valid","history":historical.document},
+          {"claim":"changed attachment","commitment":"mismatch","static":"signatures_only","history":full.report(id,Some(&changed))?.document},
+          {"claim":"missing private opening","commitment":"unknown","static":"signatures_only","history":full.report(id,None)?.document},
+          {"claim":"precollected before rotation","commitment":"matched","static":"signatures_valid","history":"STALE_AUTHORIZATION"},
+          {"claim":"missing history","commitment":"matched","static":"signatures_valid","history":"EVENT_COUNT_MISMATCH"}
+      ],
       "commitment_only":{"bytes":48,"elapsed_ns":commitment_ns,"document":"matched","historical_authority":"unknown"},
       "static_signatures":{"bytes":static_bundle.len(),"elapsed_ns":static_ns,"checks":checks,"stale_signatures":"valid","historical_authority":"unknown"},
       "authorized_history":{"bytes":final_bytes.len(),"elapsed_ns":history_ns,"stale_submission":"rejected","old_record":"verified","rounds":2},
@@ -895,6 +1006,11 @@ fn main() -> R<()> {
     let a: Vec<_> = env::args().skip(1).collect();
     let args = a.iter().map(String::as_str).collect::<Vec<_>>();
     match args.as_slice() {
+        ["key-access", file] => {
+            let contents = aevotum_vault::files::read_keyfile(Path::new(file))?;
+            LockedKey::parse(&contents)?;
+            Ok(())
+        }
         ["disclose-synthetic", n @ ("1" | "2")] => {
             std::io::stdout().write_all(&doc(n.parse()?).encode()?)?;
             Ok(())
