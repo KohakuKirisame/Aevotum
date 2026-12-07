@@ -13,6 +13,7 @@ struct Budget {
     nodes: usize,
     maximum: usize,
     entries: usize,
+    lockfile: bool,
     failure: Option<&'static str>,
 }
 impl Budget {
@@ -29,7 +30,9 @@ impl<'de> DeserializeSeed<'de> for Seed<'_> {
     type Value = Value;
     fn deserialize<D: de::Deserializer<'de>>(self, deserializer: D) -> Result<Value, D::Error> {
         self.budget.nodes += 1;
-        if self.depth > 16 || self.budget.nodes > self.budget.maximum {
+        if self.depth > (if self.budget.lockfile { 64 } else { 16 })
+            || self.budget.nodes > self.budget.maximum
+        {
             return Err(self.budget.reject("JSON_LIMIT"));
         }
         deserializer.deserialize_any(self)
@@ -79,17 +82,25 @@ impl<'de> Visitor<'de> for Seed<'_> {
         Ok(value.into())
     }
     fn visit_i64<E: de::Error>(self, value: i64) -> Result<Value, E> {
+        if self.budget.lockfile {
+            return Ok(value.into());
+        }
         if value < 0 {
             Err(self.budget.reject("JSON_NUMBER"))
         } else {
             Ok((value as u64).into())
         }
     }
-    fn visit_f64<E: de::Error>(self, _: f64) -> Result<Value, E> {
+    fn visit_f64<E: de::Error>(self, value: f64) -> Result<Value, E> {
+        if self.budget.lockfile {
+            return serde_json::Number::from_f64(value)
+                .map(Value::Number)
+                .ok_or_else(|| self.budget.reject("JSON_NUMBER"));
+        }
         Err(self.budget.reject("JSON_NUMBER"))
     }
     fn visit_str<E: de::Error>(self, value: &str) -> Result<Value, E> {
-        if value.len() > 512 {
+        if value.len() > (if self.budget.lockfile { 65_536 } else { 512 }) {
             return Err(self.budget.reject("JSON_LIMIT"));
         }
         Ok(Value::String(value.into()))
@@ -113,10 +124,12 @@ impl<'de> Visitor<'de> for Seed<'_> {
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Value, A::Error> {
         let mut values = Map::new();
         while let Some(key) = map.next_key::<String>()? {
-            if key.len() > 512 || values.len() >= self.budget.entries {
+            if key.len() > (if self.budget.lockfile { 2048 } else { 512 })
+                || values.len() >= self.budget.entries
+            {
                 return Err(self.budget.reject("JSON_LIMIT"));
             }
-            if secret(&key) {
+            if !self.budget.lockfile && secret(&key) {
                 return Err(self.budget.reject("SECRET_FIELD"));
             }
             if values.contains_key(&key) {
@@ -136,12 +149,22 @@ impl<'de> Visitor<'de> for Seed<'_> {
     }
 }
 pub(crate) fn parse(bytes: &[u8], limits: Limits) -> Result<Value, Error> {
+    parse_with(bytes, limits, false)
+}
+
+// Lockfile field names are package data. They use independent node, string and
+// depth budgets and always reject duplicate keys, including package locations.
+pub(crate) fn parse_lockfile(bytes: &[u8], limits: Limits) -> Result<Value, Error> {
+    parse_with(bytes, limits, true)
+}
+fn parse_with(bytes: &[u8], limits: Limits, lockfile: bool) -> Result<Value, Error> {
     if bytes.len() > limits.bytes {
         return Err(Error::new("INPUT_LIMIT", "/"));
     }
     let mut budget = Budget {
         nodes: 0,
         maximum: limits.nodes,
+        lockfile,
         entries: limits.entries,
         failure: None,
     };

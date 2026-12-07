@@ -140,6 +140,17 @@ fn explicit_scope_and_failures() {
             .code(),
         "INVALID_LOCKFILE"
     );
+    fs::write(
+        root.join("package-lock.json"),
+        r#"{"lockfileVersion":3,"packages":{"node_modules/a":{},"node_modules/a":{}}}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        repository::scan(root, Options::default())
+            .unwrap_err()
+            .code(),
+        "DUPLICATE_FIELD"
+    );
     fs::remove_file(root.join("package-lock.json")).unwrap();
     fs::File::create(root.join("big.rs"))
         .unwrap()

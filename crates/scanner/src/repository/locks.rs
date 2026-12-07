@@ -91,6 +91,7 @@ pub(super) fn cargo(doc: &mut Document, path: &str, text: &str) -> Result<usize,
     }
     let file = doc.file(path)?;
     let mut ids = Vec::with_capacity(lock.package.len());
+    let mut identities = std::collections::BTreeSet::new();
     let mut lookup: BTreeMap<String, Option<String>> = BTreeMap::new();
     let mut requests = 0;
     for p in &lock.package {
@@ -103,6 +104,9 @@ pub(super) fn cargo(doc: &mut Document, path: &str, text: &str) -> Result<usize,
         }
         let source = p.source.as_deref().unwrap_or("");
         let id = package_id("cargo", path, &[&p.name, &p.version, source]);
+        if !identities.insert(id.clone()) {
+            return Err(invalid());
+        }
         doc.component(&id, "library", &p.name, Some(&p.version))?;
         provider(doc, &id, "cargo", &p.name)?;
         doc.edge(&file, &id)?;
@@ -170,7 +174,21 @@ fn npm_resolve<'a>(
     }
 }
 pub(super) fn npm(doc: &mut Document, path: &str, text: &str) -> Result<usize, Error> {
-    let lock: Value = serde_json::from_str(text).map_err(|_| invalid())?;
+    let lock = crate::decode::parse_lockfile(
+        text.as_bytes(),
+        crate::decode::Limits {
+            bytes: super::MAX_FILE_BYTES as usize,
+            nodes: 1_000_000,
+            entries: MAX_PACKAGES,
+        },
+    )
+    .map_err(|e| {
+        if e.code() == "JSON_INVALID" {
+            invalid()
+        } else {
+            e
+        }
+    })?;
     if !matches!(lock["lockfileVersion"].as_u64(), Some(2 | 3)) {
         return Err(Error::new(
             "UNSUPPORTED_LOCKFILE",
