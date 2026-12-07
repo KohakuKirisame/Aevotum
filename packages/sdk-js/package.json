@@ -1,6 +1,6 @@
 {
   "name": "@aevotum/sdk",
-  "version": "0.1.0-dev",
+  "version": "0.1.0-preview.1",
   "private": true,
   "license": "Apache-2.0",
   "description": "Offline Aevotum verification for browsers and Node.js",
@@ -18,7 +18,9 @@
     "./node": {
       "types": "./dist/node.d.ts",
       "node": "./dist/node.js"
-    }
+    },
+    "./compatibility.json": "./compatibility.json",
+    "./verification-report-v1.schema.json": "./verification-report-v1.schema.json"
   },
   "files": [
     "dist",
@@ -28,7 +30,9 @@
     "NOTICE",
     "THIRD-PARTY-NOTICES.txt",
     "RUST-LIBRARY-COPYRIGHT.html",
-    "build.mjs"
+    "build.mjs",
+    "compatibility.json",
+    "verification-report-v1.schema.json"
   ],
   "engines": {
     "node": ">=24"

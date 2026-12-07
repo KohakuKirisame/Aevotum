@@ -1,10 +1,14 @@
 import { initialize, limits, VerificationError } from "@aevotum/sdk";
+import compatibility from "@aevotum/sdk/compatibility.json" with { type: "json" };
+
+import reportSchema from "@aevotum/sdk/verification-report-v1.schema.json" with { type: "json" };
 
 export function assert(ok, message) { if (!ok) throw new Error(message); }
 export async function rejects(work, stage, code) {
     try { await work; } catch (e) {
         assert(e instanceof VerificationError && e.stage === stage && e.code === code, "expected " + stage + "/" + code + ", got " + e);
-        return;
+        assert(compatibility.errors[stage]?.includes(e.code), "undocumented exception " + e.code);
+        return e;
     }
     throw new Error("Missing " + stage + "/" + code);
 }
@@ -17,25 +21,80 @@ export const checkpoint = row => {
 export function names(m) {
     return [...new Set([...m.encodings.map(x=>x.file), ...m.primitive.cases.flatMap(x=>x.files), ...m.evidence.map(x=>x.file).filter(Boolean)])];
 }
+const digest = async bytes => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
+const utf8 = new TextEncoder();
+const decode = new TextDecoder("utf-8", {fatal:true});
+
+function restoredU64(value) {
+    if (value !== null) assert(typeof value === "string" && String(BigInt(value)) === value, "lossless decimal u64");
+}
+
+async function observeReport(api, row, bundle) {
+    const trust = checkpoint(row);
+    const report = await api.verifyEvidence(bundle, trust);
+    const exported = utf8.encode(JSON.stringify(report));
+    const repeated = await api.verifyEvidence(bundle, trust);
+    const text = decode.decode(exported);
+    assert(text === row.report && JSON.stringify(repeated) === text, "repeat export " + row.name);
+    const saved = JSON.parse(text);
+    assert(JSON.stringify(saved) === text, "restored JSON " + row.name);
+    const endpoint = saved.expected_endpoint;
+    const terminal = saved.terminal;
+    for (const value of [saved.input_bytes, saved.as_of_height, endpoint?.event_count ?? null,
+        endpoint?.height ?? null, saved.error?.event_index ?? null, terminal?.height ?? null,
+        terminal?.event_count ?? null, ...Object.values(terminal?.budget ?? {}), ...Object.values(saved.counts ?? {})]) {
+        restoredU64(value);
+    }
+    return {sha256: await digest(exported), outcome:saved.outcome, asOfHeight:saved.as_of_height,
+        inputDigest:saved.input_digest, eventHead:terminal?.event_head ?? null, error:saved.error};
+}
+
+function observeAuthority(samples, reports, encodings) {
+    const results = {};
+    for (const pair of samples) {
+        const honest = reports[pair.history], changed = reports[pair.otherReceipt];
+        assert(honest.outcome === "verified" && honest.eventHead === pair.receiptDigest, pair.history);
+        assert(changed.outcome === "rejected" && changed.error?.stage === "replay" &&
+            changed.error.code === "EVENT_MISMATCH" && changed.error.event_index === pair.index, pair.otherReceipt);
+        // Replay exposes its actual operation rejection when a recorded receipt disagrees.
+        const cause = changed.error.cause;
+        const [stage, code] = cause === null ? [null, "OK"] : cause.split("/");
+        const outcome = cause === null ? "accept" : "reject";
+        assert(outcome === pair.operation.outcome && code === pair.operation.code &&
+            stage === (pair.operation.stage ?? null), pair.case);
+        results[pair.case] = {outcome, stage, code, intent:pair.intentFile, canonicalId:encodings[pair.intentFile].intentId ?? null, index:changed.error.event_index, receiptDigest:honest.eventHead};
+    }
+    return results;
+}
 function slice(bytes) {
     const storage = new Uint8Array(bytes.length + 10);
     storage.set(bytes, 5);
     return storage.subarray(5, 5 + bytes.length);
 }
 export async function compare(m, files) {
+    assert(reportSchema.properties.report_profile.const === compatibility.schema.profile, "exported report schema");
     assert(limits.intentBytes === m.maxIntent && limits.evidenceBytes === m.maxBundle, "native admission caps");
     const pending = initialize();
     assert(initialize() === pending, "initialization must coalesce");
     const api = await pending;
-    assert(Object.isFrozen(api) && Object.keys(api).sort().join() === "close,inspectIntent,verifyEvidence,verifySignature", "public surface");
+    assert(Object.isFrozen(api) && Object.keys(api).sort().join() === [...compatibility.verifierMethods].sort().join(), "public surface");
     const started = performance.now();
+    const matrix = {fixtures:{}, encodings:{}, signatures:{}, reports:{}, authority:{}};
     try {
+        for (const [file, bytes] of files) matrix.fixtures[file] = await digest(bytes);
         for (const {file,inspect} of m.encodings) {
             const bytes = slice(files.get(file));
             const verification = api.inspectIntent(bytes);
-            if (inspect.error) { await rejects(verification, "format", inspect.error); continue; }
+            if (inspect.error) {
+                const error = await rejects(verification, "format", inspect.error);
+                matrix.encodings[file] = {stage:error.stage, code:error.code};
+                continue;
+            }
             bytes.fill(0);
             const view = await verification;
+            matrix.encodings[file] = {canonicalSha256:await digest(view.canonical), intentId:hex(view.intentId),
+                diagnosticSha256:await digest(utf8.encode(view.diagnosticJson)), fee:String(view.exactFee),
+                from:String(view.validFromHeight), until:String(view.expiresAtHeight)};
             assert(hex(view.canonical) === hex(files.get(file)) && hex(view.intentId) === inspect.id &&
                 view.diagnosticJson === inspect.json && view.validFromHeight === BigInt(inspect.from) &&
                 view.expiresAtHeight === BigInt(inspect.until) && view.exactFee === BigInt(inspect.fee), "intent " + file);
@@ -43,14 +102,19 @@ export async function compare(m, files) {
         for (const item of m.primitive.cases) {
             const [publicKey,message,context,signature] = item.files.map(n=>slice(files.get(n)));
             const verification = api.verifySignature({suite:item.suite, publicKey,message,context,signature});
-            if (item.result === "OK") assert(await verification === true, item.name);
-            else await rejects(verification, "signature", item.result);
+            if (item.result === "OK") {
+                assert(await verification === true, item.name);
+                matrix.signatures[item.name] = {suite:item.suite, stage:null, code:"OK"};
+            } else {
+                const error = await rejects(verification, "signature", item.result);
+                matrix.signatures[item.name] = {suite:item.suite, stage:error.stage, code:error.code};
+            }
         }
         for (const row of m.evidence) {
             const bundle = row.zeroBytes ? new Uint8Array(row.zeroBytes) : slice(files.get(row.file));
-            const report = await api.verifyEvidence(bundle, checkpoint(row));
-            assert(JSON.stringify(report) === row.report, "complete report " + row.name);
+            matrix.reports[row.name] = await observeReport(api, row, bundle);
         }
+        matrix.authority = observeAuthority(m.authority, matrix.reports, matrix.encodings);
         const row = m.evidence[0], context = checkpoint(row), bundle = files.get(row.file);
         for (const value of [-1n, 1n<<64n, 1n<<256n, Number.MAX_SAFE_INTEGER+2, NaN, "31"]) {
             for (const prop of ["eventCount","height"]) {
@@ -69,7 +133,7 @@ export async function compare(m, files) {
         assert((await api.inspectIntent(spoof)).exactFee === 1n && spoof.buffer.byteLength > 0,"subarray ownership");
         const aborted = AbortSignal.abort();
         await rejects(api.inspectIntent(files.get("spend"),{signal:aborted}),"lifecycle","CANCELLED");
-        return {encodings:m.encodings.length,signatures:m.primitive.cases.length,reports:m.evidence.length,
+        return {matrix, repeatExports:m.evidence.length, encodings:m.encodings.length,signatures:m.primitive.cases.length,reports:m.evidence.length,
             boundaryChecks:12+invalid.length+1, parityMs:performance.now()-started};
     } finally { api.close(); }
 }
@@ -78,6 +142,17 @@ export async function lifecycle(m, files) {
     const api = await initialize(), bytes = files.get("spend");
     const row = m.evidence.find(x=>x.name==="at-bundle-limit");
     const bundle = new Uint8Array(row.zeroBytes), ctx = checkpoint(row);
+    // Two checkpoint digests are retained for each submission. Admit exactly 80 MiB, then add one byte.
+    const first = new AbortController(), second = new AbortController();
+    const checkpointBytes = ctx.trustedGenesis.length + ctx.executionDigest.length;
+    const remainder = limits.pendingBytes - bundle.length - 2 * checkpointBytes;
+    const firstStop = rejects(api.verifyEvidence(bundle, ctx, {signal:first.signal}), "lifecycle", "CANCELLED");
+    const secondStop = rejects(api.verifyEvidence(new Uint8Array(remainder), ctx, {signal:second.signal}), "lifecycle", "CANCELLED");
+    await rejects(api.inspectIntent(Uint8Array.of(0)), "resource", "QUEUE_BYTES");
+    second.abort();
+    first.abort();
+    await Promise.all([firstStop, secondStop]);
+    await api.inspectIntent(bytes); // The replacement worker is ready before timing the next call.
     const before = performance.now();
     let beats = 0, submissionMs = 0;
     const timer = setInterval(()=>{beats++;},2);
@@ -111,5 +186,5 @@ export async function lifecycle(m, files) {
     try { assert(reopened !== api && (await reopened.inspectIntent(bytes)).exactFee === 1n,"reopen"); }
     finally { reopened.close(); }
     return {heartbeatTicks:beats,submissionMs,longTaskMs:computeMs,queued:limits.queued,pendingBytes:limits.pendingBytes,
-        activeCancelled:true,queuedCancelled:true,queueCountRejected:true,queueBytesRejected:true,closeAndReopen:true};
+        exactPendingBytes:limits.pendingBytes, oneByteOverRejected:true, activeCancelled:true,queuedCancelled:true,queueCountRejected:true,queueBytesRejected:true,closeAndReopen:true};
 }

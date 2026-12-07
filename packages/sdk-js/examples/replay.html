@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verify local evidence · Aevotum</title>
+<style>
+:root { color-scheme: light dark; font: 16px/1.5 "DM Sans", system-ui, sans-serif; --ink: #192923; --paper: #f7f8f4; --panel: #fff; --edge: #80968b; --accent: #14583e; }
+@media (prefers-color-scheme:dark) { :root { --ink:#e4eee6; --paper:#18231e; --panel:#222f28; --edge:#708b79; --accent:#a4e6b9; } }
+* { box-sizing:border-box; } body { margin:0; background:var(--paper); color:var(--ink); }
+main { max-width:48rem; margin:auto; padding:2rem clamp(1rem,5vw,3rem) 4rem; }
+nav { display:flex; justify-content:flex-end; gap:.85rem; } a { color:var(--accent); }
+h1 { margin:.6em 0 .1em; font-size:clamp(2rem,6vw,3rem); line-height:1.12; } p { margin:.7em 0 1.25em; }
+fieldset { margin:1.2rem 0; padding:1rem; border:1px solid var(--edge); border-radius:.4rem; background:var(--panel); min-width:0; }
+legend { font-weight:650; } label { display:block; margin:.6rem 0; } input { display:block; width:100%; min-width:0; font:inherit; }
+input:not([type=file]) { padding:.45rem; border:1px solid var(--edge); border-radius:.25rem; }
+.numbers { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+.actions { display:flex; flex-wrap:wrap; gap:.65rem; } button { font:inherit; padding:.45em .95em; cursor:pointer; }
+button[type=submit] { background:var(--accent); color:var(--paper); border:1px solid var(--accent); border-radius:.25rem; font-weight:650; }
+button:disabled { opacity:.55; cursor:default; } output { display:block; } pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:.85rem; }
+</style></head>
+<body><main>
+<nav aria-label="Language"><a href="?lang=en" lang="en">English</a><a href="?lang=zh" lang="zh">简体中文</a></nav>
+<h1 data-zh="核验本地证据">Verify local evidence</h1>
+<p data-zh="选择证据文件，并输入独立保存的可信创世锚和期望终点。浏览器在本机核验文件。">Select a bundle and enter the genesis and endpoint from your independent checkpoint. Your browser verifies the file locally.</p>
+<form id="verify">
+<label><span data-zh="证据包">Evidence bundle</span><input id="bundle" type="file" required></label>
+<fieldset><legend data-zh="独立保存的检查点">Independent checkpoint</legend>
+<label><span data-zh="可信创世摘要（十六进制）">Trusted genesis digest (hex)</span><input id="anchor" maxlength="96" required spellcheck="false"></label>
+<div class="numbers"><label><span data-zh="事件数">Event count</span><input id="count" inputmode="numeric" maxlength="20" required></label>
+<label><span data-zh="截至高度">Expected height</span><input id="height" inputmode="numeric" maxlength="20" required></label></div>
+<label><span data-zh="期望执行摘要（十六进制）">Expected execution digest (hex)</span><input id="digest" maxlength="96" required spellcheck="false"></label>
+</fieldset><div class="actions"><button type="submit" data-zh="核验">Verify</button><button type="button" id="cancel" disabled data-zh="取消">Cancel</button></div></form>
+<p><output id="outcome" role="status"></output></p>
+<div class="actions"><button id="save" disabled data-zh="保存 JSON 报告">Save JSON report</button></div>
+<details id="details" hidden><summary data-zh="查看报告">View report</summary><pre id="report"></pre></details>
+<fieldset><legend data-zh="比对已保存的报告">Compare a saved report</legend>
+<label><span data-zh="选择 JSON，与本次核验结果逐字节比对">Select JSON to compare with this verification, byte for byte</span><input id="archive" type="file" accept=".json,application/json" disabled></label>
+<output id="comparison" role="status"></output></fieldset>
+</main><script type="module" src="./replay-browser.mjs"></script></body></html>

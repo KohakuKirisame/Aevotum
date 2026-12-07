@@ -76,6 +76,65 @@ async function example(bytes, expected) {
     } finally { frame.remove(); }
 }
 
+function observe(element, test) {
+    if (test(element.textContent)) return Promise.resolve(element.textContent);
+    return new Promise((resolve, reject) => {
+        const observer = new MutationObserver(() => {
+            if (test(element.textContent)) {
+                clearTimeout(timer);
+                observer.disconnect();
+                resolve(element.textContent);
+            }
+        });
+        const timer = setTimeout(() => { observer.disconnect(); reject(new Error("Demo did not update " + element.id)); }, 15000);
+        observer.observe(element, {childList:true, characterData:true, subtree:true});
+    });
+}
+
+async function replayDemo(m, files) {
+    const frame = document.createElement("iframe");
+    const loaded = new Promise((ok, no) => { frame.onload = ok; frame.onerror = no; });
+    frame.src = "./node_modules/@aevotum/sdk/examples/replay.html?lang=en";
+    document.body.append(frame);
+    try {
+        await loaded;
+        const win = frame.contentWindow, doc = frame.contentDocument;
+        const el = id => doc.getElementById(id);
+        const select = (id, bytes, name) => {
+            const dt = new win.DataTransfer();
+            dt.items.add(new win.File([bytes], name));
+            el(id).files = dt.files;
+            el(id).dispatchEvent(new win.Event(id === "archive" ? "change" : "input", {bubbles:true}));
+        };
+        let downloaded, filename;
+        const create = win.URL.createObjectURL.bind(win.URL);
+        win.URL.createObjectURL = blob => { downloaded = blob; return create(blob); };
+        win.HTMLAnchorElement.prototype.click = function () { filename = this.download; };
+        for (const name of ["height-18446744073709551615", "mismatched"]) {
+            const row = m.evidence.find(r => r.name === name);
+            select("bundle", files.get(row.file), "local.evidence");
+            assert(el("save").disabled && !el("report").textContent, "changed input retains an old report");
+            [el("count").value, el("height").value, el("digest").value] = row.endpoint.split(":");
+            el("anchor").value = row.anchor;
+            const report = observe(el("report"), value => value !== "");
+            el("verify").requestSubmit();
+            assert(JSON.stringify(JSON.parse(await report)) === row.report, "demo report " + name);
+            if (name.startsWith("height")) assert(el("outcome").textContent.endsWith("18446744073709551615"), "rendered height");
+            else assert(el("outcome").textContent.includes("endpoint/ENDPOINT_MISMATCH"), "rendered refusal");
+            el("save").click();
+            assert(filename === "verification-report-v1.json" && await downloaded.text() === row.report, "saved Blob bytes");
+            const bytes = new Uint8Array(await downloaded.arrayBuffer());
+            const matched = observe(el("comparison"), value => value === "Exact match");
+            select("archive", bytes, filename);
+            await matched;
+            bytes[bytes.length - 1] ^= 1;
+            const different = observe(el("comparison"), value => value === "Reports differ");
+            select("archive", bytes, filename);
+            await different;
+        }
+    } finally { frame.remove(); }
+}
+
 let result;
 try {
     const read = async url => {
@@ -92,7 +151,8 @@ try {
         await rejects(root.initialize(),"host","WORKER_UNAVAILABLE");
     } finally { globalThis.Worker = real; }
     await example(files.get("spend"), m.encodings.find(x=>x.file==="spend").inspect.json);
-    result = {passed:true,browserExample:true,runtime:navigator.userAgent,...await compare(m,files), ...await lifecycle(m,files),
+    await replayDemo(m, files);
+    result = {passed:true,browserExample:true,replayExample:true,archiveComparison:true,runtime:navigator.userAgent,...await compare(m,files), ...await lifecycle(m,files),
         ...await stale(files.get("spend"))};
 } catch (e) { result = {passed:false,error:String(e.stack || e)}; }
 await fetch("./result",{method:"POST",body:JSON.stringify(result)});

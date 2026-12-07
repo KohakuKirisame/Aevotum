@@ -8,7 +8,7 @@ type TooLarge = typeof import("../wasm/aevotum_sdk_wasm.js").oversizedEvidenceRe
 function failure(error: unknown, fallback: string): Failure {
     if (error instanceof Error && "stage" in error && "code" in error &&
         ["host", "format", "boundary", "signature"].includes(String(error.stage)) &&
-        typeof error.code === "string" && /^[A-Z_]{1,48}$/.test(error.code)) {
+        typeof error.code === "string" && /^[A-Z][A-Z0-9_]{0,47}$/.test(error.code)) {
         return { stage: error.stage as ErrorStage, code: error.code };
     }
     return { stage: "host", code: fallback };

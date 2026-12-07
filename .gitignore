@@ -51,3 +51,4 @@ packages/sdk-js/LICENSE
 packages/sdk-js/THIRD-PARTY-NOTICES.txt
 packages/sdk-js/RUST-LIBRARY-COPYRIGHT.html
 packages/sdk-js/*.tgz
+packages/sdk-js/verification-report-v1.schema.json

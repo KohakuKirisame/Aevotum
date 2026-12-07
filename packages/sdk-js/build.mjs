@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
-const generated = ["dist", "wasm", "LICENSE", "THIRD-PARTY-NOTICES.txt", "RUST-LIBRARY-COPYRIGHT.html"];
+const generated = ["dist", "wasm", "verification-report-v1.schema.json", "LICENSE", "THIRD-PARTY-NOTICES.txt", "RUST-LIBRARY-COPYRIGHT.html"];
 if (existsSync(join(here, "src", "client.ts"))) {
     const temp = mkdtempSync(join(tmpdir(), "aevotum-sdk-build-"));
     try {

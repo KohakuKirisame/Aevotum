@@ -13,6 +13,7 @@ import tomllib
 
 from dev import ROOT, rust_environment
 from desktop_notices import rust_notices
+from sdk_checkpoint import sha256, verify_build_contract
 
 PACKAGE = ROOT / "packages/sdk-js"
 SCHEMA = ROOT / "crates/evidence/schema/verification-report-v1.json"
@@ -70,9 +71,11 @@ def main():
     if (record["target"] != TARGET or record["wasmBindgen"] != version
             or hashlib.sha256(binary.read_bytes()).hexdigest() != record["wasmSha256"]):
         raise ValueError("Incompatible WASM build or binary digest")
+    contract = json.loads((PACKAGE/"compatibility.json").read_bytes())
+    verify_build_contract(ROOT, PACKAGE, SCHEMA, record, contract)
     stage = out/"package"
     stage.mkdir()
-    for name in ("package.json", "package-lock.json", "tsconfig.json", "README.md", "NOTICE", "build.mjs"):
+    for name in ("package.json", "package-lock.json", "tsconfig.json", "README.md", "NOTICE", "build.mjs", "compatibility.json"):
         shutil.copyfile(PACKAGE/name, stage/name)
     shutil.copytree(PACKAGE/"src", stage/"src")
     shutil.copytree(PACKAGE/"examples", stage/"examples")
@@ -86,10 +89,14 @@ def main():
     def output(*cmd):
         return subprocess.check_output(cmd, cwd=ROOT, env=env, text=True)
     shutil.copyfile(ROOT/"LICENSE", stage/"LICENSE")
+    shutil.copyfile(SCHEMA, stage/contract["schema"]["file"])
     library = Path(output("rustc", "--print", "sysroot").strip())/"share/doc/rust/COPYRIGHT-library.html"
     shutil.copyfile(library, stage/"RUST-LIBRARY-COPYRIGHT.html")
     notices = rust_notices(output, TARGET, "aevotum-sdk-wasm", product="Aevotum TypeScript SDK")
     dependencies = json.loads((wasm/"dependencies.json").read_bytes())
+    sdk = contract["rustSdk"]
+    if dependencies.get(sdk["crate"]) != {"version": sdk["version"], "features": sdk["features"]}:
+        raise ValueError("Resolved Rust SDK version or features differ from the checkpoint")
     third_party = {name: p["version"] for name, p in dependencies.items() if not name.startswith("aevotum-")}
     notice_index = notices.decode().split("\n\n")
     for name, ver in third_party.items():
@@ -117,20 +124,25 @@ def main():
             name = member.name[len("package/"):]
             if name in files: raise ValueError("Duplicate package entry: " + name)
             files.add(name)
-        required = {"package.json", "build.mjs", "LICENSE", "NOTICE", "README.md", "THIRD-PARTY-NOTICES.txt", "RUST-LIBRARY-COPYRIGHT.html",
-                    "examples/browser.html", "examples/inspect.mjs", "wasm/views.js", "wasm/loader.mjs",
-                    "wasm/aevotum_sdk_wasm.js", "wasm/aevotum_sdk_wasm_bg.wasm", snippet.relative_to(stage).as_posix()}
-        required.update("dist/"+name+".js" for name in ("api", "browser", "browser-worker", "client", "inputs", "messages",
-                                                       "node", "node-worker", "report", "worker"))
-        required.update("dist/"+name+".d.ts" for name in ("api", "report", "node", "browser"))
-        if files != required: raise ValueError(f"Unexpected or missing package files: {files ^ required}")
+        required = set(contract["files"])
+        if len(required) != len(contract["files"]) or files != required:
+            raise ValueError(f"Package inventory differs from the frozen release: {files ^ required}")
+        file_digests = {}
         for name in files:
-            if archive.extractfile("package/"+name).read() != (stage/name).read_bytes():
+            actual = archive.extractfile("package/"+name).read()
+            file_digests[name] = sha256(actual)
+            if actual != (stage/name).read_bytes():
                 raise ValueError(f"Packed bytes differ: {name}")
+    declarations = {name: digest for name, digest in file_digests.items() if name.endswith(".d.ts")}
+    if declarations != contract["declarationSha256"]:
+        raise ValueError("The generated public TypeScript declarations differ from the frozen interface")
     result = {"name": packed["name"], "version": packed["version"], "file": tarball.name, "bytes": tarball.stat().st_size,
               "sha256": hashlib.sha256(tarball.read_bytes()).hexdigest(), "wasmSha256": record["wasmSha256"],
               "wasmBindgen": version, "typescript": output(tsc, "--version").strip(),
-              "thirdPartyRuntimeNotices": len(third_party), "files": sorted(files)}
+              "thirdPartyRuntimeNotices": len(third_party), "files": sorted(files),
+              "fileSha256": dict(sorted(file_digests.items())), "schemaSha256": contract["schema"]["sha256"],
+              "contractSha256": file_digests["compatibility.json"], "lockSha256": contract["lockSha256"],
+              "rustSdk": contract["rustSdk"]}
     (out/"package-manifest.json").write_text(json.dumps(result, indent=2)+"\n")
     print(f"Packed and checked {len(files)} files: {tarball}")
 

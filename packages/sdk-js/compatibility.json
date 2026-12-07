@@ -1,0 +1,153 @@
+{
+  "profile": "aevotum-sdk-js-compatibility-v1",
+  "package": {
+    "name": "@aevotum/sdk",
+    "version": "0.1.0-preview.1"
+  },
+  "rustSdk": {
+    "crate": "aevotum-sdk",
+    "version": "0.1.0-dev",
+    "features": [
+      "verify"
+    ]
+  },
+  "wasmBindgen": "0.2.130",
+  "schema": {
+    "file": "verification-report-v1.schema.json",
+    "profile": "verification-report-v1",
+    "evidenceProfile": "local-replay-v1",
+    "sha256": "acd3b22d89c13f2185879a77133fae50304459472cd6811dedc8cc17459c94fa"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/browser.d.ts",
+      "node": "./dist/node.js",
+      "default": "./dist/browser.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/browser.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "node": "./dist/node.js"
+    },
+    "./compatibility.json": "./compatibility.json",
+    "./verification-report-v1.schema.json": "./verification-report-v1.schema.json"
+  },
+  "verifierMethods": [
+    "inspectIntent",
+    "verifySignature",
+    "verifyEvidence",
+    "close"
+  ],
+  "testedRuntimes": {
+    "node": "24.17.0",
+    "chromium": "158.0.8127.107",
+    "platforms": [
+      "macOS arm64",
+      "Linux x86_64"
+    ]
+  },
+  "errors": {
+    "host": [
+      "ALREADY_INITIALIZED",
+      "INVALID_MODULE_BYTES",
+      "MODULE_UNAVAILABLE",
+      "UNSUPPORTED_RUNTIME",
+      "VERIFICATION_UNAVAILABLE",
+      "WORKER_TIMEOUT",
+      "WORKER_UNAVAILABLE"
+    ],
+    "boundary": [
+      "INVALID_ARGUMENT",
+      "INVALID_BYTES",
+      "INVALID_SUITE_ID",
+      "INVALID_U64_TYPE",
+      "U64_OUT_OF_RANGE"
+    ],
+    "format": [
+      "DUPLICATE_KEY",
+      "DUPLICATE_PARTICIPANT",
+      "DUPLICATE_WITNESS",
+      "INVALID_KEY_LENGTH",
+      "INVALID_POLICY",
+      "INVALID_SIGNATURE_LENGTH",
+      "MALFORMED_ENCODING",
+      "NONCANONICAL_ENCODING",
+      "RESOURCE_LIMIT",
+      "UNKNOWN_SUITE",
+      "UNSUPPORTED_OPERATION",
+      "UNSUPPORTED_VERSION",
+      "WRONG_DOMAIN"
+    ],
+    "signature": [
+      "INVALID_CONTEXT_LENGTH",
+      "INVALID_KEY_LENGTH",
+      "INVALID_SIGNATURE_LENGTH",
+      "RESOURCE_LIMIT",
+      "SIGNATURE_INVALID",
+      "UNKNOWN_SUITE"
+    ],
+    "resource": [
+      "QUEUE_BYTES",
+      "QUEUE_FULL"
+    ],
+    "lifecycle": [
+      "CANCELLED",
+      "CLOSED"
+    ]
+  },
+  "lockSha256": {
+    "cargo": "198fb6b078e710f80465bbb1bd0b8b26ed341c9e921907248549af3544189f16",
+    "npm": "6a12129bb16edb8618ad7fbfec7840e6b19eb083f98fe69395d3d97f60227ae9"
+  },
+  "declarationSha256": {
+    "dist/api.d.ts": "11b9bf4aa032c79a9e49aad880e6caa5a58d67bb196cdb4f9fe3c7693f9102d0",
+    "dist/browser.d.ts": "8ea2035c26302708c86fbb730003487f7b174fbd9b9f66dffe115c10e21637c3",
+    "dist/node.d.ts": "8ea2035c26302708c86fbb730003487f7b174fbd9b9f66dffe115c10e21637c3",
+    "dist/report.d.ts": "a3b66e13b5517bc86365e88f0a3e5f8fe211de4e5dcfac29518f412110642920"
+  },
+  "regression": {
+    "nativeOracleSha256": "49b91156fd83b760548d6451ce024540c4f5a999ca6c4fec2d3cd13ca4a1c263",
+    "inputSetSha256": "e3c5632e7fe76a9cbea5e36d797d5caf31d674cf321a682806644fd915bb97bf",
+    "resultSha256": "d637fcff4012ddce7c011ac10c5e813f71297a196f2990dd9b724602cf46520d"
+  },
+  "files": [
+    "LICENSE",
+    "NOTICE",
+    "README.md",
+    "RUST-LIBRARY-COPYRIGHT.html",
+    "THIRD-PARTY-NOTICES.txt",
+    "build.mjs",
+    "compatibility.json",
+    "dist/api.d.ts",
+    "dist/api.js",
+    "dist/browser-worker.js",
+    "dist/browser.d.ts",
+    "dist/browser.js",
+    "dist/client.js",
+    "dist/inputs.js",
+    "dist/messages.js",
+    "dist/node-worker.js",
+    "dist/node.d.ts",
+    "dist/node.js",
+    "dist/report.d.ts",
+    "dist/report.js",
+    "dist/worker.js",
+    "examples/browser.html",
+    "examples/checkpoint.mjs",
+    "examples/inspect.mjs",
+    "examples/read-file.mjs",
+    "examples/replay-browser.mjs",
+    "examples/replay.html",
+    "examples/replay.mjs",
+    "package.json",
+    "verification-report-v1.schema.json",
+    "wasm/aevotum_sdk_wasm.js",
+    "wasm/aevotum_sdk_wasm_bg.wasm",
+    "wasm/loader.mjs",
+    "wasm/snippets/aevotum-sdk-wasm-29c5b002d344589d/src/host.js",
+    "wasm/views.js"
+  ]
+}

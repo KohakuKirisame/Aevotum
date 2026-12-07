@@ -3,6 +3,9 @@ use aevotum_sdk::{core::*, evidence, policy, verify_signature};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, env, fs, path::Path};
 
+#[path = "native_vectors/authority.rs"]
+mod authority;
+
 type TestResult<T> = Result<T, Box<dyn std::error::Error>>;
 
 fn encoding(dir: &Path, name: &str, bytes: &[u8]) -> TestResult<Value> {
@@ -315,7 +318,12 @@ fn envelope(source: &[u8], journal: &policy::local_log::Journal) -> TestResult<V
     Ok(result)
 }
 
-fn evidence_cases(dir: &Path, preview: &Path) -> TestResult<(Value, Value)> {
+fn evidence_cases(
+    dir: &Path,
+    fixtures: &Path,
+    preview: &Path,
+    formats: &mut Vec<Value>,
+) -> TestResult<(Value, Value, Vec<Value>)> {
     use evidence::{ReportInput, VerificationReport};
     use policy::{
         execution::{Command, ExecutionState},
@@ -422,6 +430,28 @@ fn evidence_cases(dir: &Path, preview: &Path) -> TestResult<(Value, Value)> {
         MAX_WITNESSES,
     )?;
     let mut state = ExecutionState::from_genesis(&verified, &registry)?;
+    let mut inputs = BTreeMap::new();
+    for row in formats.iter() {
+        let file = row["file"].as_str().unwrap();
+        inputs.insert(fs::read(dir.join(file))?, file.to_owned());
+    }
+    let authority = authority::histories(
+        fixtures,
+        &recovery,
+        &journal,
+        &state,
+        &registry,
+        |name, bytes| {
+            if let Some(file) = inputs.get(bytes) {
+                return Ok(file.clone());
+            }
+            let file = format!("intent-{name}");
+            formats.push(encoding(dir, &file, bytes)?);
+            inputs.insert(bytes.to_vec(), file.clone());
+            Ok(file)
+        },
+        |name, bytes, end| save(name, name, bytes, anchor, end),
+    )?;
     let mut events = Vec::new();
     for h in [(1u64 << 53) - 1, 1u64 << 53, (1u64 << 53) + 1, u64::MAX] {
         let step = state.execute(Command::AdvanceHeight(u128::from(h)), &registry)?;
@@ -450,7 +480,7 @@ fn evidence_cases(dir: &Path, preview: &Path) -> TestResult<(Value, Value)> {
         let report = VerificationReport::from_input(ReportInput::Bytes(&bytes), anchor, endpoint);
         cases.push(json!({"name":name,"zeroBytes":n,"anchor":anchor,"endpoint":endpoint,"report":report.to_json()}));
     }
-    Ok((json!(cases), digests))
+    Ok((json!(cases), digests, authority))
 }
 
 fn main() -> TestResult<()> {
@@ -461,10 +491,11 @@ fn main() -> TestResult<()> {
     let dir = Path::new(&args[0]);
     fs::create_dir(dir)?;
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../policy/tests/fixtures");
-    let formats = encodings(dir, &fixtures)?;
+    let mut formats = encodings(dir, &fixtures)?;
     let primitive = signatures(dir, &fixtures)?;
-    let (evidence, genesis) = evidence_cases(dir, Path::new(&args[1]))?;
-    let manifest = json!({"encodings":formats,"primitive":primitive,"evidence":evidence,"genesis":genesis,
+    let (evidence, genesis, authority) =
+        evidence_cases(dir, &fixtures, Path::new(&args[1]), &mut formats)?;
+    let manifest = json!({"encodings":formats,"primitive":primitive,"evidence":evidence,"authority":authority,"genesis":genesis,
         "registry":registry_digest()?.to_string(),"maxIntent":MAX_INTENT_BYTES,"maxBundle":evidence::MAX_BUNDLE_BYTES});
     fs::write(dir.join("matrix.json"), serde_json::to_vec(&manifest)?)?;
     Ok(())
