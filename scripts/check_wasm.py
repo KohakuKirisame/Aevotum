@@ -101,8 +101,11 @@ def audit_dependencies(cargo, env, output):
 
 
 class FixtureHandler(SimpleHTTPRequestHandler):
+    entries = {"/browser.html", "/matrix.mjs"}
+    asset_prefixes = ("/pkg/", "/data/")
+
     def do_GET(self):
-        if self.path not in {"/browser.html", "/matrix.mjs"} and not self.path.startswith(("/pkg/", "/data/")):
+        if self.path not in self.entries and not self.path.startswith(self.asset_prefixes):
             self.send_error(404)
             return
         super().do_GET()
@@ -129,8 +132,8 @@ class FixtureHandler(SimpleHTTPRequestHandler):
         self.server.ready.set()
 
 
-def run_browser(chrome, runtime, out):
-    handler = functools.partial(FixtureHandler, directory=runtime)
+def run_browser(chrome, runtime, out, handler_type=FixtureHandler):
+    handler = functools.partial(handler_type, directory=runtime)
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, tempfile.TemporaryDirectory() as profile:
         server.ready = threading.Event()
         thread = threading.Thread(target=server.serve_forever, daemon=True)

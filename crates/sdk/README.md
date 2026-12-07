@@ -109,7 +109,7 @@ exact public-key/signature lengths, and rejects unknown suites before expensive
 work. This preview uses RustCrypto `ml-dsa 0.1.2` and `slh-dsa 0.2.0`; those
 providers report no independent audit. Native smoke tests cover a 2 MiB worker
 stack on the development platform. The verify-only WebAssembly build uses a
-4 MiB stack and runs both families in Node.js and Chromium. [WebAssembly guide](../sdk-wasm/README.md)
+4 MiB stack and runs both families in Node.js and Chromium. [WebAssembly guide](../sdk-wasm/README.md) · [TypeScript SDK and workers](../../packages/sdk-js/README.md)
 The SDK does not spawn worker threads on the caller's behalf.
 
 To verify public binary inputs from another implementation:

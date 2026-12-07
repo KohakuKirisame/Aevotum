@@ -1,0 +1,7 @@
+Aevotum TypeScript SDK
+Copyright 2026 KohakuKirisame and contributors.
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+THIRD-PARTY-NOTICES.txt identifies the Rust dependencies, source archives and license texts,
+including Unicode License v3 for unicode-ident. RUST-LIBRARY-COPYRIGHT.html contains
+the pinned Rust toolchain's standard library notices.

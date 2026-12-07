@@ -210,6 +210,39 @@ pub fn verify_evidence(
     execution_digest: JsValue,
 ) -> Result<String> {
     let input = Input::new(&input)?;
+    let (anchor, endpoint) = checkpoint(trusted_genesis, event_count, height, execution_digest)?;
+    let bytes;
+    let admitted = if input.len > evidence::MAX_BUNDLE_BYTES {
+        evidence::ReportInput::TooLarge
+    } else {
+        bytes = input.copy();
+        evidence::ReportInput::Bytes(&bytes)
+    };
+    Ok(evidence::VerificationReport::from_parts(admitted, anchor, endpoint).to_json())
+}
+
+// A worker can discard a known oversize input before structured cloning. All report
+// fields and error precedence still come from the same native verifier.
+#[wasm_bindgen(js_name = oversizedEvidenceReport)]
+pub fn oversized_evidence_report(
+    trusted_genesis: JsValue,
+    event_count: JsValue,
+    height: JsValue,
+    execution_digest: JsValue,
+) -> Result<String> {
+    let (anchor, endpoint) = checkpoint(trusted_genesis, event_count, height, execution_digest)?;
+    Ok(
+        evidence::VerificationReport::from_parts(evidence::ReportInput::TooLarge, anchor, endpoint)
+            .to_json(),
+    )
+}
+
+fn checkpoint(
+    trusted_genesis: JsValue,
+    event_count: JsValue,
+    height: JsValue,
+    execution_digest: JsValue,
+) -> Result<(Option<core::Digest>, Option<evidence::ExpectedEndpoint>)> {
     let anchor = Input::new(&trusted_genesis)?.digest();
     let count = unsigned(event_count)?;
     let height = unsigned(height)?;
@@ -221,12 +254,5 @@ pub fn verify_evidence(
                 height,
                 execution_digest: digest,
             });
-    let bytes;
-    let admitted = if input.len > evidence::MAX_BUNDLE_BYTES {
-        evidence::ReportInput::TooLarge
-    } else {
-        bytes = input.copy();
-        evidence::ReportInput::Bytes(&bytes)
-    };
-    Ok(evidence::VerificationReport::from_parts(admitted, anchor, endpoint).to_json())
+    Ok((anchor, endpoint))
 }

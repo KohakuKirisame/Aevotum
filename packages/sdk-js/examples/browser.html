@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Inspect an Aevotum request</title>
+<h1>Inspect a local request</h1>
+<label>Canonical intent <input type="file" id="input"></label>
+<button id="cancel" disabled>Cancel</button>
+<pre id="result" aria-live="polite"></pre>
+<script type="module">
+import { initialize } from "../dist/browser.js";
+
+const input = document.querySelector("#input");
+const result = document.querySelector("#result");
+const cancel = document.querySelector("#cancel");
+let current;
+cancel.onclick = () => current?.abort();
+input.onchange = async () => {
+    const previous = current;
+    current = undefined;
+    previous?.abort();
+    cancel.disabled = true;
+    const file = input.files[0];
+    if (!file) return;
+    if (file.size > 131072) { result.textContent = "Intent exceeds 131,072 bytes."; return; }
+    const job = current = new AbortController();
+    cancel.disabled = false;
+    try {
+        const verifier = await initialize();
+        const view = await verifier.inspectIntent(new Uint8Array(await file.arrayBuffer()), { signal: job.signal });
+        if (current === job) result.textContent = view.diagnosticJson;
+    } catch (error) {
+        if (current === job) result.textContent = error.message;
+    } finally { if (current === job) cancel.disabled = true; }
+};
+</script></html>

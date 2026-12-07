@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 
-def rust_notices(output, target, package):
+def rust_notices(output, target, package, product="Aevotum Vault Desktop"):
     listing = output(
         "cargo",
         "tree",
@@ -33,7 +33,7 @@ def rust_notices(output, target, package):
             "1",
         )
     )
-    index = ["Rust dependencies in the Aevotum Vault Desktop build", target, ""]
+    index = [f"Rust dependencies in the {product} build", target, ""]
     texts = {}
     packages = sorted(metadata["packages"], key=lambda p: (p["name"], p["version"]))
     for p in packages:

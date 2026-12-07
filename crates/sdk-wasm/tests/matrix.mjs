@@ -47,7 +47,7 @@ function auditImports(module) {
             /^\.\/snippets\/aevotum-sdk-wasm-[a-f0-9]+\/src\/host\.js$/.test(path), "unexpected import module " + path);
     }
     const api = WebAssembly.Module.exports(module).filter(x => !x.name.startsWith("__")).map(x => x.name).sort();
-    equal(api.join(","), "genesisDigests,inspectIntent,keyId,memory,registryDigest,validateCbor,verifyEvidence,verifySignature", "WASM exports");
+    equal(api.join(","), "genesisDigests,inspectIntent,keyId,memory,oversizedEvidenceReport,registryDigest,validateCbor,verifyEvidence,verifySignature", "WASM exports");
     return imports.map(x => x.name);
 }
 

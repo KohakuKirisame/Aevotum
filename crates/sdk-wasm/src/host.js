@@ -20,11 +20,14 @@ export function byteLength(value) {
     }
 }
 
+export function byteView(value) {
+    return new Uint8Array(buffer.call(value), offset.call(value), length.call(value));
+}
+
 export function copySource(value, memory) {
-    const backing = buffer.call(value);
-    const view = new Uint8Array(backing, offset.call(value), length.call(value));
+    const view = byteView(value);
     // Rust allocation can grow this instance's memory and detach the caller's view.
-    return backing === memory.buffer ? new Uint8Array(view) : view;
+    return view.buffer === memory.buffer ? new Uint8Array(view) : view;
 }
 
 export function failure(stage, code) {

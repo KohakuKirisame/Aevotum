@@ -46,6 +46,18 @@ jobs:
         run: cargo install --locked --version 0.2.130 wasm-bindgen-cli --root .tools/wasm-bindgen
       - name: Compare native and real WASM results
         run: python3 scripts/check_wasm.py --output .local/wasm-check --browser /usr/bin/google-chrome
+      - name: Test the packed TypeScript SDK in an external project
+        run: python3 scripts/check_js_sdk.py --wasm-check .local/wasm-check --output .local/js-sdk --browser /usr/bin/google-chrome
+      - name: Archive the tested SDK tarball and worker results
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: verify-only-js-sdk
+          path: |
+            .local/js-sdk/pack/*.tgz
+            .local/js-sdk/pack/package-manifest.json
+            .local/js-sdk/verification.json
+          include-hidden-files: true
+          if-no-files-found: error
       - name: Archive verifier measurements and comparisons
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:

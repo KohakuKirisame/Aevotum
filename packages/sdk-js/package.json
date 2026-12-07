@@ -1,0 +1,44 @@
+{
+  "name": "@aevotum/sdk",
+  "version": "0.1.0-dev",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Offline Aevotum verification for browsers and Node.js",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/browser.d.ts",
+      "node": "./dist/node.js",
+      "default": "./dist/browser.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/browser.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "node": "./dist/node.js"
+    }
+  },
+  "files": [
+    "dist",
+    "wasm",
+    "examples",
+    "LICENSE",
+    "NOTICE",
+    "THIRD-PARTY-NOTICES.txt",
+    "RUST-LIBRARY-COPYRIGHT.html",
+    "build.mjs"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "prepack": "node build.mjs"
+  }
+}
