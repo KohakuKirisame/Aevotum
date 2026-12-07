@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -69,13 +70,16 @@ def main():
         if {"java", "kotlin"} & set(args.languages):
             jar = Path(env.get("JNA_JAR", work/"jna.jar")).resolve()
             if not jar.is_file():
-                urllib.request.urlretrieve("https://repo.maven.apache.org/maven2/net/java/dev/jna/jna/5.17.0/jna-5.17.0.jar", jar)
+                try:
+                    urllib.request.urlretrieve("https://repo.maven.apache.org/maven2/net/java/dev/jna/jna/5.17.0/jna-5.17.0.jar", jar)
+                except urllib.error.URLError:
+                    urllib.request.urlretrieve("https://raw.githubusercontent.com/java-native-access/jna/5.17.0/dist/jna.jar", jar)
             if hashlib.sha256(jar.read_bytes()).hexdigest() != JNA_SHA256:
                 raise ValueError("JNA checksum mismatch")
             classes = work/"classes"
             classes.mkdir()
             classpath = os.pathsep.join(map(str, (jar, classes)))
-            run("javac", "--release", "8", "-classpath", jar, "-d", classes,
+            run("javac", "-source", "8", "-target", "8", "-Xlint:-options", "-classpath", jar, "-d", classes,
                 bindings/"jvm/src/main/java/dev/aevotum/Verifier.java", CONSUMERS/"Probe.java")
             if "java" in args.languages:
                 commands["java"] = ["java", "-classpath", classpath, "Probe"]
