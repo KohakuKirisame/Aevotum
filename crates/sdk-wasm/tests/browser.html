@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Aevotum WASM verification regression</title>
+<pre id="result">Running</pre>
+<script type="module">
+import { fixtureNames, runMatrix } from "./matrix.mjs";
+const result = document.querySelector("#result");
+const read = async url => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("Fixture load failed");
+    return new Uint8Array(await response.arrayBuffer());
+};
+let report;
+try {
+    const manifest = JSON.parse(new TextDecoder().decode(await read("./data/matrix.json")));
+    const bytes = await read("./pkg/aevotum_sdk_wasm_bg.wasm");
+    const files = new Map(await Promise.all(fixtureNames(manifest).map(async name => [name, await read("./data/" + name)])));
+    const fetchResource = globalThis.fetch;
+    try {
+        globalThis.fetch = () => { throw new Error("Verification attempted a fetch"); };
+        report = { runtime: navigator.userAgent, ...await runMatrix(bytes, manifest, files) };
+    } finally { globalThis.fetch = fetchResource; }
+} catch (error) { report = { passed: false, error: String(error.stack || error) }; }
+result.textContent = JSON.stringify(report);
+await fetch("./result", { method: "POST", body: result.textContent });
+</script>

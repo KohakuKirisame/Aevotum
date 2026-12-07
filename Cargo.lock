@@ -124,6 +124,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "aevotum-sdk-wasm"
+version = "0.1.0-dev"
+dependencies = [
+ "aevotum-sdk",
+ "js-sys",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "aevotum-vault"
 version = "0.1.0-dev"
 dependencies = [

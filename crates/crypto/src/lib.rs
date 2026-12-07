@@ -57,14 +57,33 @@ impl fmt::Display for CryptoError {
 }
 impl std::error::Error for CryptoError {}
 
-fn check_message(message: &[u8], context: &[u8]) -> Result<(), CryptoError> {
-    if message.len() > MAX_MESSAGE_BYTES {
+fn check_message(message_len: usize, context_len: usize) -> Result<(), CryptoError> {
+    if message_len > MAX_MESSAGE_BYTES {
         return Err(CryptoError::ResourceLimit);
     }
-    if context.len() > MAX_CONTEXT_BYTES {
+    if context_len > MAX_CONTEXT_BYTES {
         return Err(CryptoError::InvalidContextLength);
     }
     Ok(())
+}
+
+/// Check the primitive's complete size contract before a foreign adapter copies any bytes.
+pub fn check_signature_lengths(
+    suite_id: u16,
+    key_len: usize,
+    message_len: usize,
+    context_len: usize,
+    signature_len: usize,
+) -> Result<Suite, CryptoError> {
+    let suite = Suite::try_from(u64::from(suite_id)).map_err(|_| CryptoError::UnknownSuite)?;
+    check_message(message_len, context_len)?;
+    if key_len != suite.public_key_bytes() {
+        return Err(CryptoError::InvalidKeyLength);
+    }
+    if signature_len != suite.signature_bytes() {
+        return Err(CryptoError::InvalidSignatureLength);
+    }
+    Ok(suite)
 }
 
 /// Verify raw standard encodings, without interpreting a policy or state.
@@ -75,14 +94,13 @@ pub fn verify(
     context: &[u8],
     signature: &[u8],
 ) -> Result<(), CryptoError> {
-    let suite = Suite::try_from(u64::from(suite_id)).map_err(|_| CryptoError::UnknownSuite)?;
-    check_message(message, context)?;
-    if public_key.len() != suite.public_key_bytes() {
-        return Err(CryptoError::InvalidKeyLength);
-    }
-    if signature.len() != suite.signature_bytes() {
-        return Err(CryptoError::InvalidSignatureLength);
-    }
+    let suite = check_signature_lengths(
+        suite_id,
+        public_key.len(),
+        message.len(),
+        context.len(),
+        signature.len(),
+    )?;
     match suite {
         Suite::MlDsa65 => {
             let encoded = ml_dsa::EncodedVerifyingKey::<MlDsa65>::try_from(public_key)
@@ -237,7 +255,7 @@ impl SecretKey {
         message: &[u8],
         context: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
-        check_message(message, context)?;
+        check_message(message.len(), context.len())?;
         match &self.inner {
             Inner::Ml(key) => key
                 .expanded_key()
@@ -258,7 +276,7 @@ impl SecretKey {
         context: &[u8],
         rng: &mut R,
     ) -> Result<Vec<u8>, CryptoError> {
-        check_message(message, context)?;
+        check_message(message.len(), context.len())?;
         match &self.inner {
             Inner::Ml(key) => key
                 .expanded_key()

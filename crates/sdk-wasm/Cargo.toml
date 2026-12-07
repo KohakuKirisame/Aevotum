@@ -1,0 +1,24 @@
+[package]
+name = "aevotum-sdk-wasm"
+description = "Verify-only WebAssembly bindings for Aevotum"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+aevotum-sdk = { workspace = true, features = ["verify"] }
+wasm-bindgen = { version = "=0.2.130", default-features = false, features = ["std"] }
+js-sys = { version = "=0.3.107", default-features = false }
+
+[dev-dependencies]
+aevotum-sdk = { workspace = true, features = ["verify"] }
+serde_json = { version = "=1.0.154" }
+
+[lints]
+workspace = true

@@ -100,11 +100,10 @@ fn verify_report(bytes: &[u8], context: VerificationContext) -> Result<Report, E
 impl VerificationReport {
     /// Verify the supplied bytes with the normal ledger verifier and bind the result to the input.
     pub fn verify(bytes: &[u8], context: VerificationContext) -> Self {
-        Self::evaluate(
+        Self::from_parts(
             ReportInput::Bytes(bytes),
             Some(context.trusted_genesis),
             Some(context.expected_endpoint),
-            verify_report,
         )
     }
 
@@ -114,12 +113,20 @@ impl VerificationReport {
         trusted_genesis: &str,
         expected_endpoint: &str,
     ) -> Self {
-        Self::evaluate(
+        Self::from_parts(
             input,
             parse_digest(trusted_genesis),
             expected_endpoint.parse().ok(),
-            verify_report,
         )
+    }
+
+    /// The same diagnostic contract for adapters with binary digests and checked integers.
+    pub fn from_parts(
+        input: ReportInput<'_>,
+        trusted_genesis: Option<Digest>,
+        expected_endpoint: Option<ExpectedEndpoint>,
+    ) -> Self {
+        Self::evaluate(input, trusted_genesis, expected_endpoint, verify_report)
     }
 
     fn evaluate(

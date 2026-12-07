@@ -20,3 +20,40 @@ jobs:
 
   desktop:
     uses: ./.github/workflows/desktop.yml
+
+  wasm:
+    name: Offline WASM parity (Node and Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24.17.0
+          package-manager-cache: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.13"
+      - name: Install pinned Rust target
+        run: rustup target add wasm32-unknown-unknown
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ~/.cargo/registry
+            .tools/wasm-bindgen
+          key: wasm-cli-0.2.130-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - name: Install matching wasm-bindgen
+        run: cargo install --locked --version 0.2.130 wasm-bindgen-cli --root .tools/wasm-bindgen
+      - name: Compare native and real WASM results
+        run: python3 scripts/check_wasm.py --output .local/wasm-check --browser /usr/bin/google-chrome
+      - name: Archive verifier measurements and comparisons
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: offline-wasm-parity
+          path: |
+            .local/wasm-check/verification.json
+            .local/wasm-check/dependencies.json
+            .local/wasm-check/node-results.json
+            .local/wasm-check/chromium-results.json
+          include-hidden-files: true
+          if-no-files-found: error

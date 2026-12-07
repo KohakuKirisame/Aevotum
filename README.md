@@ -16,7 +16,7 @@
 ---
 
 > **Project stage · N0 Preview**  
-> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The local executor runs payments and frozen-target recovery with resource budgets, an in-memory Store and journals that a fresh process can replay. A local Python reference independently checks protocol semantics using shared signature providers. Offline evidence bundles require an explicit trusted genesis and expected endpoint. The local Security Scanner imports bounded manifests or verified evidence, reports four scoped risk classes, and compares deterministic inventories. The Vault CLI backs up individual keys and exchanges reviewed signatures between offline members. Vault Desktop opens requests and verifies evidence on macOS ARM64 and Windows x86_64. The desktop, SDK and CLI share VerificationReport v1. [Desktop guide](apps/vault-desktop/README.md) · [N0 Preview reports](#n0-preview-reports) · [Project website](https://aevotum.dev/)
+> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The local executor runs payments and frozen-target recovery with resource budgets, an in-memory Store and journals that a fresh process can replay. A local Python reference independently checks protocol semantics using shared signature providers. Offline evidence bundles require an explicit trusted genesis and expected endpoint. The local Security Scanner imports bounded manifests or verified evidence, reports four scoped risk classes, and compares deterministic inventories. The Vault CLI backs up individual keys and exchanges reviewed signatures between offline members. Vault Desktop opens requests and verifies evidence on macOS ARM64 and Windows x86_64. A verify-only WebAssembly adapter runs both signature families and replays local evidence in Node.js and Chromium. Desktop, CLI, native SDK and WebAssembly share VerificationReport v1. [WebAssembly guide](crates/sdk-wasm/README.md) · [Desktop guide](apps/vault-desktop/README.md) · [N0 Preview reports](#n0-preview-reports) · [Project website](https://aevotum.dev/)
 
 ## The long game
 
@@ -75,7 +75,7 @@ Aevotum starts with long-term asset control and reaches into a broader question:
 
 | Component | Role | Current stage |
 |---|---|---|
-| **Aevotum SDK** | A lightweight entry point for application developers, with opt-in functionality. | Encoding, signatures, authorization, local transitions and offline evidence |
+| **Aevotum SDK** | A lightweight entry point for application developers, with opt-in functionality. | Rust encoding, authorization and local transitions, with offline signatures and evidence verification also available through WebAssembly |
 | **Aevotum Vault** | Offline authorization, long-term custody, and recovery tooling. | Encrypted key backups, request review, offline signing and recovery submission |
 | **Aevotum Security Scanner** | Evidence-based discovery of cryptographic dependencies and migration obstacles. | Bounded local imports, four risk rules, deterministic inventory and diff |
 | **Aevotum Network** | A settlement and authorization layer for ordered, verifiable state transitions. | N0 local executor, memory Store and journal replay |

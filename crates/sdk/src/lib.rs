@@ -31,7 +31,8 @@ pub const SDK_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// These functions do not evaluate policies or ledger state.
 #[cfg(feature = "verify")]
 pub use aevotum_crypto::{
-    CryptoError, verify as verify_signature, verify_intent as verify_intent_signature,
+    CryptoError, check_signature_lengths, verify as verify_signature,
+    verify_intent as verify_intent_signature,
 };
 
 /// Policy evaluation namespace, available with `verify`.

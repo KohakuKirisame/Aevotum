@@ -21,6 +21,7 @@ EXPORTS = {
     "agreements": "agreements",
     "client": "client",
     "verify_signature": "verify",
+    "check_signature_lengths": "verify",
     "verify_intent_signature": "verify",
     "CryptoError": "verify",
 }
