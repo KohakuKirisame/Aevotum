@@ -16,7 +16,7 @@
 ---
 
 > **Project stage · N0 Preview**  
-> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The local executor runs payments and frozen-target recovery with resource budgets, an in-memory Store and journals that a fresh process can replay. A local Python reference independently checks protocol semantics using shared signature providers. Offline evidence bundles require an explicit trusted genesis and expected endpoint. The local Security Scanner imports bounded manifests or verified evidence, reports four scoped risk classes, and compares deterministic inventories. The Vault CLI backs up individual keys and exchanges reviewed signatures between offline members. Vault Desktop opens requests and verifies evidence on macOS ARM64 and Windows x86_64. The verify-only TypeScript SDK runs both signature families and replays local evidence in browser and Node.js workers. The external checkpoint interface binds an application subject and a local history to a 48-byte commitment. Wallets, Sigstore pipelines, AI model registries and chain clients can verify the same evidence. [SDK usage guide](https://aevotum.dev/sdk/) · [Language SDKs](packages/README.md) · [Rust package](https://crates.io/crates/aevotum-sdk) Desktop, CLI, native SDK and WebAssembly share VerificationReport v1. [TypeScript download and browser demo](https://aevotum.dev/docs/#typescript) · [Package and upgrade guide](packages/sdk-js/README.md) · [WebAssembly guide](crates/sdk-wasm/README.md) · [Desktop guide](apps/vault-desktop/README.md) · [N0 Preview reports](#n0-preview-reports) · [Project website](https://aevotum.dev/)
+> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The local executor runs payments and frozen-target recovery with resource budgets, an in-memory Store and journals that a fresh process can replay. A local Python reference independently checks protocol semantics using shared signature providers. Offline evidence bundles require an explicit trusted genesis and expected endpoint. The local Security Scanner imports bounded manifests or verified evidence, reports four scoped risk classes, and compares deterministic inventories. The Vault CLI backs up individual keys and exchanges reviewed signatures between offline members. Vault Desktop opens requests and verifies evidence on macOS ARM64 and Windows x86_64. The verify-only TypeScript SDK runs both signature families and replays local evidence in browser and Node.js workers. The external checkpoint interface binds an application subject and a local history to a 48-byte commitment. Wallets, Sigstore pipelines, AI model registries and chain clients can verify the same evidence. Desktop, CLI, native SDK and WebAssembly share VerificationReport v1. [SDK usage guide](https://aevotum.dev/sdk/) · [Language SDKs](packages/README.md) · [Tagged Rust SDK](https://github.com/KohakuKirisame/Aevotum/tree/sdk-v0.1.0-preview.2/crates/sdk) · [TypeScript download and browser demo](https://aevotum.dev/docs/#typescript) · [Package and upgrade guide](packages/sdk-js/README.md) · [WebAssembly guide](crates/sdk-wasm/README.md) · [Desktop guide](apps/vault-desktop/README.md) · [N0 Preview reports](#n0-preview-reports) · [Project website](https://aevotum.dev/)
 
 ## The long game
 
@@ -159,7 +159,13 @@ The bootstrap keeps Rust and the pinned license checker under `.tools/` and leav
 
 ### Bring only what you need
 
-Add the published preview to an existing application. The default profile verifies offline. Enable `client` for external checkpoint anchoring.
+Install the tagged preview directly in an existing Cargo project. The default profile verifies offline. Enable `client` for external checkpoint anchoring.
+
+```sh
+cargo add --git https://github.com/KohakuKirisame/Aevotum --tag sdk-v0.1.0-preview.2 aevotum-sdk --features client
+```
+
+The version dependency for crates.io is shown below. The [SDK installation guide](https://aevotum.dev/sdk/#rust) tracks registry availability for this preview.
 
 ```toml
 [dependencies.aevotum-sdk]
