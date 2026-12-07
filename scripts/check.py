@@ -4,7 +4,6 @@
 import argparse
 import os
 import platform
-import shutil
 import re
 import subprocess
 import sys
@@ -42,6 +41,7 @@ def static_checks():
     if (ROOT / ".git").exists():
         subprocess.run(["git", "diff", "--check"], cwd=ROOT, check=True)
         subprocess.run(["git", "diff", "--cached", "--check"], cwd=ROOT, check=True)
+    print("Workspace packages: " + ", ".join(sorted(seen)), flush=True)
     print(f"Static checks passed ({len(seen)} workspace crates).", flush=True)
 
 
@@ -56,11 +56,9 @@ def main():
         return
     subprocess.run([sys.executable, str(ROOT / "scripts/check_licenses.py")], cwd=ROOT, check=True)
     if platform.system() in ("Darwin", "Windows"):
-        npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
-        if npm is None:
-            raise SystemExit("Vault Desktop checks require Node.js and npm.")
-        for args in (["ci", "--no-audit", "--no-fund"], ["run", "build"]):
-            subprocess.run([npm, *args], cwd=ROOT / "apps/vault-desktop", check=True)
+        subprocess.run([sys.executable, str(ROOT / "scripts/check_desktop.py"), "--frontend-only"], check=True)
+    else:
+        print("Native Tauri commands and installed UI run on macOS and Windows in the desktop CI jobs.", flush=True)
     commands = [
         ["fmt", "--all", "--", "--check"],
         ["clippy", "--workspace", "--all-targets", "--all-features", "--locked", "--", "-D", "warnings"],

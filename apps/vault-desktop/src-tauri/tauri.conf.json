@@ -1,6 +1,6 @@
 {
   "productName": "Aevotum Vault",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "identifier": "org.aevotum.vault.desktop",
   "build": {
     "frontendDist": "../dist",
@@ -42,6 +42,14 @@
       "../../../third-party/": "licenses/third-party/",
       "../src/dm-sans-OFL.txt": "licenses/apps/vault-desktop/src/dm-sans-OFL.txt",
       "../dist/frontend-licenses.txt": "licenses/frontend-licenses.txt"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      },
+      "webviewInstallMode": {
+        "type": "skip"
+      }
     }
   }
 }

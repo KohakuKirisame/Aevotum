@@ -1,0 +1,171 @@
+"""Operate the installed Vault through native accessibility and compare its exports with the CLI."""
+
+import json
+import os
+import subprocess
+import sys
+import time
+
+from desktop_package import checksum
+from dev import ROOT
+
+DRIVERS = ROOT / "apps/vault-desktop/tests/installed"
+REPORT_NAME = "verification-report.json"
+
+
+def exercise(application, fixture, out, cli):
+    """The release executable receives no test arguments, JavaScript or fixture paths."""
+    out.mkdir()
+    profile = out / "profile"
+    profile.mkdir()
+    work = out / "working directory"
+    work.mkdir()
+    assert not list(profile.iterdir()) and not list(work.iterdir())
+    valid = fixture / "preview/histories/recovery.evidence"
+    damaged = fixture / "preview/histories/truncated.evidence"
+    checkpoint = fixture / "checkpoint.json"
+    files = [valid, damaged, checkpoint]
+    before = {p.name: checksum(p) for p in files}
+    outputs = {}
+    steps = []
+
+    def step(action, value=""):
+        steps.append([action, str(value)])
+
+    def select(label, path):
+        step("click", label)
+        step("open", path)
+
+    def export(name):
+        folder = out / name
+        folder.mkdir()
+        outputs[name] = folder / REPORT_NAME
+        step("click", "Export report")
+        step("save", outputs[name])
+        step("expect", "Report saved.")
+
+    step("expect", "Awaiting input")
+    step("disabled", "Verify evidence")
+    step("click", "Browse")
+    step("cancel")
+    step("expect", "File selection cancelled.")
+    step("disabled", "Verify evidence")
+    select("Browse", valid)
+    step("expect", valid.name)
+    select("Load JSON", checkpoint)
+    step("click", "Verify evidence")
+    step("expect", "Verified at height 31")
+    step("click", "Export report")
+    step("cancel")
+    step("expect", "Report export cancelled.")
+    export("accepted")
+    step("click", "Verify evidence")
+    step("expect", "Verified at height 31")
+    export("repeated")
+    select("Replace", damaged)
+    step("expect", damaged.name)
+    step("absent", "Export report")
+    step("click", "Verify evidence")
+    step("expect", "Evidence rejected")
+    step("expect", "MALFORMED")
+    export("rejected")
+    step("click", "Replace")
+    step("cancel")
+    step("expect", "File selection cancelled.")
+    step("absent", "Export report")
+    step("disabled", "Verify evidence")
+    step("click", "Browse")
+    step("open", valid)
+    step("click", "Verify evidence")
+    step("expect", "Verified at height 31")
+    export("recovered")
+    plan = out / "ui-plan.json"
+    plan.write_text(json.dumps(steps), encoding="utf-8")
+    env = os.environ.copy()
+    mac = sys.platform == "darwin"
+    if mac:
+        env["CFFIXED_USER_HOME"] = str(profile)
+        executable = [
+            "/usr/bin/sandbox-exec",
+            "-p",
+            '(version 1)(allow default)(deny network-outbound (remote ip "*:*"))',
+            str(application),
+        ]
+        offline = "macOS per-process outbound IP sandbox"
+    else:
+        env["WEBVIEW2_USER_DATA_FOLDER"] = str(profile / "WebView2")
+        env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = (
+            "--force-renderer-accessibility --disable-background-networking --proxy-server=http://127.0.0.1:9 --proxy-bypass-list=<-loopback>"
+        )
+        executable = [str(application)]
+        offline = "WebView2 closed local proxy"
+    started = time.monotonic()
+    child = subprocess.Popen(executable, cwd=work, env=env)
+    try:
+        if mac:
+            driver = ["osascript", "-l", "JavaScript", DRIVERS / "macos.js"]
+        else:
+            driver = [
+                "powershell",
+                "-NoProfile",
+                "-NonInteractive",
+                "-File",
+                DRIVERS / "windows.ps1",
+            ]
+        subprocess.run([*driver, str(child.pid), plan], check=True, timeout=360)
+    finally:
+        if child.poll() is None:
+            child.terminate()
+            try:
+                child.wait(timeout=12)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+    expected = {
+        "accepted": "matched",
+        "repeated": "matched",
+        "recovered": "matched",
+        "rejected": "truncated",
+    }
+    trust = json.loads(checkpoint.read_bytes())
+    for case, path in outputs.items():
+        source = damaged if case == "rejected" else valid
+        report = subprocess.run(
+            [
+                cli,
+                "evidence",
+                "report",
+                source,
+                trust["trusted_genesis"],
+                trust["expected_endpoint"],
+            ],
+            capture_output=True,
+            timeout=30,
+        )
+        reference = fixture / "preview" / (expected[case] + ".json")
+        if (
+            report.returncode != (2 if case == "rejected" else 0)
+            or json.loads(report.stdout) != json.loads(reference.read_bytes())
+            or path.read_bytes() != report.stdout
+        ):
+            raise ValueError(f"Installed export differs from the CLI: {case}")
+    if {p.name: checksum(p) for p in files} != before:
+        raise ValueError("An input was changed")
+    if set(out.rglob(REPORT_NAME)) != set(outputs.values()):
+        raise ValueError("Unexpected report destination")
+    profile_entries = sorted(p.name for p in profile.iterdir())
+    if not mac and not (profile / "WebView2").is_dir():
+        raise ValueError("WebView2 did not initialize the fresh profile")
+    return {
+        "profile_entries_after_exit": profile_entries,
+        "driver": "macOS System Events accessibility"
+        if mac
+        else "Windows UI Automation",
+        "fresh_profile": True,
+        "working_directory_initially_empty": True,
+        "offline": offline,
+        "steps": len(steps),
+        "input_sha256": before,
+        "export_sha256": {k: checksum(p) for k, p in outputs.items()},
+        "elapsed_seconds": round(time.monotonic() - started, 3),
+    }

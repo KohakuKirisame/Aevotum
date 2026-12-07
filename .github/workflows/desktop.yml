@@ -1,5 +1,5 @@
 name: Vault Desktop native checks
-on: [push, pull_request]
+on: [workflow_call, workflow_dispatch]
 permissions:
   contents: read
 
@@ -35,14 +35,18 @@ jobs:
           path: ~/.cargo/registry
           key: vault-registry-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
       - name: Run real WebView and public fixture checks
-        run: python scripts/check_desktop.py --output .local/native
+        run: python scripts/check_desktop.py --installed --output .local/native
       - name: Archive the tested application and native results
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: vault-desktop-${{ matrix.target }}
           path: |
-            .local/native/Vault-Desktop-*.zip
+            .local/native/Vault-Desktop-*.dmg
+            .local/native/Vault-Desktop-*-setup.exe
             .local/native/native-results.json
+            .local/native/component-tests.tap
+            .local/native/rust-command-tests.log
+            .local/native/license-tests.log
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 30

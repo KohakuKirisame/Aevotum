@@ -57,6 +57,7 @@ export const labels = {
     ],
     checking: ["Checking locally…", "正在本地核验…", "正在本機核驗…"],
     saving: ["Saving report…", "正在保存报告…", "正在儲存報告…"],
+    saveCancelled: ["Report export cancelled.", "已取消导出报告。", "已取消匯出報告。"],
     saved: ["Report saved.", "报告已保存。", "報告已儲存。"],
     result: ["Verification result", "核验结果", "核驗結果"],
     requestResult: ["Request review", "请求审阅", "請求檢視"],

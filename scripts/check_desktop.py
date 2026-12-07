@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import plistlib
 import struct
 import shutil
@@ -16,6 +17,9 @@ import tomllib
 import zipfile
 
 from dev import ROOT, rust_environment
+from desktop_installed import exercise
+from desktop_package import create_installer, install, outbound_block
+from check_frontend_licenses import check as check_frontend_licenses
 from desktop_matrix import capture
 from desktop_notices import rust_notices
 from recovery_demo import NORMAL, TRUSTED, manifest
@@ -36,6 +40,9 @@ def check_config():
             or app.get("withGlobalTauri") or any(w["dragDropEnabled"] or w["devtools"] for w in app["windows"])
             or "devUrl" in config["build"] or config["build"]["frontendDist"] != "../dist"):
         raise ValueError("Unexpected desktop capabilities or input channel")
+    windows = config["bundle"]["windows"]
+    if windows["nsis"]["installMode"] != "currentUser" or windows["webviewInstallMode"] != {"type":"skip"}:
+        raise ValueError("Expected a current-user installer with a preinstalled WebView2 runtime")
     directives = dict((parts[0], set(parts[1:])) for chunk in security["csp"].split(";") if (parts := chunk.split()))
     expected_csp = {k: {"'none'"} for k in ("default-src", "object-src", "base-uri", "frame-src", "frame-ancestors", "form-action")}
     expected_csp.update({k: {"'self'"} for k in ("script-src", "style-src", "img-src", "font-src")})
@@ -125,9 +132,20 @@ def main():
     parser.add_argument("--output", type=Path, help="New directory for native checks and the application archive")
     parser.add_argument("--capture-views", action="store_true", help="Save rendered synthetic views for visual review")
     parser.add_argument("--config-only", action="store_true")
+    parser.add_argument("--frontend-only", action="store_true", help="Run component tests, production build and frontend license audit")
+    parser.add_argument("--installed", action="store_true", help="Install into a fresh destination and operate the real OS file panels on a GUI test account")
     args = parser.parse_args()
     check_config()
     if args.config_only:
+        return
+    if args.frontend_only:
+        npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
+        if not npm:
+            parser.error("Node.js and npm are required")
+        for flags in (["ci","--no-audit","--no-fund"],["run","test:components"],["run","build"]):
+            subprocess.run([npm,*flags],cwd=APP,check=True)
+        check_frontend_licenses()
+        subprocess.run([sys.executable, APP/"tests/test_licenses.py"], check=True)
         return
     target = {("Darwin", "arm64"): "aarch64-apple-darwin", ("Windows", "amd64"): "x86_64-pc-windows-msvc"}.get(
         (platform.system(), platform.machine().lower()))
@@ -142,11 +160,18 @@ def main():
     if not npm:
         raise SystemExit("Node.js and npm are required")
     timings = []
-    def run(command, *, cwd=ROOT, timeout=1200):
+    def run(command, *, cwd=ROOT, timeout=1200, log=None):
         start = time.monotonic()
         show = list(map(str, command))
         print("+", subprocess.list2cmdline(show), flush=True)
-        subprocess.run(show, cwd=cwd, env=env, check=True, timeout=timeout)
+        if log is None:
+            subprocess.run(show, cwd=cwd, env=env, check=True, timeout=timeout)
+        else:
+            result = subprocess.run(show, cwd=cwd, env=env, timeout=timeout, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
+            (out / log).write_text(result.stdout, encoding="utf-8")
+            print(result.stdout, flush=True)
+            result.check_returncode()
         timings.append({"command": [Path(show[0]).name, *show[1:]], "seconds": round(time.monotonic()-start, 3)})
     def output(*cmd):
         return subprocess.check_output(cmd, cwd=ROOT, env=env, encoding="utf-8").strip()
@@ -155,13 +180,16 @@ def main():
     if "host: " + target not in rust or "release: " + pinned not in rust:
         raise ValueError("Native architecture or Rust version mismatch")
     run([npm, "ci", "--no-audit", "--no-fund"], cwd=APP)
+    run([npm, "run", "test:components"], cwd=APP, log="component-tests.tap")
     run([npm, "run", "build"], cwd=APP)
+    frontend_licenses = check_frontend_licenses()
+    run([sys.executable, APP / "tests/test_licenses.py"], log="license-tests.log")
     graph = output("cargo", "tree", "--locked", "-p", PACKAGE, "-e", "normal,features")
     if any(term in graph for term in ('aevotum-sdk feature "signing"', 'aevotum-vault feature "custody"',
                                        "argon2 v", "aes-gcm v", "aevotum-node v", "aevotum-cli v")):
         raise ValueError("Privileged desktop dependency")
     (out / "desktop-graph.txt").write_text(graph + "\n", encoding="utf-8")
-    run(["cargo", "test", "--release", "--locked", "-p", PACKAGE])
+    run(["cargo", "test", "--release", "--locked", "-p", PACKAGE], log="rust-command-tests.log")
     run(["cargo", "build", "--release", "--locked", "-p", "aevotum-cli"])
     run(["cargo","build","--release","--locked","-p","aevotum-sdk","--no-default-features","--features","verify","--example","inspect_history"])
     bundle_args = ["--no-bundle"] if win else ["--bundles", "app"]
@@ -230,6 +258,8 @@ def main():
         with executable.open("rb") as stream:
             if struct.unpack("<II", stream.read(8)) != (0xfeedfacf, 0x0100000c):
                 raise ValueError("Expected ARM64 Mach-O header")
+    rust_notice = out / "THIRD-PARTY-RUST.txt"
+    rust_notice.write_bytes(rust_notices(output, target, PACKAGE))
     archive = out / ("Vault-Desktop-" + target + ".zip")
     if win:
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zipped:
@@ -239,13 +269,31 @@ def main():
                 if p.is_file():
                     zipped.write(p, p.relative_to(ROOT).as_posix())
     else:
+        shutil.copyfile(rust_notice, app / "Contents/Resources/licenses/THIRD-PARTY-RUST.txt")
         # Seal the complete .app, including its Info.plist and bundled resources.
         # The linker's ad-hoc executable signature alone does not seal a bundle.
         run(["codesign", "--force", "--sign", "-", "--timestamp=none", app])
         run(["codesign", "--verify", "--deep", "--strict", app])
         run(["ditto", "-c", "-k", "--keepParent", app, archive])
     with zipfile.ZipFile(archive, "a", zipfile.ZIP_DEFLATED) as zipped:
-        zipped.writestr("THIRD-PARTY-RUST.txt", rust_notices(output,target,PACKAGE))
+        zipped.write(rust_notice, "THIRD-PARTY-RUST.txt")
+    installer = create_installer(out, app, rust_notice, run, npm, release)
+    version = json.loads((APP / "src-tauri/tauri.conf.json").read_bytes())["version"]
+    components = re.findall(r"^ok \d+ - (.+)$", (out/"component-tests.tap").read_text(encoding="utf-8"), re.MULTILINE)
+    tests = re.findall(r"^test (\S+) \.\.\. ok$", (out/"rust-command-tests.log").read_text(encoding="utf-8"), re.MULTILINE)
+    command_cases = [case for case in tests if case.startswith("native::tests::")]
+    if not components or not command_cases:
+        raise ValueError("No component or native command test results")
+    gate = {"components":components,"rust_commands":command_cases,"workspace_boundaries":[c for c in tests if c not in command_cases],
+            "installer":installer.name,"installer_bytes":installer.stat().st_size,"installer_sha256":sha(installer),
+            "frontend_licenses":frontend_licenses,"cargo_lock_sha256":sha(ROOT/"Cargo.lock"),
+            "npm_lock_sha256":sha(APP/"package-lock.json"),"installed_ui":None}
+    if args.installed:
+        with install(installer, out, executable, rust_notice, version, run) as (installed, receipt):
+            with outbound_block(installed) as blocked:
+                receipt.update(exercise(installed, fixture, out/"first-run", cli))
+                receipt["application_firewall_rule"] = blocked
+            gate["installed_ui"] = receipt
     record = {"target": target, "system": platform.platform(), "source_commit": output("git","rev-parse","HEAD"),
               "versions": {"rust": rust, "node": output("node","--version"), "npm": output(npm,"--version")},
               "webview": "WebView2" if win else "WKWebView",
@@ -259,6 +307,7 @@ def main():
                      "request_cases":[r["name"] for r in matrix["requests"]]+["changed.avreq"],
                      "offline":offline, "responsiveness":results["main"]["responsiveness"],
                      "release_version": json.loads((APP/"src-tauri/tauri.conf.json").read_bytes())["version"]}
+    record["g15"] = gate
     write(out / "native-results.json", record)
     print(f"Native desktop checks passed on {target}. Evidence: {out}", flush=True)
 

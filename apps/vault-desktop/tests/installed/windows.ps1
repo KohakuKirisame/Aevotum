@@ -1,0 +1,84 @@
+# Drive the installed WebView2 application and the Win32 Common Item Dialog with UI Automation.
+param([int]$TargetPid, [string]$PlanFile)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+# Common Item Dialogs can expose classic Button and Edit controls as UIA panes.
+# Use their Win32 control messages only inside the confirmed Vault file dialog.
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public static class VaultDialog {
+    [DllImport("user32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+    public static extern IntPtr SendMessageTimeout(IntPtr control, uint message, UIntPtr param, string text, uint flags, uint timeout, out UIntPtr result);
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern bool PostMessage(IntPtr control, uint message, UIntPtr w, IntPtr l);
+}
+"@
+$ui = [System.Windows.Automation.AutomationElement]
+$scope = [System.Windows.Automation.TreeScope]
+$any = [System.Windows.Automation.Condition]::TrueCondition
+$plan = Get-Content -LiteralPath $PlanFile -Raw -Encoding UTF8 | ConvertFrom-Json
+function Wait-For($label, [scriptblock]$read) {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    while ($clock.Elapsed.TotalSeconds -lt 18) {
+        try { $item = & $read; if ($item) {return $item} }
+        catch [System.Windows.Automation.ElementNotAvailableException] { }
+        Start-Sleep -Milliseconds 150
+    }
+    throw "Did not observe $label"
+}
+$proc = Get-Process -Id $TargetPid
+$main = Wait-For 'Vault launch' { $proc.Refresh(); if ($proc.MainWindowHandle -ne 0) { $ui::FromHandle($proc.MainWindowHandle) } }
+function Find-Element($name, $button) {
+    foreach ($el in $main.FindAll($scope::Descendants, $any)) {
+        if (([string]$el.Current.Name).Trim().TrimEnd([char]0x2026) -ceq $name -and
+            (!$button -or $el.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button)) {return $el}
+    }
+}
+function Find-Panel {
+    foreach ($el in $ui::RootElement.FindAll($scope::Children, $any)) {
+        if ($el.Current.ProcessId -eq $TargetPid -and $el.Current.ClassName -eq '#32770') {return $el}
+    }
+    $cond = [System.Windows.Automation.PropertyCondition]::new($ui::ClassNameProperty, '#32770')
+    return $main.FindFirst($scope::Descendants, $cond)
+}
+function Press($el) {
+    $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
+foreach ($step in $plan) {
+    $action, $value = $step
+    Write-Output ("Installed UI: " + $action)
+    switch ($action) {
+        'expect'   { $null = Wait-For $value {Find-Element $value $false} }
+        'disabled' { $null = Wait-For "disabled $value" { $e = Find-Element $value $true; $e -and !$e.Current.IsEnabled } }
+        'absent'   { if (Find-Element $value $true) {throw "Unexpected button $value"} }
+        'click'    { Press (Wait-For $value { $e = Find-Element $value $true; if ($e -and $e.Current.IsEnabled) { $e } }) }
+        default {
+            $panel = Wait-For 'system file chooser' {Find-Panel}
+            if ($action -eq 'cancel') {
+                $buttonId = '2'
+            } elseif ($action -in 'open','save') {
+                $edit = Wait-For 'File name' {
+                    foreach ($e in $panel.FindAll($scope::Descendants, $any)) {
+                        if ($e.Current.ClassName -eq 'Edit' -and $e.Current.AutomationId -eq '1148') { return $e }
+                    }
+                }
+                $responseValue = [UIntPtr]::Zero
+                if ([VaultDialog]::SendMessageTimeout([IntPtr]$edit.Current.NativeWindowHandle, 0x000c, [UIntPtr]::Zero,
+                        $value, 2, 3000, [ref]$responseValue) -eq [IntPtr]::Zero) {throw 'Could not set file name'}
+                $buttonId = '1'
+            } else {throw "Unknown action $action"}
+            $response = Wait-For 'dialog response' {
+                foreach ($e in $panel.FindAll($scope::Descendants, $any)) {
+                    if ($e.Current.ClassName -eq 'Button' -and
+                        $e.Current.AutomationId -eq $buttonId -and $e.Current.IsEnabled) { return $e }
+                }
+            }
+            if (![VaultDialog]::PostMessage([IntPtr]$response.Current.NativeWindowHandle, 0x00f5, [UIntPtr]::Zero, [IntPtr]::Zero)) {
+                throw 'Could not operate the native dialog button'
+            }
+            $null = Wait-For 'closed file chooser' { !(Find-Panel) }
+        }
+    }
+}

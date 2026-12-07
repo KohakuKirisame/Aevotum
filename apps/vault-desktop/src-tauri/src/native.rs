@@ -87,6 +87,15 @@ struct Host {
     worker: Arc<AtomicBool>,
 }
 impl Host {
+    fn new(picker: impl Fn(Dialog, Language) -> Option<PathBuf> + Send + Sync + 'static) -> Self {
+        Self {
+            session: Mutex::default(),
+            picker: Box::new(picker),
+            dialog: Arc::default(),
+            worker: Arc::default(),
+        }
+    }
+
     fn lock(&self) -> Result<MutexGuard<'_, Workspace>> {
         self.session.lock().map_err(|_| "HOST_FAILURE")
     }
@@ -224,12 +233,7 @@ pub fn builder(
     picker: impl Fn(Dialog, Language) -> Option<PathBuf> + Send + Sync + 'static,
 ) -> tauri::Builder<Wry> {
     tauri::Builder::default()
-        .manage(Arc::new(Host {
-            session: Mutex::default(),
-            picker: Box::new(picker),
-            dialog: Arc::default(),
-            worker: Arc::default(),
-        }))
+        .manage(Arc::new(Host::new(picker)))
         .invoke_handler(tauri::generate_handler![
             select_input,
             select_checkpoint,
@@ -264,3 +268,6 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("Vault Desktop runtime");
 }
+
+#[cfg(test)]
+mod tests;

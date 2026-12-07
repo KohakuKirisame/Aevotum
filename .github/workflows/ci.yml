@@ -17,3 +17,6 @@ jobs:
         run: python3 scripts/bootstrap.py
       - name: Check licenses, formatting, Clippy, tests, and SDK profiles
         run: python3 scripts/check.py
+
+  desktop:
+    uses: ./.github/workflows/desktop.yml

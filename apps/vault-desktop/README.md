@@ -2,9 +2,12 @@
 
 Vault Desktop inspects a Vault signing request or replays an N0 evidence bundle on macOS ARM64 and Windows x86_64. The app runs offline using the Rust SDK and the platform WebView. Only the local main window receives the four file and review commands and the window appearance setting.
 
-## Download 0.2.0
+## Install 0.3.0
 
-Extract the ZIP for your CPU. On Apple silicon, open **Aevotum Vault.app**. On x64 Windows, open **Aevotum Vault.exe** with the Microsoft Edge WebView2 runtime installed. The release includes the SHA-256 digest of each archive. The macOS application has an ad-hoc signature and the Windows executable is unsigned. [macOS ARM64](https://github.com/KohakuKirisame/Aevotum/releases/download/vault-desktop-v0.2.0/Vault-Desktop-aarch64-apple-darwin.zip) · [Windows x86_64](https://github.com/KohakuKirisame/Aevotum/releases/download/vault-desktop-v0.2.0/Vault-Desktop-x86_64-pc-windows-msvc.zip) · [SHA256SUMS.txt](https://github.com/KohakuKirisame/Aevotum/releases/download/vault-desktop-v0.2.0/SHA256SUMS.txt)
+- On Apple silicon, mount the disk image, copy **Aevotum Vault.app** to Applications and eject the image. This preview uses an ad-hoc signature with sealed resources and has not been notarized. [macOS ARM64 DMG](https://github.com/KohakuKirisame/Aevotum/releases/download/vault-desktop-v0.3.0/Vault-Desktop-macOS-arm64.dmg)
+- On Windows x86_64, run the current-user NSIS installer and launch **Aevotum Vault**. Install Microsoft Edge WebView2 before taking the computer offline. The installer uses the existing runtime and carries no Authenticode signature. [Windows x86_64 setup](https://github.com/KohakuKirisame/Aevotum/releases/download/vault-desktop-v0.3.0/Vault-Desktop-Windows-x86_64-setup.exe)
+
+Compare the installer digest using `shasum -a 256 FILE.dmg` on macOS or `Get-FileHash FILE.exe -Algorithm SHA256` in PowerShell. [Release checksums](https://github.com/KohakuKirisame/Aevotum/releases/download/vault-desktop-v0.3.0/SHA256SUMS.txt)
 
 ## Appearance and language
 
@@ -41,14 +44,11 @@ From the repository root, an end-to-end check builds the native application, run
 python3 scripts/check_desktop.py --output .local/desktop-check
 ```
 
-On Windows use `python` in place of `python3`. On macOS the script can use the installation from `scripts/bootstrap.py`. Otherwise it uses the host's rustup installation. Open the `.app` or `.exe` in the resulting platform ZIP. Native CI also attaches the two development builds and their verification records to each successful workflow. Developer ID notarization and Authenticode signing belong to release packaging. [Native builds](https://github.com/KohakuKirisame/Aevotum/actions/workflows/desktop.yml)
+On Windows use `python` in place of `python3`. Both build commands use the committed npm and Cargo locks. The installer and native test record are written to the new output directory.
 
-To rebuild only the application with the pinned Rust compiler available on PATH, run the following in `apps/vault-desktop`. The Windows executable can also be built with `--no-bundle`.
+To run the installed application through its real system dialogs, add `--installed`. Use a fresh interactive user account on macOS ARM64 or Windows x86_64. The macOS test driver uses System Events with the test account's Accessibility permission. Windows uses UI Automation and the Common Item Dialog. The acceptance job installs from the native package, operates the installed binary with a new profile and working directory, and compares each JSON export with the CLI. macOS ejects the image before launching the copy. The Windows test removes its installation after checking it. [Full CI](https://github.com/KohakuKirisame/Aevotum/actions/workflows/ci.yml)
 
-```sh
-npm ci
-npm run tauri -- build --no-bundle -- --locked
-```
+To run the renderer checks separately, use `python3 scripts/check_desktop.py --frontend-only`. React component tests use jsdom and mocked IPC to exercise cancellation, repeated saves, stale results and rejection rendering. Rust command tests exercise the production command functions, error codes, file admission and export with a controlled chooser. The native bridge driver exercises real IPC, WebViews, capabilities and the verifier. The installed-app driver uses the shipping executable and the OS file panels. Runtime npm notices are checked against the lockfile and installed package texts. The packaged application also includes the font license, Rust notices and project notices.
 
 ## Read-only boundary
 
