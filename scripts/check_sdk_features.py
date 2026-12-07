@@ -105,6 +105,11 @@ def main():
             example = (ROOT / "crates/sdk/examples/encoding.rs").read_text()
             example = "\n".join(line for line in example.splitlines() if not line.startswith("//!"))
             program += example.replace("fn main()", "fn exercise_encoding()")
+            if "client" in active:
+                example = (ROOT / "crates/sdk/examples/external_anchor.rs").read_text()
+                example = "\n".join(line for line in example.splitlines() if not line.startswith("//!"))
+                program += "\nmod anchor_probe {\n" + example.replace("fn main()", "pub fn exercise()") + "\n}\n"
+                program = program.replace("    exercise_encoding()", "    anchor_probe::exercise().unwrap();\n    exercise_encoding()", 1)
             if "verify" in active:
                 policy_example = (ROOT / "crates/sdk/examples/authorization.rs").read_text()
                 policy_example = "\n".join(line for line in policy_example.splitlines() if not line.startswith("//!"))
@@ -203,6 +208,7 @@ fn exercise_signing() {
                 "dependencies": sorted(actual),
                 "disabled_exports_rejected": sorted(absent),
                 "encoding_example_executed": True,
+                "external_anchor_roundtrip": "client" in active,
                 "both_suites_verified_without_signing_requirement": "verify" in active,
                 "policy_authorization_without_signing_requirement": "verify" in active,
                 "local_transitions_without_signing_requirement": "verify" in active,

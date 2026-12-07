@@ -1,6 +1,6 @@
 import { limits, VerificationError } from "./api.js";
 import type { Checkpoint, IntentView, SignatureInput, VerificationReport, Verifier, VerifyOptions } from "./api.js";
-import { evidence, inputSize, intent, signature, snapshot } from "./inputs.js";
+import { anchored, commitment, evidence, inputSize, intent, signature, snapshot } from "./inputs.js";
 import type { Operation, Port, Reply, Request, Result, Spawn } from "./messages.js";
 
 interface Job {
@@ -33,7 +33,8 @@ class Client implements Verifier {
         return new Promise((resolve, reject) => {
             this.initialized = () => resolve(Object.freeze({
                 inspectIntent: this.inspectIntent.bind(this), verifySignature: this.verifySignature.bind(this),
-                verifyEvidence: this.verifyEvidence.bind(this), close: this.close.bind(this),
+                verifyEvidence: this.verifyEvidence.bind(this), checkpointCommitment: this.checkpointCommitment.bind(this),
+                verifyAnchoredEvidence: this.verifyAnchoredEvidence.bind(this), close: this.close.bind(this),
             }));
             this.initFailed = reject;
             this.launch();
@@ -182,6 +183,12 @@ class Client implements Verifier {
     }
     verifySignature(input: SignatureInput, options?: VerifyOptions): Promise<true> {
         return this.submit(() => signature(input), options);
+    }
+    checkpointCommitment(descriptor: string, options?: VerifyOptions): Promise<Uint8Array> {
+        return this.submit(() => commitment(descriptor), options);
+    }
+    verifyAnchoredEvidence(bytes: Uint8Array, descriptor: string, pin: Uint8Array, options?: VerifyOptions): Promise<VerificationReport> {
+        return this.submit(() => anchored(bytes, descriptor, pin), options);
     }
     verifyEvidence(bytes: Uint8Array, checkpoint: Checkpoint, options?: VerifyOptions): Promise<VerificationReport> {
         return this.submit(() => evidence(bytes, checkpoint), options);

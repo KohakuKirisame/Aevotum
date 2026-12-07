@@ -8,6 +8,7 @@ members = [
     "crates/evidence",
     "crates/sdk",
     "crates/sdk-wasm",
+    "crates/sdk-native",
     "crates/scanner",
     "crates/vault",
     "crates/node",
@@ -21,17 +22,19 @@ edition = "2024"
 rust-version = "1.100"
 authors = ["KohakuKirisame <f.cao@students.uu.nl>"]
 license = "Apache-2.0"
+repository = "https://github.com/KohakuKirisame/Aevotum"
+homepage = "https://aevotum.dev"
 publish = false
 
 [workspace.metadata.tools]
 cargo-deny = "0.22.3"
 
 [workspace.dependencies]
-aevotum-core = { path = "crates/core" }
-aevotum-crypto = { path = "crates/crypto", default-features = false }
-aevotum-policy = { path = "crates/policy", default-features = false }
-aevotum-evidence = { path = "crates/evidence", default-features = false }
-aevotum-sdk = { path = "crates/sdk", default-features = false }
+aevotum-core = { path = "crates/core", version = "=0.1.0-preview.2" }
+aevotum-crypto = { path = "crates/crypto", version = "=0.1.0-preview.2", default-features = false }
+aevotum-policy = { path = "crates/policy", version = "=0.1.0-preview.2", default-features = false }
+aevotum-evidence = { path = "crates/evidence", version = "=0.1.0-preview.2", default-features = false }
+aevotum-sdk = { path = "crates/sdk", version = "=0.1.0-preview.2", default-features = false }
 aevotum-node = { path = "crates/node" }
 aevotum-scanner = { path = "crates/scanner" }
 aevotum-vault = { path = "crates/vault", default-features = false }

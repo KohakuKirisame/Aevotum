@@ -19,8 +19,8 @@ export async function loadVerifier(bytes) {
         const compiled = await WebAssembly.compile(bytes);
         const api = await import("./aevotum_sdk_wasm.js");
         api.initSync({ module: compiled });
-        const { validateCbor, inspectIntent, keyId, registryDigest, genesisDigests, verifySignature, verifyEvidence } = api;
-        return Object.freeze({ validateCbor, inspectIntent, keyId, registryDigest, genesisDigests, verifySignature, verifyEvidence });
+        const { validateCbor, inspectIntent, keyId, registryDigest, genesisDigests, verifySignature, verifyEvidence, checkpointCommitment, verifyAnchoredEvidence } = api;
+        return Object.freeze({ validateCbor, inspectIntent, keyId, registryDigest, genesisDigests, verifySignature, verifyEvidence, checkpointCommitment, verifyAnchoredEvidence });
     })();
     try { return await pending; }
     catch {

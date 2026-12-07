@@ -48,49 +48,18 @@ impl fmt::Display for ExpectedEndpoint {
 impl FromStr for ExpectedEndpoint {
     type Err = Error;
     fn from_str(value: &str) -> Result<Self, Error> {
-        let invalid = || Error::new("endpoint", "INVALID_EXPECTATION");
-        if value.len() > 138 {
-            return Err(invalid());
-        }
-        let parts: Vec<_> = value.split(':').collect();
-        if parts.len() != 3 {
-            return Err(invalid());
-        }
-        let number = |s: &str| -> Result<u64, Error> {
-            if s.is_empty()
-                || !s.bytes().all(|b| b.is_ascii_digit())
-                || (s.len() > 1 && s.starts_with('0'))
-            {
-                return Err(invalid());
-            }
-            s.parse().map_err(|_| invalid())
-        };
-        let event_count = number(parts[0])?;
-        let height = number(parts[1])?;
-        if event_count > local_log::MAX_LOG_EVENTS as u64 {
-            return Err(invalid());
-        }
+        let (event_count, height, execution_digest) = aevotum_core::parse_replay_endpoint(value)
+            .ok_or_else(|| Error::new("endpoint", "INVALID_EXPECTATION"))?;
         Ok(Self {
             event_count,
             height,
-            execution_digest: parse_digest(parts[2]).ok_or_else(invalid)?,
+            execution_digest,
         })
     }
 }
 
 fn parse_digest(hex: &str) -> Option<Digest> {
-    if hex.len() != 96
-        || !hex
-            .bytes()
-            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-    {
-        return None;
-    }
-    let mut bytes = [0; 48];
-    for (i, byte) in bytes.iter_mut().enumerate() {
-        *byte = u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).ok()?;
-    }
-    Some(Digest::from_bytes(bytes))
+    aevotum_core::decode_lower_hex(hex).map(Digest::from_bytes)
 }
 
 /// No implicit trust defaults and no optional endpoint verification mode.

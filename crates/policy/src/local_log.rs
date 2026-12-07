@@ -9,7 +9,7 @@ pub use history::HistoryEvent;
 
 pub const MAGIC: &[u8] = b"AEVOTUM/LOCAL_LOG/v1\nexecution_profile=local\n";
 pub const MAX_LOG_BYTES: usize = 64 * 1024 * 1024;
-pub const MAX_LOG_EVENTS: usize = 1024;
+pub use aevotum_core::MAX_LOG_EVENTS;
 pub const FOOTER_BYTES: usize = 1 + 8 + 8 + 24 + 48 + 48 + 48;
 
 /// Structurally decoded, untrusted data. Replay against an explicit trust anchor

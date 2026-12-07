@@ -65,12 +65,12 @@ def check_runtime_matrix(native, node, browser, contract):
 def verify_build_contract(root, package_dir, schema, wasm_record, contract):
     pkg = json.loads((package_dir/"package.json").read_bytes())
     lock = json.loads((package_dir/"package-lock.json").read_bytes())
-    cargo = tomllib.loads((root/"Cargo.toml").read_text())
+    sdk = tomllib.loads((root/"crates/sdk/Cargo.toml").read_text())
     target = contract["package"]
     if ({"name": pkg["name"], "version": pkg["version"]} != target or lock["version"] != target["version"]
             or lock["packages"][""]["version"] != target["version"] or pkg["exports"] != contract["exports"]):
         raise ValueError("Package identity, exports or npm lock disagree with the checkpoint")
-    if (contract["rustSdk"]["version"] != cargo["workspace"]["package"]["version"]
+    if (contract["rustSdk"]["version"] != sdk["package"]["version"]
             or contract["wasmBindgen"] != wasm_record["wasmBindgen"]):
         raise ValueError("Rust SDK or binding version disagrees with the checkpoint")
     files = {"cargo": root/"Cargo.lock", "npm": package_dir/"package-lock.json"}

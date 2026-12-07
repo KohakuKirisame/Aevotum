@@ -1,7 +1,7 @@
 import type { VerificationReport } from "./report.js";
 export type { VerificationReport } from "./report.js";
 
-export type ErrorStage = "host" | "boundary" | "format" | "signature" | "resource" | "lifecycle";
+export type ErrorStage = "host" | "boundary" | "format" | "signature" | "resource" | "lifecycle" | "anchor";
 
 export class VerificationError extends Error {
     constructor(readonly stage: ErrorStage, readonly code: string) {
@@ -40,6 +40,9 @@ export interface Verifier {
     inspectIntent(bytes: Uint8Array, options?: VerifyOptions): Promise<IntentView>;
     verifySignature(input: SignatureInput, options?: VerifyOptions): Promise<true>;
     verifyEvidence(bundle: Uint8Array, checkpoint: Checkpoint, options?: VerifyOptions): Promise<VerificationReport>;
+    checkpointCommitment(descriptor: string, options?: VerifyOptions): Promise<Uint8Array>;
+    verifyAnchoredEvidence(bundle: Uint8Array, descriptor: string, authenticatedCommitment: Uint8Array,
+        options?: VerifyOptions): Promise<VerificationReport>;
     close(): void;
 }
 

@@ -1,0 +1,65 @@
+name: Portable SDK kits
+
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: SDK ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, target: x86_64-unknown-linux-gnu, languages: "python cpp php java kotlin" }
+          - { os: macos-15, target: aarch64-apple-darwin, languages: "python cpp swift java" }
+          - { os: windows-2022, target: x86_64-pc-windows-msvc, languages: "python java" }
+          - { os: macos-15, target: aarch64-apple-ios }
+          - { os: macos-15, target: aarch64-apple-ios-sim }
+          - { os: ubuntu-24.04, target: aarch64-linux-android }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      SDK_TARGET: ${{ matrix.target }}
+      SDK_LANGUAGES: ${{ matrix.languages }}
+      CARGO_INCREMENTAL: "0"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.13"
+      - name: Install target
+        run: rustup target add "$SDK_TARGET"
+      - name: Select Android arm64 linker
+        if: matrix.target == 'aarch64-linux-android'
+        run: |
+          echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
+      - name: Prepare native kit
+        run: python scripts/pack_native_sdk.py --target "$SDK_TARGET" --output .local/kit
+      - name: Install Kotlin compiler for the JVM consumer
+        if: contains(matrix.languages, 'kotlin')
+        run: |
+          curl --fail --silent --show-error --location --retry 3 https://github.com/JetBrains/kotlin/releases/download/v2.2.21/kotlin-compiler-2.2.21.zip -o "$RUNNER_TEMP/kotlin.zip"
+          echo "a623871f1cd9c938946948b70ef9170879f0758043885bbd30c32f024e511714  $RUNNER_TEMP/kotlin.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/kotlin.zip" -d "$RUNNER_TEMP/ae-kotlin"
+          echo "$RUNNER_TEMP/ae-kotlin/kotlinc/bin" >> "$GITHUB_PATH"
+      - name: Verify the installed bindings with a recovered wallet history
+        if: matrix.languages
+        run: |
+          cargo build --release --locked -p aevotum-cli
+          binary=target/release/aevotum
+          if [[ "$RUNNER_OS" == Windows ]]; then binary="$binary.exe"; fi
+          python scripts/preview_reports.py --binary "$binary" --output .local/preview
+          python scripts/check_native_sdk.py --archive .local/kit/*.zip --bundle .local/preview/histories/recovery.evidence --languages $SDK_LANGUAGES --output .local/kit/consumers.json
+      - name: Archive tested target kit
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: sdk-${{ matrix.target }}
+          path: |
+            .local/kit/*.zip
+            .local/kit/consumers.json
+          include-hidden-files: true
+          if-no-files-found: error

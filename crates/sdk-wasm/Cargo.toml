@@ -12,12 +12,12 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-aevotum-sdk = { workspace = true, features = ["verify"] }
+aevotum-sdk = { workspace = true, features = ["verify", "client"] }
 wasm-bindgen = { version = "=0.2.130", default-features = false, features = ["std"] }
 js-sys = { version = "=0.3.107", default-features = false }
 
 [dev-dependencies]
-aevotum-sdk = { workspace = true, features = ["verify"] }
+aevotum-sdk = { workspace = true, features = ["verify", "client"] }
 serde_json = { version = "=1.0.154" }
 
 [lints]

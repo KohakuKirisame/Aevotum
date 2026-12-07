@@ -1,16 +1,16 @@
 # aevotum-sdk
 
-**One entry point. Only the capabilities your application needs.**
+**Embed post-quantum recovery and portable evidence in an existing application.**
 
-The lightweight Rust facade for Aevotum's shared authorization components. The current preview provides canonical encoding, domain-separated identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, N0 authorization and deterministic ledger transitions. Shared local execution rules add attempt budgets, event receipts and journal encoding. Offline evidence verifies complete local histories against explicit external trust and endpoints. Agreement workflows and RPC adapters are under development.
+The lightweight Rust facade for Aevotum's shared authorization components. The current preview provides canonical encoding, domain-separated identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, N0 authorization and deterministic ledger transitions. Shared local execution rules add attempt budgets, event receipts and journal encoding. Offline evidence verifies complete local histories against explicit external trust and endpoints. The optional client interface anchors a commitment in a host-selected transparency log, centralized service or public blockchain.
 
 ## Add it to an application
 
-The package is not yet published. Use a local path and adjust it to your checkout:
+Add the exact preview version to your application manifest.
 
 ```toml
 [dependencies]
-aevotum-sdk = { path = "../Aevotum/crates/sdk", default-features = false, features = ["verify", "agreements"] }
+aevotum-sdk = { version = "=0.1.0-preview.2", features = ["client"] }
 ```
 
 A working metadata example:
@@ -23,15 +23,33 @@ fn main() {
 }
 ```
 
+## External checkpoint anchors
+
+A wallet can bind a recovery account descriptor, a Sigstore pipeline can bind the verified artifact digest, and a model registry can bind an immutable release manifest covering weights, configuration and tokenizer. Supply the SHA-256 digest of the intended subject. The host chooses the external service or network, publisher and receipt policy. An anchor stores a 48-byte commitment. Recovery authorization and history replay run in the SDK.
+
+```rust
+use aevotum_sdk::{client::{CheckpointAnchor, ExternalCheckpoint, AnchorError}, evidence::{ReportInput, VerificationReport}};
+
+fn verify_release<A: CheckpointAnchor>(
+    checkpoint: &ExternalCheckpoint, bundle: &[u8], log: &A, receipt: &A::Receipt,
+) -> Result<VerificationReport, AnchorError<A::Error>> {
+    checkpoint.verify_with_anchor(ReportInput::Bytes(bundle), log, receipt)
+}
+```
+
+Construct a checkpoint from independently selected subject and trust fields. Publish its `commitment()` via the host adapter. At verification, `resolve` must authenticate the receipt under the expected log or chain, author and inclusion policy. The SDK rejects a commitment mismatch before replay. Inspect the returned report's `outcome` for accepted or rejected evidence. Reports retain the local replay profile and explicit verification height. External asset recovery also requires the wallet or custody system to enforce the resulting authority.
+
+[Language bindings, checkpoint format and host integration](https://github.com/KohakuKirisame/Aevotum/blob/sdk-v0.1.0-preview.2/packages/README.md)
+
 ## Choose a profile
 
 | Selection | Public surface | Current behavior |
 |---|---|---|
 | No default or optional features | `core` and SDK metadata | Canonical encoding and SHA3-384 IDs through `aevotum-core`; no network or storage runtime |
-| `verify` · default | `verify_signature`, `verify_intent_signature`, `CryptoError`, `policy`, `evidence` | Real signatures, authorization, registration and local ledger transitions; evidence workflows remain under development |
+| `verify` · default | `verify_signature`, `verify_intent_signature`, `CryptoError`, `policy`, `evidence` | Real signatures, authorization, registration and local ledger transitions; offline evidence replay against a trusted genesis and endpoint |
 | `signing` | `signing` | Key generation, seed import/export, deterministic and randomized signing; excludes Vault storage |
 | `agreements` | `agreements`, plus `verify` | Reserves the agreement API namespace |
-| `client` | `client` | Reserves the RPC namespace; currently adds no network runtime |
+| `client` | `client` | Checkpoint commitments and host-supplied anchor publication and lookup |
 
 All features can be combined. `agreements` enables `verify`; `signing` and `client` are independent opt-ins. The SDK dependency graph excludes the node, Vault application, Scanner, and CLI.
 
@@ -109,7 +127,7 @@ exact public-key/signature lengths, and rejects unknown suites before expensive
 work. This preview uses RustCrypto `ml-dsa 0.1.2` and `slh-dsa 0.2.0`; those
 providers report no independent audit. Native smoke tests cover a 2 MiB worker
 stack on the development platform. The verify-only WebAssembly build uses a
-4 MiB stack and runs both families in Node.js and Chromium. [WebAssembly guide](../sdk-wasm/README.md) · [TypeScript 0.1.0-preview.1 and compatibility contract](../../packages/sdk-js/README.md#compatibility-and-upgrades)
+4 MiB stack and runs both families in Node.js and Chromium. [WebAssembly guide](../sdk-wasm/README.md) · [TypeScript 0.1.0-preview.2 and compatibility contract](../../packages/sdk-js/README.md#compatibility-and-upgrades)
 The SDK does not spawn worker threads on the caller's behalf.
 
 To verify public binary inputs from another implementation:

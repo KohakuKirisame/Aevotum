@@ -7,7 +7,7 @@ type TooLarge = typeof import("../wasm/aevotum_sdk_wasm.js").oversizedEvidenceRe
 
 function failure(error: unknown, fallback: string): Failure {
     if (error instanceof Error && "stage" in error && "code" in error &&
-        ["host", "format", "boundary", "signature"].includes(String(error.stage)) &&
+        ["host", "format", "boundary", "signature", "anchor"].includes(String(error.stage)) &&
         typeof error.code === "string" && /^[A-Z][A-Z0-9_]{0,47}$/.test(error.code)) {
         return { stage: error.stage as ErrorStage, code: error.code };
     }
@@ -16,6 +16,8 @@ function failure(error: unknown, fallback: string): Failure {
 
 function execute(raw: Raw, oversized: TooLarge, op: Operation): Result {
     switch (op.kind) {
+        case "commitment": return raw.checkpointCommitment(op.descriptor);
+        case "anchored": return JSON.parse(raw.verifyAnchoredEvidence(op.bundle, op.descriptor, op.pin)) as VerificationReport;
         case "inspect": return raw.inspectIntent(op.bytes);
         case "signature": return raw.verifySignature(op.suite, op.publicKey, op.message, op.context, op.signature);
         case "evidence": {

@@ -1,11 +1,14 @@
 [package]
 name = "aevotum-core"
-version.workspace = true
+version = "0.1.0-preview.2"
+description = "Canonical encoding and domain-separated identifiers for the Aevotum recovery protocol"
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
-publish.workspace = true
+publish = ["crates-io"]
+repository.workspace = true
+homepage.workspace = true
 
 [dependencies]
 minicbor = { version = "=2.3.1", default-features = false, features = ["alloc"] }

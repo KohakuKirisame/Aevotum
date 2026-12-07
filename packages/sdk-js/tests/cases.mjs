@@ -31,6 +31,16 @@ function restoredU64(value) {
 
 async function observeReport(api, row, bundle) {
     const trust = checkpoint(row);
+    if (row.name === "matched") {
+        const text = `aev1:${row.anchor}:${row.endpoint}:${"03".repeat(32)}`;
+        const pin = await api.checkpointCommitment(text);
+        assert(hex(pin) === "0e53d8b8621275af8e9d22235c8ff09f8ce260b7e9542cddf1cdede4f3bc70c6d74fe2dd00194c11ea4265d42bbf0431", "external commitment vector");
+        const bound = await api.verifyAnchoredEvidence(bundle, text, slice(pin));
+        assert(JSON.stringify(bound) === row.report, "anchored native report");
+        const changed = pin.slice(); changed[0] ^= 1;
+        await rejects(api.verifyAnchoredEvidence(bundle, text, changed), "anchor", "ANCHOR_MISMATCH");
+        await rejects(api.checkpointCommitment(text + ":"), "anchor", "INVALID_CHECKPOINT");
+    }
     const report = await api.verifyEvidence(bundle, trust);
     const exported = utf8.encode(JSON.stringify(report));
     const repeated = await api.verifyEvidence(bundle, trust);

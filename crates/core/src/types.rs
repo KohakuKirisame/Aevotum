@@ -1,6 +1,7 @@
 use std::fmt;
 
 pub const PROTOCOL_VERSION: u32 = 1;
+pub const MAX_LOG_EVENTS: usize = 1024;
 pub const MAX_INTENT_BYTES: usize = 131_072;
 pub const MAX_DEPTH: usize = 16;
 pub const MAX_CONTAINER_ITEMS: usize = 128;

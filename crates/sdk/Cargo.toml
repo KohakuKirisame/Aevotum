@@ -1,20 +1,26 @@
 [package]
 name = "aevotum-sdk"
-description = "Lightweight public facade for Aevotum authorization components"
-version.workspace = true
+version = "0.1.0-preview.2"
+description = "Embeddable post-quantum recovery and verifiable evidence with external checkpoint anchors"
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
-publish.workspace = true
+publish = ["crates-io"]
+repository.workspace = true
+homepage.workspace = true
 readme = "README.md"
+include = ["src/**", "examples/encoding.rs", "examples/features.rs", "examples/external_anchor.rs", "examples/verify_checkpoint.rs", "README.md", "LICENSE", "NOTICE"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [features]
 default = ["verify"]
 verify = ["dep:sha3", "dep:aevotum-policy", "dep:aevotum-evidence", "dep:aevotum-crypto"]
 signing = ["dep:aevotum-crypto"]
 agreements = ["verify"]
-client = []
+client = ["dep:sha3"]
 
 [dependencies]
 sha3 = { version = "=0.12.0", default-features = false, optional = true }
@@ -66,3 +72,12 @@ required-features = ["verify", "signing"]
 
 [lints]
 workspace = true
+
+[[example]]
+name = "external_anchor"
+required-features = ["client"]
+
+
+[[example]]
+name = "verify_checkpoint"
+required-features = ["client", "verify"]

@@ -4,7 +4,7 @@
 
 ## SDK checkpoint
 
-**0.1.0-preview.1** pairs with Rust `aevotum-sdk 0.1.0-dev` using only `verify`, wasm-bindgen 0.2.130, `local-replay-v1` and `verification-report-v1`. The external consumer gate runs the installed tarball on Node.js 24.17.0 and Chromium 158.0.8127.107, on macOS ARM64 and Linux x86_64. The browser test uses a real module worker. The package's Node engine field states the installation minimum. The run's `runtime-matrix.json` identifies the exact tested executables and records the native, Node and Chromium observations for every input.
+**0.1.0-preview.2** pairs with Rust `aevotum-sdk 0.1.0-preview.2` with `verify` and `client`, wasm-bindgen 0.2.130, `local-replay-v1` and `verification-report-v1`. The external consumer gate runs the installed tarball on Node.js 24.17.0 and Chromium 158.0.8127.107, on macOS ARM64 and Linux x86_64. The browser test uses a real module worker. The package's Node engine field states the installation minimum. The run's `runtime-matrix.json` identifies the exact tested executables and records the native, Node and Chromium observations for every input.
 
 Download the versioned tarball and its SHA-256 from the project site, or build it from the pinned checkout. Save the checksum with the archive. CI also provides the package manifest with per-file hashes, the comparison matrix, and a synthetic recovery bundle for the examples. [Download and browser demo](https://aevotum.dev/docs/#typescript)
 
@@ -22,7 +22,7 @@ python3 scripts/pack_sdk.py --output .local/sdk-pack
 The output includes the tarball and a file inventory with the tarball and WASM SHA-256 digests in `package-manifest.json`. From another project, install the tarball directly. CI provides the tarball in the **verify-only-js-sdk** artifact. Use a fresh output directory for each build.
 
 ```sh
-npm install --offline /absolute/path/to/aevotum-sdk-0.1.0-preview.1.tgz
+npm install --offline /absolute/path/to/aevotum-sdk-0.1.0-preview.2.tgz
 ```
 
 With the same build tools, `npm pack` in the checkout’s `packages/sdk-js/` directory also prepares the complete package. In a source checkout run the full consumer check with `python3 scripts/check_js_sdk.py --output .local/js-gate --browser /path/to/chrome`. Add `--require-checkpoint-runtimes` to require the exact checkpoint versions. The check regenerates native answers, installs the tarball outside the workspace and runs TypeScript, Node and Chromium against the installed files.
@@ -128,3 +128,19 @@ The shipped `compatibility.json` pins the package and Rust versions, subpath exp
 Pin an exact preview version when archiving evidence. A different preview gets its own tarball and compatibility contract. Before adopting one, compare contracts and run the external-consumer gate with representative original inputs and independently saved checkpoints. For the same report profile and checkpoint, compare complete JSON bytes, including the error stage, cause and event index. Restore protocol integers with `BigInt(decimalString)`. A matching schema checks the document's shape; replay establishes the history. Cross-runtime parity exercises the shared Rust implementation.
 
 The release matrix includes 12 paired authorization histories. One valid history records the actual operation decision. A receipt produced at a different height is rejected on replay of the same command, exposing the actual rejection cause and index. These checks cover distinct-member quorum, both required signatures, wrong chain or purpose, duplicate membership, and old authority after recovery.
+
+
+## Verify an externally anchored checkpoint
+
+```ts
+import { initialize } from "@aevotum/sdk";
+const sdk = await initialize();
+try {
+    const report = await sdk.verifyAnchoredEvidence(bundle, descriptor, authenticatedCommitment);
+    if (report.outcome === "verified") console.log(report.as_of_height);
+} finally {
+    sdk.close();
+}
+```
+
+The publisher computes the 48-byte payload with `await sdk.checkpointCommitment(descriptor)`. The verifier receives that payload from an independently authenticated receipt. An anchor error rejects the promise. Local history failures return a report with `outcome: "rejected"`. Both operations run in the existing worker. [Checkpoint and embedding guide](https://github.com/KohakuKirisame/Aevotum/blob/sdk-v0.1.0-preview.2/packages/README.md)

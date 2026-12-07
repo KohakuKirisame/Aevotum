@@ -8,6 +8,9 @@ for (const start of [initialize, browser, node]) {
     const intent: IntentView = await v.inspectIntent(bytes);
     const fee: bigint = intent.exactFee;
     const verified: true = await v.verifySignature({suite: 1, publicKey: bytes, signature: bytes, message: bytes, context: bytes});
+    const pin: Uint8Array = await v.checkpointCommitment("descriptor");
+    const anchored: VerificationReport = await v.verifyAnchoredEvidence(bytes, "descriptor", pin);
+    void anchored;
     const report: VerificationReport = await v.verifyEvidence(bytes, ctx);
     if (report.outcome === "verified") { const height: string = report.as_of_height; void height; }
     else { const code: string = report.error.code; void code; }

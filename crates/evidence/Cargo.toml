@@ -1,11 +1,15 @@
 [package]
 name = "aevotum-evidence"
-version.workspace = true
+version = "0.1.0-preview.2"
+description = "Offline verification of Aevotum recovery histories against independent checkpoints"
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
-publish.workspace = true
+publish = ["crates-io"]
+repository.workspace = true
+homepage.workspace = true
+include = ["src/**", "schema/**", "README.md", "LICENSE", "NOTICE"]
 
 [dependencies]
 aevotum-core.workspace = true

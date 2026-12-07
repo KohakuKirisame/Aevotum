@@ -93,7 +93,7 @@ def audit_dependencies(cargo, env, output):
     required = workspace | bindings | {"ml-dsa", "slh-dsa"}
     if unexpected or not required.issubset(deps):
         raise ValueError(f"Unexpected WASM runtime dependency graph: {sorted(unexpected)}")
-    if (deps["aevotum-sdk"]["features"] != ["verify"] or deps["aevotum-crypto"]["features"]
+    if (deps["aevotum-sdk"]["features"] != ["client", "verify"] or deps["aevotum-crypto"]["features"]
             or deps["js-sys"]["features"] or deps["wasm-bindgen"]["features"] != ["std"]):
         raise ValueError("Unexpected verify-only feature selection")
     save(output, dict(sorted(deps.items())))

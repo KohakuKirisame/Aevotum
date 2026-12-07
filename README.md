@@ -2,7 +2,7 @@
   <img src="assets/brand/aevotum-banner.svg" alt="Aevotum — ownership beyond algorithms" width="100%" />
   <br />
   <p><strong>Hold for the long horizon. Verify across generations.</strong></p>
-  <p>Post-quantum cryptography for assets, agreements, and trust that outlast any one algorithm.</p>
+  <p>An embeddable post-quantum recovery and evidence kernel for wallets, artifact pipelines, AI model registries and blockchains.</p>
   <p><code>PQC-FIRST</code> &nbsp; <code>CRYPTO-AGILE</code> &nbsp; <code>RUST 2024</code> &nbsp; <code>RESEARCH PREVIEW</code> &nbsp; <a href="LICENSE"><code>APACHE-2.0</code></a></p>
   <p>
     <a href="#the-long-game">The vision</a> ·
@@ -16,7 +16,7 @@
 ---
 
 > **Project stage · N0 Preview**  
-> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The local executor runs payments and frozen-target recovery with resource budgets, an in-memory Store and journals that a fresh process can replay. A local Python reference independently checks protocol semantics using shared signature providers. Offline evidence bundles require an explicit trusted genesis and expected endpoint. The local Security Scanner imports bounded manifests or verified evidence, reports four scoped risk classes, and compares deterministic inventories. The Vault CLI backs up individual keys and exchanges reviewed signatures between offline members. Vault Desktop opens requests and verifies evidence on macOS ARM64 and Windows x86_64. The verify-only TypeScript SDK runs both signature families and replays local evidence in browser and Node.js workers. The installable 0.1.0-preview.1 checkpoint includes its report schema, compatibility contract and offline browser demo. Desktop, CLI, native SDK and WebAssembly share VerificationReport v1. [TypeScript download and browser demo](https://aevotum.dev/docs/#typescript) · [Package and upgrade guide](packages/sdk-js/README.md) · [WebAssembly guide](crates/sdk-wasm/README.md) · [Desktop guide](apps/vault-desktop/README.md) · [N0 Preview reports](#n0-preview-reports) · [Project website](https://aevotum.dev/)
+> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The local executor runs payments and frozen-target recovery with resource budgets, an in-memory Store and journals that a fresh process can replay. A local Python reference independently checks protocol semantics using shared signature providers. Offline evidence bundles require an explicit trusted genesis and expected endpoint. The local Security Scanner imports bounded manifests or verified evidence, reports four scoped risk classes, and compares deterministic inventories. The Vault CLI backs up individual keys and exchanges reviewed signatures between offline members. Vault Desktop opens requests and verifies evidence on macOS ARM64 and Windows x86_64. The verify-only TypeScript SDK runs both signature families and replays local evidence in browser and Node.js workers. The external checkpoint interface binds an application subject and a local history to a 48-byte commitment. Wallets, Sigstore pipelines, AI model registries and chain clients can verify the same evidence. [Language SDKs](packages/README.md) · [Rust package](https://crates.io/crates/aevotum-sdk) Desktop, CLI, native SDK and WebAssembly share VerificationReport v1. [TypeScript download and browser demo](https://aevotum.dev/docs/#typescript) · [Package and upgrade guide](packages/sdk-js/README.md) · [WebAssembly guide](crates/sdk-wasm/README.md) · [Desktop guide](apps/vault-desktop/README.md) · [N0 Preview reports](#n0-preview-reports) · [Project website](https://aevotum.dev/)
 
 ## The long game
 
@@ -159,13 +159,13 @@ The bootstrap keeps Rust and the pinned license checker under `.tools/` and leav
 
 ### Bring only what you need
 
-The SDK currently uses a local path dependency. Adjust the path for your application:
+Add the published preview to an existing application. The default profile verifies offline. Enable `client` for external checkpoint anchoring.
 
 ```toml
 [dependencies.aevotum-sdk]
-path = "../Aevotum/crates/sdk"
+version = "=0.1.0-preview.2"
 default-features = false
-features = ["verify", "agreements"]
+features = ["verify", "client"]
 ```
 
 | Feature | Purpose |
@@ -173,7 +173,7 @@ features = ["verify", "agreements"]
 | `verify` · default | Real signatures, authorization, local transitions and offline evidence. |
 | `signing` | Key generation and signing with caller-supplied entropy; no Vault storage. |
 | `agreements` | The agreement namespace; also enables `verify`. |
-| `client` | The optional client namespace, reserved for future RPC adapters. |
+| `client` | Checkpoint commitments and a host-supplied log or chain receipt adapter. |
 
 The always-available `core` entry point provides bounded encoding, decoding and domain-separated IDs. A canonical message establishes format validity; it does not establish authorization or ledger acceptance. The SDK does not depend on the complete node, Vault application, Scanner, or CLI. See the [SDK guide](crates/sdk/README.md) for API usage and build profiles.
 

@@ -1,0 +1,8 @@
+{
+  "name": "aevotum/sdk",
+  "description": "Aevotum native evidence verification for PHP",
+  "type": "library",
+  "license": "Apache-2.0",
+  "require": { "php": ">=8.1", "ext-ffi": "*", "ext-json": "*" },
+  "autoload": { "psr-4": { "Aevotum\\": "src/" } }
+}

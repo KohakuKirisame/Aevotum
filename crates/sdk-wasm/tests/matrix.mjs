@@ -36,7 +36,7 @@ function auditImports(module) {
         "__wbg_failure", "copySource", "byteLength", "__wbg_intentView",
         "__wbg_new", "__wbg_new_from_slice", "__wbg_length", "__wbg_prototypesetcall", "__wbg_set",
         "__wbg___wbindgen_number_get", "__wbg___wbindgen_throw", "__wbg___wbindgen_jsval_eq",
-        "__wbg___wbindgen_is_bigint", "__wbg___wbindgen_bigint_get_as_i64", "__wbg___wbindgen_memory",
+        "__wbg___wbindgen_is_null", "__wbg___wbindgen_is_bigint", "__wbg___wbindgen_bigint_get_as_i64", "__wbg___wbindgen_memory",
         "__wbindgen_init_externref_table", "__wbindgen_generic_0000000000000001", "__wbindgen_generic_0000000000000002",
     ]);
     const imports = WebAssembly.Module.imports(module);
@@ -47,7 +47,7 @@ function auditImports(module) {
             /^\.\/snippets\/aevotum-sdk-wasm-[a-f0-9]+\/src\/host\.js$/.test(path), "unexpected import module " + path);
     }
     const api = WebAssembly.Module.exports(module).filter(x => !x.name.startsWith("__")).map(x => x.name).sort();
-    equal(api.join(","), "genesisDigests,inspectIntent,keyId,memory,oversizedEvidenceReport,registryDigest,validateCbor,verifyEvidence,verifySignature", "WASM exports");
+    equal(api.join(","), "checkpointCommitment,genesisDigests,inspectIntent,keyId,memory,oversizedEvidenceReport,registryDigest,validateCbor,verifyAnchoredEvidence,verifyEvidence,verifySignature", "WASM exports");
     return imports.map(x => x.name);
 }
 

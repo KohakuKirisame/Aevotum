@@ -2,12 +2,13 @@
   "profile": "aevotum-sdk-js-compatibility-v1",
   "package": {
     "name": "@aevotum/sdk",
-    "version": "0.1.0-preview.1"
+    "version": "0.1.0-preview.2"
   },
   "rustSdk": {
     "crate": "aevotum-sdk",
-    "version": "0.1.0-dev",
+    "version": "0.1.0-preview.2",
     "features": [
+      "client",
       "verify"
     ]
   },
@@ -39,6 +40,8 @@
     "inspectIntent",
     "verifySignature",
     "verifyEvidence",
+    "checkpointCommitment",
+    "verifyAnchoredEvidence",
     "close"
   ],
   "testedRuntimes": {
@@ -96,14 +99,18 @@
     "lifecycle": [
       "CANCELLED",
       "CLOSED"
+    ],
+    "anchor": [
+      "INVALID_CHECKPOINT",
+      "ANCHOR_MISMATCH"
     ]
   },
   "lockSha256": {
-    "cargo": "198fb6b078e710f80465bbb1bd0b8b26ed341c9e921907248549af3544189f16",
-    "npm": "6a12129bb16edb8618ad7fbfec7840e6b19eb083f98fe69395d3d97f60227ae9"
+    "cargo": "c14bbc8ee34b11680bc4b97ee7a3ebae91768f571dae14336216aec2d3e086e1",
+    "npm": "56ef470780bd352cf77b4690d6dc55570fc02a729b573becc9951612242111f9"
   },
   "declarationSha256": {
-    "dist/api.d.ts": "11b9bf4aa032c79a9e49aad880e6caa5a58d67bb196cdb4f9fe3c7693f9102d0",
+    "dist/api.d.ts": "9ff3acbfaf811c0c07e021757b4a0897322e260556f22ae23083463a26545868",
     "dist/browser.d.ts": "8ea2035c26302708c86fbb730003487f7b174fbd9b9f66dffe115c10e21637c3",
     "dist/node.d.ts": "8ea2035c26302708c86fbb730003487f7b174fbd9b9f66dffe115c10e21637c3",
     "dist/report.d.ts": "a3b66e13b5517bc86365e88f0a3e5f8fe211de4e5dcfac29518f412110642920"

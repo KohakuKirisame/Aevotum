@@ -256,3 +256,60 @@ fn checkpoint(
             });
     Ok((anchor, endpoint))
 }
+
+fn external_descriptor(bytes: Uint8Array) -> Result<aevotum_sdk::client::ExternalCheckpoint> {
+    let bad = || failure("anchor", "INVALID_CHECKPOINT");
+    std::str::from_utf8(&bytes.to_vec())
+        .map_err(|_| bad())?
+        .parse()
+        .map_err(|_| bad())
+}
+
+fn descriptor_source(value: &JsValue) -> Result<Uint8Array> {
+    let input = Input::new(value)?;
+    if input.len > aevotum_sdk::client::MAX_DESCRIPTOR_BYTES {
+        return Err(failure("anchor", "INVALID_CHECKPOINT"));
+    }
+    Ok(input.source())
+}
+
+#[wasm_bindgen(js_name = checkpointCommitment)]
+pub fn checkpoint_commitment(descriptor: JsValue) -> Result<Vec<u8>> {
+    Ok(external_descriptor(descriptor_source(&descriptor)?)?
+        .commitment()
+        .0
+        .to_vec())
+}
+
+#[wasm_bindgen(js_name = verifyAnchoredEvidence)]
+pub fn verify_anchored_evidence(
+    bundle: JsValue,
+    descriptor: JsValue,
+    authenticated: JsValue,
+) -> Result<String> {
+    // Capture admitted aliases before Rust allocations can grow this instance's memory.
+    let descriptor = descriptor_source(&descriptor)?;
+    let pin = Input::new(&authenticated)?
+        .digest()
+        .ok_or_else(|| failure("anchor", "ANCHOR_MISMATCH"))?;
+    let source = if bundle.is_null() {
+        None
+    } else {
+        let input = Input::new(&bundle)?;
+        (input.len <= evidence::MAX_BUNDLE_BYTES).then(|| input.source())
+    };
+    let checkpoint = external_descriptor(descriptor)?;
+    let pin = aevotum_sdk::client::Commitment(*pin.as_bytes());
+    checkpoint
+        .check(pin)
+        .map_err(|e| failure("anchor", e.code()))?;
+    let bytes = source.map(|v| v.to_vec());
+    let input = bytes.as_deref().map_or(
+        evidence::ReportInput::TooLarge,
+        evidence::ReportInput::Bytes,
+    );
+    checkpoint
+        .verify(input, pin)
+        .map(|report| report.to_json())
+        .map_err(|e| failure("anchor", e.code()))
+}

@@ -4,12 +4,14 @@
 //! authorization, freshness, or ledger acceptance. Those checks belong to the
 //! policy and cryptographic layers.
 
+mod checkpoint;
 mod codec;
 mod digest;
 mod types;
 mod wire;
 mod witnesses;
 
+pub use checkpoint::{decode_lower_hex, parse_replay_endpoint};
 pub use codec::{
     CanonicalIntent, decode_genesis, decode_intent, encode_intent, encode_policy,
     validate_policy_structure,

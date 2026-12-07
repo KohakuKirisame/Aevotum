@@ -3,14 +3,14 @@
 //! The facade exposes canonical encoding, identifiers and real signature
 //! primitives, N0 authorization and deterministic local ledger transitions.
 //! Offline evidence verifies a complete local history against explicit trust and
-//! an expected endpoint. Agreements and RPC operations are under development.
+//! an expected endpoint. Hosts can anchor a checkpoint in an external log or chain.
 //!
 //! # Features
 //!
 //! - `verify` (default): signatures, authorization and local transitions and offline evidence.
 //! - `signing`: real signature providers and caller-supplied entropy, without Vault storage.
 //! - `agreements`: an agreement namespace; also enables `verify`.
-//! - `client`: a namespace reserved for optional network client adapters.
+//! - `client`: checkpoint commitments and a host-supplied external anchor transport.
 //!
 //! With default features disabled, only `core` and project metadata are exposed.
 //! Features are additive build selections, not authorization or security checks.
@@ -55,7 +55,6 @@ pub use aevotum_crypto as signing;
 #[cfg(feature = "agreements")]
 pub mod agreements {}
 
-/// Optional RPC adapters will be added when N1 has a defined RPC contract.
-/// This scaffold has no HTTP runtime and opens no network connections.
+/// External checkpoint commitments and host-supplied anchor adapters.
 #[cfg(feature = "client")]
-pub mod client {}
+pub mod client;

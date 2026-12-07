@@ -35,6 +35,18 @@ export function evidence(bytes: Uint8Array, checkpoint: Checkpoint): Operation {
         trustedGenesis: view(checkpoint.trustedGenesis, 48, empty), eventCount: u64(checkpoint.eventCount),
         height: u64(checkpoint.height), executionDigest: view(checkpoint.executionDigest, 48, empty) };
 }
+function descriptorBytes(text: string): Uint8Array {
+    if (typeof text !== "string" || text.length > 305 || /[^\x00-\x7f]/.test(text))
+        throw new VerificationError("anchor", "INVALID_CHECKPOINT");
+    return new TextEncoder().encode(text);
+}
+export function commitment(text: string): Operation {
+    return { kind: "commitment", descriptor: descriptorBytes(text) };
+}
+export function anchored(bundle: Uint8Array, text: string, pin: Uint8Array): Operation {
+    return { kind: "anchored", bundle: view(bundle, limits.evidenceBytes, null),
+        descriptor: descriptorBytes(text), pin: view(pin, 48, empty) };
+}
 export function inputSize(op: Operation): number {
     return Object.values(op).reduce<number>((n, value) => n + (value instanceof Uint8Array ? value.byteLength : 0), 0);
 }
