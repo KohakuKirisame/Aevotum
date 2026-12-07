@@ -1,6 +1,6 @@
 [package]
 name = "aevotum-scanner"
-version.workspace = true
+version = "0.1.0-preview.3"
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
@@ -8,10 +8,18 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+cap-std = "=3.4.6"
+toml = { version = "=1.2.3", default-features = false, features = ["std", "parse", "serde"] }
 aevotum-sdk = { workspace = true, features = ["verify"] }
-serde = { version = "=1.0.229", default-features = false, features = ["std"] }
+serde = { version = "=1.0.229", default-features = false, features = ["std", "derive"] }
 serde_json = { version = "=1.0.154", default-features = false, features = ["std"] }
 sha3 = { version = "=0.12.0", default-features = false }
+
+[target.'cfg(unix)'.dependencies]
+libc = "=0.2.191"
+
+[dev-dependencies]
+tempfile = "=3.27.0"
 
 [lints]
 workspace = true

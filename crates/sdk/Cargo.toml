@@ -1,6 +1,6 @@
 [package]
 name = "aevotum-sdk"
-version = "0.1.0-preview.2"
+version = "0.1.0-preview.3"
 description = "Embeddable post-quantum recovery and verifiable evidence with external checkpoint anchors"
 edition.workspace = true
 rust-version.workspace = true
@@ -10,7 +10,7 @@ publish = ["crates-io"]
 repository.workspace = true
 homepage.workspace = true
 readme = "README.md"
-include = ["src/**", "examples/encoding.rs", "examples/features.rs", "examples/external_anchor.rs", "examples/verify_checkpoint.rs", "README.md", "LICENSE", "NOTICE"]
+include = ["src/**", "examples/encoding.rs", "examples/features.rs", "examples/external_anchor.rs", "examples/verify_checkpoint.rs", "examples/cnsa2.rs", "README.md", "LICENSE", "NOTICE"]
 
 [package.metadata.docs.rs]
 all-features = true
@@ -21,6 +21,7 @@ verify = ["dep:sha3", "dep:aevotum-policy", "dep:aevotum-evidence", "dep:aevotum
 signing = ["dep:aevotum-crypto"]
 agreements = ["verify"]
 client = ["dep:sha3"]
+cnsa2 = ["dep:aevotum-crypto", "aevotum-crypto/cnsa2"]
 
 [dependencies]
 sha3 = { version = "=0.12.0", default-features = false, optional = true }
@@ -81,3 +82,11 @@ required-features = ["client"]
 [[example]]
 name = "verify_checkpoint"
 required-features = ["client", "verify"]
+
+
+[dev-dependencies]
+getrandom = { version = "=0.4.3", features = ["sys_rng"] }
+
+[[example]]
+name = "cnsa2"
+required-features = ["cnsa2", "signing"]

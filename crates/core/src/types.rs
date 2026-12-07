@@ -106,18 +106,18 @@ pub enum Suite {
 }
 
 impl Suite {
-    pub const fn public_key_bytes(self) -> usize {
+    pub const fn parameters(self) -> crate::registry::SignatureParameters {
         match self {
-            Self::MlDsa65 => 1_952,
-            Self::SlhDsaSha2_192s => 48,
+            Self::MlDsa65 => crate::registry::ML_DSA_65,
+            Self::SlhDsaSha2_192s => crate::registry::SLH_DSA_SHA2_192S,
         }
     }
 
+    pub const fn public_key_bytes(self) -> usize {
+        self.parameters().public_key_bytes
+    }
     pub const fn signature_bytes(self) -> usize {
-        match self {
-            Self::MlDsa65 => 3_309,
-            Self::SlhDsaSha2_192s => 16_224,
-        }
+        self.parameters().signature_bytes
     }
 }
 

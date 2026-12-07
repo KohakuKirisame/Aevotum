@@ -109,7 +109,7 @@ pub fn target_digest(
 }
 
 fn registry_value() -> Value {
-    let suites = [Suite::MlDsa65, Suite::SlhDsaSha2_192s]
+    let suites = crate::registry::N0_SIGNATURE_SUITES
         .into_iter()
         .map(|suite| {
             record(vec![

@@ -16,7 +16,7 @@
 ---
 
 > **Project stage · N0 Preview**  
-> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The local executor runs payments and frozen-target recovery with resource budgets, an in-memory Store and journals that a fresh process can replay. A local Python reference independently checks protocol semantics using shared signature providers. Offline evidence bundles require an explicit trusted genesis and expected endpoint. The local Security Scanner imports bounded manifests or verified evidence, reports four scoped risk classes, and compares deterministic inventories. The Vault CLI backs up individual keys and exchanges reviewed signatures between offline members. Vault Desktop opens requests and verifies evidence on macOS ARM64 and Windows x86_64. The verify-only TypeScript SDK runs both signature families and replays local evidence in browser and Node.js workers. The external checkpoint interface binds an application subject and a local history to a 48-byte commitment. Wallets, Sigstore pipelines, AI model registries and chain clients can verify the same evidence. Desktop, CLI, native SDK and WebAssembly share VerificationReport v1. [SDK usage guide](https://aevotum.dev/sdk/) · [Language SDKs](packages/README.md) · [Rust SDK on crates.io](https://crates.io/crates/aevotum-sdk/0.1.0-preview.2) · [TypeScript download and browser demo](https://aevotum.dev/docs/#typescript) · [Package and upgrade guide](packages/sdk-js/README.md) · [WebAssembly guide](crates/sdk-wasm/README.md) · [Desktop guide](apps/vault-desktop/README.md) · [N0 Preview reports](#n0-preview-reports) · [Project website](https://aevotum.dev/)
+> Canonical encoding, SHA3-384 identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, participant thresholds and account-registration authorization are available through the SDK. The local executor runs payments and frozen-target recovery with resource budgets, an in-memory Store and journals that a fresh process can replay. A local Python reference independently checks protocol semantics using shared signature providers. Offline evidence bundles require an explicit trusted genesis and expected endpoint. The local Security Scanner imports bounded manifests or verified evidence, reports four scoped risk classes, and compares deterministic inventories. The Vault CLI backs up individual keys and exchanges reviewed signatures between offline members. Vault Desktop opens requests and verifies evidence on macOS ARM64 and Windows x86_64. The verify-only TypeScript SDK runs both signature families and replays local evidence in browser and Node.js workers. The external checkpoint interface binds an application subject and a local history to a 48-byte commitment. Wallets, Sigstore pipelines, AI model registries and chain clients can verify the same evidence. Desktop, CLI, native SDK and WebAssembly share VerificationReport v1. [SDK usage guide](https://aevotum.dev/sdk/) · [Language SDKs](packages/README.md) · [Rust SDK on crates.io](https://crates.io/crates/aevotum-sdk/0.1.0-preview.3) · [TypeScript download and browser demo](https://aevotum.dev/docs/#typescript) · [Package and upgrade guide](packages/sdk-js/README.md) · [WebAssembly guide](crates/sdk-wasm/README.md) · [Desktop guide](apps/vault-desktop/README.md) · [N0 Preview reports](#n0-preview-reports) · [Project website](https://aevotum.dev/)
 
 ## The long game
 
@@ -162,14 +162,14 @@ The bootstrap keeps Rust and the pinned license checker under `.tools/` and leav
 Install the preview from crates.io in an existing Cargo project. The default profile verifies offline. Enable `client` for external checkpoint anchoring.
 
 ```sh
-cargo add aevotum-sdk@=0.1.0-preview.2 --features client
+cargo add aevotum-sdk@=0.1.0-preview.3 --features client
 ```
 
 The equivalent manifest pins the release and selects offline verification and external checkpoint anchoring.
 
 ```toml
 [dependencies.aevotum-sdk]
-version = "=0.1.0-preview.2"
+version = "=0.1.0-preview.3"
 default-features = false
 features = ["verify", "client"]
 ```
@@ -180,6 +180,7 @@ features = ["verify", "client"]
 | `signing` | Key generation and signing with caller-supplied entropy; no Vault storage. |
 | `agreements` | The agreement namespace; also enables `verify`. |
 | `client` | Checkpoint commitments and a host-supplied log or chain receipt adapter. |
+| `cnsa2` | Application ML-DSA-87 verification, ML-KEM-1024 and SHA-384. Add `signing` for ML-DSA-87 key generation and signing. |
 
 The always-available `core` entry point provides bounded encoding, decoding and domain-separated IDs. A canonical message establishes format validity; it does not establish authorization or ledger acceptance. The SDK does not depend on the complete node, Vault application, Scanner, or CLI. See the [SDK guide](crates/sdk/README.md) for API usage and build profiles.
 
@@ -311,6 +312,12 @@ See the [machine-readable schema](crates/evidence/schema/verification-report-v1.
 
 ### Inspect local security observations
 
+Scan a source checkout and its resolved Cargo or npm dependencies directly. The reusable GitHub Action produces a CycloneDX CBOM and can upload it to the workflow run. The report identifies observed algorithms, source locations, package versions and dependency edges. [Scanner and Action guide](crates/scanner/README.md) · [CNSA 2.0 application parameters](crates/sdk/README.md#cnsa-20-application-parameters)
+
+```sh
+aevotum scan repository . --spec-version 1.6 > repository.cdx.json
+```
+
 The read-only Scanner accepts public Aevotum manifest declarations and state
 reconstructed from `local-replay-v1` evidence. Every scan requires an explicit
 observation height and source identifier. Evidence mode requires the G8 trusted
@@ -411,7 +418,7 @@ for each sample, in nanoseconds.
 - **Deterministic by construction.** Keep state transitions separate from clocks, network access, and storage adapters.
 - **No silent downgrade.** Feature selection never relaxes a signature requirement or authorization rule.
 - **Explicit trust.** Distinguish a valid signature, valid authority, a trusted history, and a fresh view of state.
-- **Reproducible boundaries.** Test the default SDK profile, all 16 explicit feature combinations, disabled exports, and resolved dependencies from an external consumer.
+- **Reproducible boundaries.** Test the default SDK profile, all 32 explicit feature combinations, disabled exports, and resolved dependencies from an external consumer.
 - **Claims that follow evidence.** Keep implemented behavior, design targets, model checks, and proofs clearly identified.
 
 A local TLA+/TLC recovery model checks payment isolation, frozen targets and

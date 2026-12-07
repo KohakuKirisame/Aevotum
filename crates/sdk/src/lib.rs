@@ -10,6 +10,8 @@
 //! - `verify` (default): signatures, authorization and local transitions and offline evidence.
 //! - `signing`: real signature providers and caller-supplied entropy, without Vault storage.
 //! - `agreements`: an agreement namespace; also enables `verify`.
+//! - `cnsa2`: ML-DSA-87 verification, ML-KEM-1024 and SHA-384 for applications.
+//!   Add `signing` to create ML-DSA-87 signatures.
 //! - `client`: checkpoint commitments and a host-supplied external anchor transport.
 //!
 //! With default features disabled, only `core` and project metadata are exposed.
@@ -58,3 +60,15 @@ pub mod agreements {}
 /// External checkpoint commitments and host-supplied anchor adapters.
 #[cfg(feature = "client")]
 pub mod client;
+
+/// Application primitives for the CNSA 2.0 parameter selection.
+#[cfg(feature = "cnsa2")]
+pub mod cnsa2 {
+    pub use aevotum_core::registry::CNSA2_V1 as PARAMETERS;
+    #[cfg(feature = "signing")]
+    pub use aevotum_crypto::cnsa2::SigningKey;
+    pub use aevotum_crypto::cnsa2::{
+        DecapsulationKey, SharedSecret, encapsulate, sha384, verify_signature,
+    };
+    pub use aevotum_crypto::{CryptoError, TryCryptoRng};
+}

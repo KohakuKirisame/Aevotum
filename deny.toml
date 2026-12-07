@@ -84,6 +84,11 @@ allow = ["Apache-2.0 WITH LLVM-exception"]
 crate = "tinystr@0.8.5"
 allow = ["Unicode-3.0"]
 
+# Windows filesystem capability adapter; the scanner ZIP carries its license text.
+[[licenses.exceptions]]
+crate = "winx@0.36.5"
+allow = ["Apache-2.0 WITH LLVM-exception"]
+
 [[licenses.exceptions]]
 crate = "writeable@0.6.4"
 allow = ["Unicode-3.0"]

@@ -4,9 +4,12 @@ use aevotum_sdk::{core, evidence};
 use serde_json::{Value, json};
 use sha3::{Digest as HashDigest, Sha3_384};
 use std::{collections::BTreeMap, fmt};
+pub mod cbom;
+pub mod cbom_cli;
 mod decode;
 mod model;
 mod report;
+pub mod repository;
 mod rules;
 pub use report::InventoryDiff;
 

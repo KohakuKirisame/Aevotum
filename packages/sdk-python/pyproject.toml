@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aevotum-sdk"
-version = "0.1.0rc2"
+version = "0.1.0rc3"
 description = "Python bindings for the Aevotum native evidence SDK"
 requires-python = ">=3.9"
 license = "Apache-2.0"

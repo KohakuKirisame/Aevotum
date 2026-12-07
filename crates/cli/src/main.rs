@@ -90,7 +90,7 @@ fn print_help() {
     println!("Aevotum CLI (research preview)");
     println!("Usage: aevotum [status | intent inspect <file.cbor> | --version | --help]");
     println!(
-        "       aevotum crypto verify <suite> <public-key.bin> <message.bin> <context.bin> <signature.bin>"
+        "       aevotum crypto verify <N0-suite-id|ML-DSA-87> <public-key.bin> <message.bin> <context.bin> <signature.bin>"
     );
     println!(
         "       aevotum local create <log> <bootstrap.cbor> <genesis-witnesses.cbor> <trusted-genesis-hex>"
@@ -105,6 +105,10 @@ fn print_help() {
     println!(
         "       aevotum evidence verify <bundle> <trusted-genesis-hex> <count:height:execution-digest>"
     );
+    println!(
+        "       aevotum scan repository <directory> [--spec-version 1.6|1.7] [--include-vendored]"
+    );
+    println!("       aevotum scan cbom <inventory.json> [--spec-version 1.6|1.7]");
     println!("       aevotum scan manifest <manifest.json> <new-directory>");
     println!(
         "       aevotum scan evidence <manifest.json> <bundle> <genesis> <endpoint> <new-directory>"
@@ -155,17 +159,28 @@ fn verify_primitive(
     context: &str,
     signature: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let id: u16 = suite
-        .parse()
-        .map_err(|_| aevotum_sdk::CryptoError::UnknownSuite)?;
-    let suite = aevotum_sdk::core::Suite::try_from(u64::from(id))
-        .map_err(|_| aevotum_sdk::CryptoError::UnknownSuite)?;
-    let key = read_bounded(key, suite.public_key_bytes())?;
+    use aevotum_sdk::core::{Suite, registry::ML_DSA_87};
+    let (params, wire_id) = if suite == ML_DSA_87.name {
+        (ML_DSA_87, None)
+    } else {
+        let id: u16 = suite
+            .parse()
+            .map_err(|_| aevotum_sdk::CryptoError::UnknownSuite)?;
+        let suite =
+            Suite::try_from(u64::from(id)).map_err(|_| aevotum_sdk::CryptoError::UnknownSuite)?;
+        (suite.parameters(), Some(id))
+    };
+    let key = read_bounded(key, params.public_key_bytes)?;
     let message = read_bounded(message, aevotum_sdk::core::MAX_INTENT_BYTES)?;
     let context = read_bounded(context, 255)?;
-    let signature = read_bounded(signature, suite.signature_bytes())?;
-    aevotum_sdk::verify_signature(id, &key, &message, &context, &signature)?;
-    println!("{{\"scope\":\"signature_primitive_only\",\"suite_id\":{id},\"valid\":true}}");
+    let signature = read_bounded(signature, params.signature_bytes)?;
+    if let Some(id) = wire_id {
+        aevotum_sdk::verify_signature(id, &key, &message, &context, &signature)?;
+        println!(r#"{{"scope":"signature_primitive_only","suite_id":{id},"valid":true}}"#);
+    } else {
+        aevotum_sdk::cnsa2::verify_signature(&key, &message, &context, &signature)?;
+        println!(r#"{{"scope":"signature_primitive_only","algorithm":"ML-DSA-87","valid":true}}"#);
+    }
     Ok(())
 }
 

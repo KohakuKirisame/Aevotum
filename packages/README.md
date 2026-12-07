@@ -2,7 +2,7 @@
 
 Aevotum replays post-quantum recovery and authorization history locally. Applications keep their existing wallets, release pipelines and networks. Publish a **48-byte checkpoint commitment** in a host-controlled service, transparency log or public chain. A verifier authenticates that external receipt and checks the corresponding evidence offline.
 
-[Developer guide](https://aevotum.dev/sdk/) · [中文使用文档](https://aevotum.dev/zh/sdk/) · [Rust API reference](https://docs.rs/aevotum-sdk/0.1.0-preview.2/aevotum_sdk/)
+[Developer guide](https://aevotum.dev/sdk/) · [中文使用文档](https://aevotum.dev/zh/sdk/) · [Rust API reference](https://docs.rs/aevotum-sdk/0.1.0-preview.3/aevotum_sdk/)
 
 ## Select a binding
 
@@ -10,7 +10,7 @@ Aevotum replays post-quantum recovery and authorization history locally. Applica
 |---|---|
 | Rust | Install `aevotum-sdk` from crates.io with the `client` feature. Implement `CheckpointAnchor` for the host's publish and resolve operations. |
 | TypeScript / JavaScript | Install the release's `.tgz` with npm. `initialize()` provides the browser/Node worker methods `checkpointCommitment` and `verifyAnchoredEvidence`. |
-| Java / Kotlin JVM | Install the Maven project under `bindings/jvm` with `mvn install`, then depend on `dev.aevotum:aevotum-sdk:0.1.0-preview.2`. Java and Kotlin call `dev.aevotum.Verifier` through JNA 5.17.0. |
+| Java / Kotlin JVM | Install the Maven project under `bindings/jvm` with `mvn install`, then depend on `dev.aevotum:aevotum-sdk:0.1.0-preview.3`. Java and Kotlin call `dev.aevotum.Verifier` through JNA 5.17.0. |
 | Python | Run `python -m pip install ./bindings/python`. Construct `aevotum_sdk.Verifier(library_path)`. The binding uses ctypes. |
 | Swift | Add `bindings/swift` as a local SwiftPM package and import `Aevotum`. Link the native library for the selected target. |
 | PHP | Register `bindings/php` as a Composer path repository or load `src/Verifier.php`. Instantiate `new Aevotum\Verifier($libraryPath)` with PHP's FFI extension enabled. |
@@ -18,7 +18,7 @@ Aevotum replays post-quantum recovery and authorization history locally. Applica
 
 Download and extract the ZIP for your target. It contains headers in `include/`, libraries in `lib/` and the language sources in `bindings/`. In the source repository these bindings live under `packages/sdk-*`. Python, PHP and JVM take a trusted native library path. For SwiftPM set `PKG_CONFIG_PATH` to the kit's `lib/pkgconfig` directory, or pass its include and library paths to the compiler and linker. For CMake set `CMAKE_PREFIX_PATH` to the extracted kit. Place the shared library on the application's runtime library path or embed it with the application. The Windows kit includes the DLL and MSVC import library.
 
-Use the iOS device or simulator static library for the matching Xcode destination and add the kit's headers to the import path. The Android arm64 kit supplies `libaevotum_sdk_native.so` for `jniLibs/arm64-v8a/`. Android Java/Kotlin projects also package JNA's Android AAR and load the native library by its application library name. These mobile builds have separate device and simulator targets. [Download the SDK release](https://github.com/KohakuKirisame/Aevotum/releases/tag/sdk-v0.1.0-preview.2)
+Use the iOS device or simulator static library for the matching Xcode destination and add the kit's headers to the import path. The Android arm64 kit supplies `libaevotum_sdk_native.so` for `jniLibs/arm64-v8a/`. Android Java/Kotlin projects also package JNA's Android AAR and load the native library by its application library name. These mobile builds have separate device and simulator targets. [Download the SDK release](https://github.com/KohakuKirisame/Aevotum/releases/tag/sdk-v0.1.0-preview.3)
 
 ## Verify a release or wallet history
 
@@ -61,7 +61,7 @@ Use the same arguments with Kotlin/Java `verifyAnchoredEvidence(bundle, descript
 
 ## Run the public example
 
-Download the example ZIP alongside the SDK. It contains a synthetic release manifest, a recovery bundle, a checkpoint descriptor, a saved test pin and the expected report. Extract it into an empty directory. Use the same files for each language. The expected report has `outcome = "verified"`, `as_of_height = "31"`, six accepted operations and five rejected attempts. [Download the example](https://github.com/KohakuKirisame/Aevotum/releases/download/sdk-v0.1.0-preview.2/aevotum-checkpoint-example.zip)
+Download the example ZIP alongside the SDK. It contains a synthetic release manifest, a recovery bundle, a checkpoint descriptor, a saved test pin and the expected report. Extract it into an empty directory. Use the same files for each language. The expected report has `outcome = "verified"`, `as_of_height = "31"`, six accepted operations and five rejected attempts. [Download the example](https://github.com/KohakuKirisame/Aevotum/releases/download/sdk-v0.1.0-preview.3/aevotum-checkpoint-example.zip)
 
 ### Rust
 
@@ -70,8 +70,8 @@ Use Rust 1.100 or later. These commands install the SDK from crates.io in a new 
 ```sh
 cargo new verify-release
 cd verify-release
-cargo add aevotum-sdk@=0.1.0-preview.2 --features client
-curl -fsSL https://raw.githubusercontent.com/KohakuKirisame/Aevotum/sdk-v0.1.0-preview.2/crates/sdk/examples/verify_checkpoint.rs -o src/main.rs
+cargo add aevotum-sdk@=0.1.0-preview.3 --features client
+curl -fsSL https://raw.githubusercontent.com/KohakuKirisame/Aevotum/sdk-v0.1.0-preview.3/crates/sdk/examples/verify_checkpoint.rs -o src/main.rs
 cargo run --release -- /absolute/path/to/extracted-example
 ```
 
@@ -114,6 +114,6 @@ report = sdk.verify_anchored_evidence(Path("recovery.evidence").read_bytes(),
 print(report["outcome"], report["as_of_height"])
 ```
 
-For Java, Kotlin, Swift, PHP and C++, the release source contains complete consumer programs that load these three inputs and invoke the installed binding. The pin and bundle travel as raw bytes. Decimal report values remain strings, including heights above JavaScript's safe integer range. [Java](https://github.com/KohakuKirisame/Aevotum/blob/sdk-v0.1.0-preview.2/crates/sdk-native/tests/consumers/Probe.java) · [Kotlin](https://github.com/KohakuKirisame/Aevotum/blob/sdk-v0.1.0-preview.2/crates/sdk-native/tests/consumers/Probe.kt) · [Swift](https://github.com/KohakuKirisame/Aevotum/blob/sdk-v0.1.0-preview.2/crates/sdk-native/tests/consumers/main.swift) · [PHP](https://github.com/KohakuKirisame/Aevotum/blob/sdk-v0.1.0-preview.2/crates/sdk-native/tests/consumers/probe.php) · [C++](https://github.com/KohakuKirisame/Aevotum/blob/sdk-v0.1.0-preview.2/crates/sdk-native/tests/consumers/probe.cpp)
+For Java, Kotlin, Swift, PHP and C++, the release source contains complete consumer programs that load these three inputs and invoke the installed binding. The pin and bundle travel as raw bytes. Decimal report values remain strings, including heights above JavaScript's safe integer range. [Java](https://github.com/KohakuKirisame/Aevotum/blob/sdk-v0.1.0-preview.3/crates/sdk-native/tests/consumers/Probe.java) · [Kotlin](https://github.com/KohakuKirisame/Aevotum/blob/sdk-v0.1.0-preview.3/crates/sdk-native/tests/consumers/Probe.kt) · [Swift](https://github.com/KohakuKirisame/Aevotum/blob/sdk-v0.1.0-preview.3/crates/sdk-native/tests/consumers/main.swift) · [PHP](https://github.com/KohakuKirisame/Aevotum/blob/sdk-v0.1.0-preview.3/crates/sdk-native/tests/consumers/probe.php) · [C++](https://github.com/KohakuKirisame/Aevotum/blob/sdk-v0.1.0-preview.3/crates/sdk-native/tests/consumers/probe.cpp)
 
 For a Sigstore pipeline, verify the expected attestation type and signer identity using the platform's verification policy before extracting the commitment. [Sigstore attestation verification](https://docs.sigstore.dev/cosign/verifying/attestation/)

@@ -7,6 +7,7 @@
 mod checkpoint;
 mod codec;
 mod digest;
+pub mod registry;
 mod types;
 mod wire;
 mod witnesses;

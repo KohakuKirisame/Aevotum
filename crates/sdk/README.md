@@ -12,7 +12,7 @@ Add the exact preview version to your application manifest.
 
 ```toml
 [dependencies]
-aevotum-sdk = { version = "=0.1.0-preview.2", features = ["client"] }
+aevotum-sdk = { version = "=0.1.0-preview.3", features = ["client"] }
 ```
 
 A working metadata example:
@@ -41,7 +41,7 @@ fn verify_release<A: CheckpointAnchor>(
 
 Construct a checkpoint from independently selected subject and trust fields. Publish its `commitment()` via the host adapter. At verification, `resolve` must authenticate the receipt under the expected log or chain, author and inclusion policy. The SDK rejects a commitment mismatch before replay. Inspect the returned report's `outcome` for accepted or rejected evidence. Reports retain the local replay profile and explicit verification height. External asset recovery also requires the wallet or custody system to enforce the resulting authority.
 
-[Language bindings, checkpoint format and host integration](https://github.com/KohakuKirisame/Aevotum/blob/sdk-v0.1.0-preview.2/packages/README.md)
+[Language bindings, checkpoint format and host integration](https://github.com/KohakuKirisame/Aevotum/blob/sdk-v0.1.0-preview.3/packages/README.md)
 
 ## Choose a profile
 
@@ -52,10 +52,23 @@ Construct a checkpoint from independently selected subject and trust fields. Pub
 | `signing` | `signing` | Key generation, seed import/export, deterministic and randomized signing; excludes Vault storage |
 | `agreements` | `agreements`, plus `verify` | Reserves the agreement API namespace |
 | `client` | `client` | Checkpoint commitments and host-supplied anchor publication and lookup |
+| `cnsa2` | `cnsa2` | ML-DSA-87 verification, ML-KEM-1024 key establishment and SHA-384. Add `signing` for ML-DSA-87 signing. |
 
 All features can be combined. `agreements` enables `verify`; `signing` and `client` are independent opt-ins. The SDK dependency graph excludes the node, Vault application, Scanner, and CLI.
 
 Features select APIs and dependencies. They never authorize skipping a required signature. A missing algorithm must yield an explicit unsupported result once those operations exist. Cargo combines features enabled through different dependency paths, so `default-features = false` is not a global permission boundary. [Cargo feature semantics](https://doc.rust-lang.org/cargo/reference/features.html)
+
+## CNSA 2.0 application parameters
+
+`core::registry::profile("cnsa2-parameters-v1")` selects ML-DSA-87 (FIPS 204), ML-KEM-1024 (FIPS 203) and SHA-384 (FIPS 180-4). The registry distinguishes signatures, KEMs and hashes. The N0 v1 ledger continues to replay historical authorizations with ML-DSA-65, SLH-DSA-SHA2-192s and SHA3-384.
+
+```sh
+cargo add aevotum-sdk@=0.1.0-preview.3 --features cnsa2,signing
+```
+
+Sign the application message with an explicit context using `cnsa2::SigningKey::sign_with_rng`. Verify with `cnsa2::verify_signature`. For key establishment, pass the recipient's authenticated encapsulation key and a caller-supplied CSPRNG to `cnsa2::encapsulate`; the recipient calls `DecapsulationKey::decapsulate`. FIPS 203 implicit rejection returns a replacement secret for an invalid, correctly sized ciphertext. The enclosing protocol supplies peer authentication, key confirmation, derivation and encryption. In a source checkout, run the complete workflow with `cargo run --locked -p aevotum-sdk --example cnsa2 --features cnsa2,signing`.
+
+This Rust profile covers the indicated asymmetric and digest parameters. NSA lists AES-256 separately and restricts SHA3-384/512 to internal hardware integrity uses. High-assurance procurement also evaluates the cryptographic module and the deployed product. These software providers carry no Aevotum FIPS 140 validation or CNSA product approval. The existing WASM and native evidence bindings expose the N0 verifier. [NSA CNSA 2.0 FAQ, pp. 7–8](https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/0/CSI_CNSA_2.0_FAQ_.PDF#page=7) · [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final) · [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final)
 
 ## Inspect and validate
 
@@ -96,7 +109,7 @@ python3 scripts/dev.py cargo run --locked -p aevotum-cli -- intent inspect path/
 The inspector limits input to 128 KiB and labels its JSON output
 `canonical_encoding_only`. It performs no signing, submission or ledger change.
 
-The matrix uses an isolated consumer outside the workspace. It checks the default profile and all 16 explicit combinations, executes the encoding example, rejects disabled exports, and inspects resolved dependencies and provider features. Core regression tests cover format rejection, digest binding and synthetic known answers; signature and authorization validation remain separate.
+The matrix uses an isolated consumer outside the workspace. It checks the default profile and all 32 explicit combinations, executes the encoding example, rejects disabled exports, and inspects resolved dependencies and provider features. Core regression tests cover format rejection, digest binding and synthetic known answers; signature and authorization validation remain separate.
 
 The SDK composes shared implementations. Applications should not need to understand the internal crate layout to use the public entry point.
 
@@ -129,7 +142,7 @@ exact public-key/signature lengths, and rejects unknown suites before expensive
 work. This preview uses RustCrypto `ml-dsa 0.1.2` and `slh-dsa 0.2.0`; those
 providers report no independent audit. Native smoke tests cover a 2 MiB worker
 stack on the development platform. The verify-only WebAssembly build uses a
-4 MiB stack and runs both families in Node.js and Chromium. [WebAssembly guide](../sdk-wasm/README.md) · [TypeScript 0.1.0-preview.2 and compatibility contract](../../packages/sdk-js/README.md#compatibility-and-upgrades)
+4 MiB stack and runs both families in Node.js and Chromium. [WebAssembly guide](../sdk-wasm/README.md) · [TypeScript 0.1.0-preview.3 and compatibility contract](../../packages/sdk-js/README.md#compatibility-and-upgrades)
 The SDK does not spawn worker threads on the caller's behalf.
 
 To verify public binary inputs from another implementation:

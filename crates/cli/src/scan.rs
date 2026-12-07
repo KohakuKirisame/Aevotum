@@ -78,6 +78,13 @@ fn write_output(
     Ok(())
 }
 pub(super) fn run(args: &[String]) -> Result<ExitCode, Error> {
+    if args
+        .first()
+        .is_some_and(|mode| matches!(mode.as_str(), "repository" | "cbom"))
+    {
+        scanner::cbom_cli::write(args, std::io::stdout().lock())?;
+        return Ok(ExitCode::SUCCESS);
+    }
     match args
         .iter()
         .map(String::as_str)

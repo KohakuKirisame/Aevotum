@@ -12,8 +12,9 @@ import tomllib
 
 from dev import ROOT, rust_environment
 
-FEATURES = ("verify", "signing", "agreements", "client")
+FEATURES = ("verify", "signing", "agreements", "client", "cnsa2")
 EXPORTS = {
+    "cnsa2": "cnsa2",
     "policy": "verify",
     "evidence": "verify",
     "request": "verify",
@@ -152,6 +153,22 @@ fn exercise_signing() {
     aevotum_sdk::signing::verify(1, &key.public_key(), message, context, &signature).unwrap();
 }
 '''
+            if "cnsa2" in active:
+                program = program.replace("    exercise_encoding()", "    exercise_parameters();\n    exercise_encoding()", 1)
+                program += """
+fn exercise_parameters() {
+    use aevotum_sdk::cnsa2::{self, DecapsulationKey};
+    let key = DecapsulationKey::from_seed(&[0x5a;64]).unwrap();
+    assert_eq!(key.encapsulation_key().len(),1568);
+    assert_eq!(cnsa2::PARAMETERS.hash.name,"SHA-384");
+    assert!(cnsa2::verify_signature(&[],b"test",b"scope",&[]).is_err());
+}
+"""
+            if "cnsa2" in active and "signing" not in active:
+                source.write_text("use aevotum_sdk::cnsa2::SigningKey;\nfn main() {}\n")
+                disabled = invoke("check", "--quiet", "--offline")
+                if disabled.returncode == 0 or "E0432" not in disabled.stderr or "SigningKey" not in disabled.stderr:
+                    raise SystemExit(f"{label}: unexpected CNSA signing export")
             source.write_text(program)
             metadata = invoke("metadata", "--format-version", "1", "--offline")
             if metadata.returncode:
@@ -175,8 +192,10 @@ fn exercise_signing() {
             expected = {"aevotum-sdk", "aevotum-core"} | CORE_DEPENDENCIES
             if "verify" in active:
                 expected.update({"aevotum-policy", "aevotum-evidence"})
-            if "signing" in active or "verify" in active:
+            if active & {"signing", "verify", "cnsa2"}:
                 expected.update({"aevotum-crypto"} | CRYPTO_DEPENDENCIES)
+            if "cnsa2" in active:
+                expected.update({"ml-kem", "kem"})
             # Keep the precise offline codec/hash graph; reject added runtimes.
             if actual != expected:
                 raise SystemExit(f"{label}: unexpected dependency graph: {sorted(actual)}")
@@ -184,11 +203,15 @@ fn exercise_signing() {
                 provider_id = next(key for key, package in packages.items() if package == name)
                 if set(nodes[provider_id]["features"]) != features:
                     raise SystemExit(f"{label}: unexpected {name} features")
-            if "signing" in active or "verify" in active:
+            if active & {"signing", "verify", "cnsa2"}:
                 for name, features in {"ml-dsa": {"alloc", "rand_core", "zeroize"}, "slh-dsa": {"zeroize"}, "zeroize": {"alloc"}, "rand_core": set()}.items():
                     provider_id = next(key for key, package in packages.items() if package == name)
                     if set(nodes[provider_id]["features"]) != features:
                         raise SystemExit(f"{label}: unexpected {name} features")
+            if "cnsa2" in active:
+                kem_id = next(key for key, name in packages.items() if name == "ml-kem")
+                if set(nodes[kem_id]["features"]) != {"alloc", "hazmat", "zeroize"}:
+                    raise SystemExit(f"{label}: unexpected ML-KEM features")
             positive = invoke("run", "--quiet", "--offline", "--locked")
             if positive.returncode:
                 raise SystemExit(f"{label}: consumer failed\n{positive.stderr}")

@@ -5,7 +5,7 @@ use aevotum_sdk::evidence::ExpectedEndpoint;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-fn imported(bytes: &[u8]) -> Result<Inventory, Error> {
+pub(crate) fn imported(bytes: &[u8]) -> Result<Inventory, Error> {
     let value = decode::parse(
         bytes,
         decode::Limits {

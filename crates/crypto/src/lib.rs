@@ -5,6 +5,9 @@
 
 use std::fmt;
 
+#[cfg(feature = "cnsa2")]
+pub mod cnsa2;
+
 use aevotum_core::{
     CanonicalIntent, KEY_POP_CONTEXT, KeyPop, MAX_INTENT_BYTES, SIGNING_CONTEXT, Suite,
 };
@@ -25,6 +28,8 @@ pub enum CryptoError {
     InvalidKeyLength,
     InvalidSignatureLength,
     InvalidSecretKeyLength,
+    InvalidEncapsulationKey,
+    InvalidCiphertextLength,
     SignatureInvalid,
     KeyMismatch,
     EntropyFailure,
@@ -40,6 +45,8 @@ impl CryptoError {
             Self::InvalidContextLength => "INVALID_CONTEXT_LENGTH",
             Self::InvalidKeyLength => "INVALID_KEY_LENGTH",
             Self::InvalidSignatureLength => "INVALID_SIGNATURE_LENGTH",
+            Self::InvalidEncapsulationKey => "INVALID_ENCAPSULATION_KEY",
+            Self::InvalidCiphertextLength => "INVALID_CIPHERTEXT_LENGTH",
             Self::InvalidSecretKeyLength => "INVALID_SECRET_KEY_LENGTH",
             Self::SignatureInvalid => "SIGNATURE_INVALID",
             Self::KeyMismatch => "KEY_MISMATCH",
@@ -102,18 +109,7 @@ pub fn verify(
         signature.len(),
     )?;
     match suite {
-        Suite::MlDsa65 => {
-            let encoded = ml_dsa::EncodedVerifyingKey::<MlDsa65>::try_from(public_key)
-                .map_err(|_| CryptoError::InvalidKeyLength)?;
-            let key = ml_dsa::VerifyingKey::<MlDsa65>::decode(&encoded);
-            let signature = ml_dsa::Signature::<MlDsa65>::try_from(signature)
-                .map_err(|_| CryptoError::SignatureInvalid)?;
-            if key.verify_with_context(message, context, &signature) {
-                Ok(())
-            } else {
-                Err(CryptoError::SignatureInvalid)
-            }
-        }
+        Suite::MlDsa65 => verify_ml_dsa::<MlDsa65>(public_key, message, context, signature),
         Suite::SlhDsaSha2_192s => {
             let key = slh_dsa::VerifyingKey::<Sha2_192s>::try_from(public_key)
                 .map_err(|_| CryptoError::InvalidKeyLength)?;
@@ -122,6 +118,24 @@ pub fn verify(
             key.try_verify_with_context(message, context, &signature)
                 .map_err(|_| CryptoError::SignatureInvalid)
         }
+    }
+}
+
+fn verify_ml_dsa<P: ml_dsa::MlDsaParams>(
+    public_key: &[u8],
+    message: &[u8],
+    context: &[u8],
+    signature: &[u8],
+) -> Result<(), CryptoError> {
+    let encoded = ml_dsa::EncodedVerifyingKey::<P>::try_from(public_key)
+        .map_err(|_| CryptoError::InvalidKeyLength)?;
+    let key = ml_dsa::VerifyingKey::<P>::decode(&encoded);
+    let signature =
+        ml_dsa::Signature::<P>::try_from(signature).map_err(|_| CryptoError::SignatureInvalid)?;
+    if key.verify_with_context(message, context, &signature) {
+        Ok(())
+    } else {
+        Err(CryptoError::SignatureInvalid)
     }
 }
 
