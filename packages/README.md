@@ -2,6 +2,8 @@
 
 Aevotum replays post-quantum recovery and authorization history locally. Applications keep their existing wallets, release pipelines and networks. Publish a **48-byte checkpoint commitment** in a host-controlled service, transparency log or public chain. A verifier authenticates that external receipt and checks the corresponding evidence offline.
 
+[Developer guide](https://aevotum.dev/sdk/) · [中文使用文档](https://aevotum.dev/zh/sdk/) · [Rust API reference](https://docs.rs/aevotum-sdk/0.1.0-preview.2/aevotum_sdk/)
+
 ## Select a binding
 
 | Consumer | Installation and entry point |

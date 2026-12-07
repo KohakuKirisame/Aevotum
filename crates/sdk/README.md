@@ -4,6 +4,8 @@
 
 The lightweight Rust facade for Aevotum's shared authorization components. The current preview provides canonical encoding, domain-separated identifiers, real ML-DSA-65 / SLH-DSA-SHA2-192s signatures, N0 authorization and deterministic ledger transitions. Shared local execution rules add attempt budgets, event receipts and journal encoding. Offline evidence verifies complete local histories against explicit external trust and endpoints. The optional client interface anchors a commitment in a host-selected transparency log, centralized service or public blockchain.
 
+[SDK usage guide](https://aevotum.dev/sdk/) · [中文接入指南](https://aevotum.dev/zh/sdk/) · [crates.io](https://crates.io/crates/aevotum-sdk)
+
 ## Add it to an application
 
 Add the exact preview version to your application manifest.

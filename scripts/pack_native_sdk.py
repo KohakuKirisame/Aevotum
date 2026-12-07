@@ -44,7 +44,7 @@ def main():
     env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(extra)
 
     def output(*cmd):
-        return subprocess.check_output(cmd, cwd=ROOT, env=env, text=True)
+        return subprocess.check_output(cmd, cwd=ROOT, env=env, encoding="utf-8")
 
     subprocess.run(["cargo", "build", "--release", "--locked", "--target", target, "-p", CRATE],
                    cwd=ROOT, env=env, check=True)
