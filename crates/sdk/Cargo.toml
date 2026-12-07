@@ -1,6 +1,6 @@
 [package]
 name = "aevotum-sdk"
-version = "0.1.0-preview.3"
+version = "0.1.0-preview.4"
 description = "Embeddable post-quantum recovery and verifiable evidence with external checkpoint anchors"
 edition.workspace = true
 rust-version.workspace = true
@@ -19,7 +19,7 @@ all-features = true
 default = ["verify"]
 verify = ["dep:sha3", "dep:aevotum-policy", "dep:aevotum-evidence", "dep:aevotum-crypto"]
 signing = ["dep:aevotum-crypto"]
-agreements = ["verify"]
+agreements = ["verify", "aevotum-evidence/agreements", "aevotum-policy/agreements", "aevotum-core/agreements"]
 client = ["dep:sha3"]
 cnsa2 = ["dep:aevotum-crypto", "aevotum-crypto/cnsa2"]
 
@@ -90,3 +90,7 @@ getrandom = { version = "=0.4.3", features = ["sys_rng"] }
 [[example]]
 name = "cnsa2"
 required-features = ["cnsa2", "signing"]
+
+[[example]]
+name = "agreement_verify"
+required-features = ["agreements"]

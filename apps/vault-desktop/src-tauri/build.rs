@@ -7,6 +7,12 @@ fn main() {
             "review_input",
             "export_report",
             "set_appearance",
+            "open_custody",
+            "custody_select",
+            "custody_review",
+            "custody_execute",
+            "custody_clear",
+            "custody_checkpoint",
         ]),
     ))
     .expect("desktop permissions and assets");

@@ -10,6 +10,7 @@
     "allow-select-checkpoint",
     "allow-review-input",
     "allow-export-report",
-    "allow-set-appearance"
+    "allow-set-appearance",
+    "allow-open-custody"
   ]
 }

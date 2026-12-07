@@ -159,6 +159,7 @@ impl TryFrom<u64> for Purpose {
 pub enum AuthorityPurpose {
     Spend = 1,
     Recovery = 2,
+    AgreementSign = 3,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -166,6 +167,7 @@ pub enum AuthorityPurpose {
 pub enum SequenceKind {
     SpendNonce = 1,
     RecoverySeq = 2,
+    ActionNonce = 3,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

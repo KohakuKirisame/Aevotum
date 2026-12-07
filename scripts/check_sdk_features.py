@@ -111,6 +111,8 @@ def main():
                 example = "\n".join(line for line in example.splitlines() if not line.startswith("//!"))
                 program += "\nmod anchor_probe {\n" + example.replace("fn main()", "pub fn exercise()") + "\n}\n"
                 program = program.replace("    exercise_encoding()", "    anchor_probe::exercise().unwrap();\n    exercise_encoding()", 1)
+            if "agreements" in active:
+                program = program.replace("    exercise_encoding()", "    let _ = aevotum_sdk::agreements::verify;\n    assert_eq!(aevotum_sdk::agreements::PROFILE, \"agreement-replay-v1\");\n    exercise_encoding()", 1)
             if "verify" in active:
                 policy_example = (ROOT / "crates/sdk/examples/authorization.rs").read_text()
                 policy_example = "\n".join(line for line in policy_example.splitlines() if not line.startswith("//!"))

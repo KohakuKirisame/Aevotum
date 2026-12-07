@@ -1,3 +1,4 @@
+use crate::custody::{Action, Custody, Preview, Saved, Slot};
 use crate::workspace::{Checkpoint, Kind, Result, Review, Selection, Workspace};
 use serde::Deserialize;
 use std::{
@@ -7,13 +8,17 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
 };
+use tauri::Manager;
 use tauri::{State, WebviewWindowBuilder, Wry, webview::NewWindowResponse};
+use zeroize::Zeroizing;
 
 #[derive(Clone, Copy, Debug)]
 pub enum Dialog {
     Input(Kind),
     Checkpoint,
     Report,
+    CustodyInput(Slot),
+    CustodyOutput(&'static str, &'static str),
 }
 
 #[derive(Clone, Copy, Default, Deserialize)]
@@ -46,6 +51,19 @@ impl Language {
 pub fn pick(dialog: Dialog, lang: Language) -> Option<PathBuf> {
     let chooser = rfd::FileDialog::new();
     match dialog {
+        Dialog::CustodyInput(slot) => chooser
+            .set_title(lang.text("Select custody input", "选择保管文件", "選取保管檔案"))
+            .add_filter("Aevotum", &[slot.extension()])
+            .pick_file(),
+        Dialog::CustodyOutput(extension, name) => chooser
+            .set_title(lang.text(
+                "Save a new local file",
+                "保存新的本地文件",
+                "儲存新的本機檔案",
+            ))
+            .add_filter("Aevotum", &[extension])
+            .set_file_name(name)
+            .save_file(),
         Dialog::Input(kind) => chooser
             .set_title(lang.text(
                 "Select a local input",
@@ -82,6 +100,7 @@ pub fn pick(dialog: Dialog, lang: Language) -> Option<PathBuf> {
 
 struct Host {
     session: Mutex<Workspace>,
+    custody: Mutex<Custody>,
     picker: Box<dyn Fn(Dialog, Language) -> Option<PathBuf> + Send + Sync>,
     dialog: Arc<AtomicBool>,
     worker: Arc<AtomicBool>,
@@ -90,6 +109,7 @@ impl Host {
     fn new(picker: impl Fn(Dialog, Language) -> Option<PathBuf> + Send + Sync + 'static) -> Self {
         Self {
             session: Mutex::default(),
+            custody: Mutex::default(),
             picker: Box::new(picker),
             dialog: Arc::default(),
             worker: Arc::default(),
@@ -98,6 +118,9 @@ impl Host {
 
     fn lock(&self) -> Result<MutexGuard<'_, Workspace>> {
         self.session.lock().map_err(|_| "HOST_FAILURE")
+    }
+    fn custody(&self) -> Result<MutexGuard<'_, Custody>> {
+        self.custody.lock().map_err(|_| "HOST_FAILURE")
     }
     fn choose(&self, dialog: Dialog, language: Language) -> Result<PathBuf> {
         (self.picker)(dialog, language).ok_or("CANCELLED")
@@ -229,24 +252,201 @@ async fn export_report(state: State<'_, Arc<Host>>, input: Export) -> Result<()>
     .await
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CustodyFile {
+    slot: Slot,
+    #[serde(default)]
+    language: Language,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Prepare {
+    action: Action,
+    #[serde(default)]
+    password: String,
+    #[serde(default)]
+    height: String,
+    #[serde(default)]
+    subject: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Approval {
+    ticket: String,
+    answer: String,
+    passwords: Vec<String>,
+    #[serde(default)]
+    language: Language,
+}
+fn custody_window(window: &tauri::WebviewWindow) -> Result<()> {
+    if window.label() != "custody" {
+        return Err("WINDOW_SCOPE");
+    }
+    Ok(())
+}
+#[tauri::command]
+async fn open_custody(window: tauri::WebviewWindow) -> Result<()> {
+    if window.label() != "main" {
+        return Err("WINDOW_SCOPE");
+    }
+    let app = window.app_handle();
+    if let Some(old) = app.get_webview_window("custody") {
+        return old.set_focus().map_err(|_| "WINDOW_UNAVAILABLE");
+    }
+    let config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|c| c.label == "custody")
+        .ok_or("WINDOW_UNAVAILABLE")?;
+    crate::native::window(app, config)
+        .and_then(|b| b.build())
+        .map_err(|_| "WINDOW_UNAVAILABLE")?;
+    Ok(())
+}
+#[tauri::command]
+async fn custody_clear(window: tauri::WebviewWindow, state: State<'_, Arc<Host>>) -> Result<()> {
+    custody_window(&window)?;
+    state.custody()?.reset()
+}
+#[tauri::command]
+async fn custody_select(
+    window: tauri::WebviewWindow,
+    state: State<'_, Arc<Host>>,
+    input: CustodyFile,
+) -> Result<String> {
+    custody_window(&window)?;
+    let host = Arc::clone(&state);
+    let permit = Permit::take(&host.worker)?;
+    let dialog = Permit::take(&host.dialog)?;
+    let ticket = host.custody()?.begin_slot(input.slot)?;
+    work(permit, move || {
+        let _dialog = dialog;
+        let path = host.choose(Dialog::CustodyInput(input.slot), input.language)?;
+        let mut session = host.custody()?;
+        if session.revision() != ticket {
+            return Err("STALE_REQUEST");
+        }
+        session.select(input.slot, &path)
+    })
+    .await
+}
+#[tauri::command]
+async fn custody_review(
+    window: tauri::WebviewWindow,
+    state: State<'_, Arc<Host>>,
+    input: Prepare,
+) -> Result<Preview> {
+    custody_window(&window)?;
+    let pw = Zeroizing::new(input.password);
+    if pw.len() > 1024 || input.height.len() > 20 || input.subject.len() > 96 {
+        return Err("RESOURCE_LIMIT");
+    }
+    let host = Arc::clone(&state);
+    let permit = Permit::take(&host.worker)?;
+    work(permit, move || {
+        host.custody()?
+            .prepare(input.action, pw, &input.height, &input.subject)
+    })
+    .await
+}
+#[tauri::command]
+async fn custody_execute(
+    window: tauri::WebviewWindow,
+    state: State<'_, Arc<Host>>,
+    input: Approval,
+) -> Result<Saved> {
+    custody_window(&window)?;
+    let passwords: Vec<_> = input.passwords.into_iter().map(Zeroizing::new).collect();
+    if passwords.len() > 2
+        || passwords.iter().any(|s| s.len() > 1024)
+        || input.ticket.len() > 160
+        || input.answer.len() > 10
+    {
+        return Err("RESOURCE_LIMIT");
+    }
+    let host = Arc::clone(&state);
+    let permit = Permit::take(&host.worker)?;
+    let dialog = Permit::take(&host.dialog)?;
+    let action = host
+        .custody()?
+        .authorized_output(&input.ticket, &input.answer)?;
+    work(permit, move || {
+        let _dialog = dialog;
+        let (ext, name) = action.output();
+        let path = match host.choose(Dialog::CustodyOutput(ext, name), input.language) {
+            Ok(p) => p,
+            Err(e) => {
+                host.custody()?.invalidate()?;
+                return Err(e);
+            }
+        };
+        host.custody()?
+            .execute(&input.ticket, &input.answer, passwords, &path)
+    })
+    .await
+}
+#[tauri::command]
+async fn custody_checkpoint(
+    window: tauri::WebviewWindow,
+    state: State<'_, Arc<Host>>,
+    input: FileOptions,
+) -> Result<()> {
+    custody_window(&window)?;
+    let host = Arc::clone(&state);
+    let permit = Permit::take(&host.worker)?;
+    let dialog = Permit::take(&host.dialog)?;
+    let rev = host.custody()?.revision();
+    work(permit, move || {
+        let _dialog = dialog;
+        let path = host.choose(
+            Dialog::CustodyOutput("json", "checkpoint.json"),
+            input.language,
+        )?;
+        let session = host.custody()?;
+        if session.revision() != rev {
+            return Err("STALE_REQUEST");
+        }
+        session.save_checkpoint(&path)
+    })
+    .await
+}
+
 pub fn builder(
     picker: impl Fn(Dialog, Language) -> Option<PathBuf> + Send + Sync + 'static,
 ) -> tauri::Builder<Wry> {
     tauri::Builder::default()
         .manage(Arc::new(Host::new(picker)))
+        .on_window_event(|window, event| {
+            if window.label() == "custody"
+                && matches!(event, tauri::WindowEvent::Destroyed)
+                && let Some(host) = window.try_state::<Arc<Host>>()
+                && let Ok(mut session) = host.custody()
+            {
+                let _ = session.reset();
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             select_input,
             select_checkpoint,
             review_input,
             export_report,
-            set_appearance
+            set_appearance,
+            open_custody,
+            custody_clear,
+            custody_select,
+            custody_review,
+            custody_execute,
+            custody_checkpoint
         ])
 }
 
-pub fn window<'a>(
-    app: &'a tauri::App,
+pub fn window<'a, M: tauri::Manager<Wry>>(
+    app: &'a M,
     config: &tauri::utils::config::WindowConfig,
-) -> tauri::Result<WebviewWindowBuilder<'a, Wry, tauri::App>> {
+) -> tauri::Result<WebviewWindowBuilder<'a, Wry, M>> {
     Ok(WebviewWindowBuilder::from_config(app, config)?
         .on_navigation(|url| {
             matches!(

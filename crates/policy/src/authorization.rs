@@ -245,6 +245,7 @@ fn prepare<'a>(
     }
     check_time(context, intent)?;
     let (policy, sequence) = match role {
+        AuthorityPurpose::AgreementSign => return Err(Error::WrongDomain),
         AuthorityPurpose::Spend => (&current.payment_policy, current.spend_nonce),
         AuthorityPurpose::Recovery => (
             &current.recovery_descriptor.recovery_policy,
@@ -365,6 +366,47 @@ pub(crate) fn input_limits(canonical_bytes: usize, witnesses: &WitnessSet) -> Re
     Ok(())
 }
 
+/// Resolve distinct members and all required signature components after structural validation.
+pub(crate) fn policy_components<'a>(
+    policy: &'a Policy,
+    votes: &'a [Witness],
+) -> Result<Vec<(&'a KeyRequirement, &'a Witness)>, Error> {
+    let mut matched = Vec::new();
+    for witness in votes {
+        if witness.role != policy.purpose {
+            return Err(Error::UnexpectedWitness);
+        }
+        let key = policy
+            .participants
+            .iter()
+            .find(|p| p.participant_id == witness.participant_id)
+            .and_then(|p| {
+                p.all_of
+                    .iter()
+                    .find(|k| k.suite == witness.suite && k.key_id == witness.key_id)
+            })
+            .ok_or(Error::UnexpectedWitness)?;
+        matched.push((key, witness));
+    }
+    let mut members = 0;
+    for member in &policy.participants {
+        let count = votes
+            .iter()
+            .filter(|w| w.participant_id == member.participant_id)
+            .count();
+        if count > 0 {
+            if count != member.all_of.len() {
+                return Err(Error::PolicyUnsatisfied);
+            }
+            members += 1;
+        }
+    }
+    if members < usize::from(policy.threshold) {
+        return Err(Error::PolicyUnsatisfied);
+    }
+    Ok(matched)
+}
+
 fn build_jobs<'a>(
     chain: &ChainContext,
     operation: Digest,
@@ -375,42 +417,12 @@ fn build_jobs<'a>(
     validate_witness_structure(witnesses)?;
     let mut jobs = Vec::new();
     if let Some(policy) = policy {
-        for witness in &witnesses.authorization {
-            if witness.role != policy.purpose {
-                return Err(Error::UnexpectedWitness);
-            }
-            let key = policy
-                .participants
-                .iter()
-                .find(|p| p.participant_id == witness.participant_id)
-                .and_then(|p| {
-                    p.all_of
-                        .iter()
-                        .find(|k| k.suite == witness.suite && k.key_id == witness.key_id)
-                })
-                .ok_or(Error::UnexpectedWitness)?;
+        for (key, witness) in policy_components(policy, &witnesses.authorization)? {
             jobs.push(Job {
                 key,
                 witness,
                 pop_message: None,
             });
-        }
-        let mut votes = 0;
-        for member in &policy.participants {
-            let count = witnesses
-                .authorization
-                .iter()
-                .filter(|w| w.participant_id == member.participant_id)
-                .count();
-            if count > 0 {
-                if count != member.all_of.len() {
-                    return Err(Error::PolicyUnsatisfied);
-                }
-                votes += 1;
-            }
-        }
-        if votes < usize::from(policy.threshold) {
-            return Err(Error::PolicyUnsatisfied);
         }
     } else if !witnesses.authorization.is_empty() {
         return Err(Error::UnexpectedWitness);
@@ -548,6 +560,7 @@ pub fn registration_message(
     let prepared = prepare(&context, account, canonical)?;
     let target = prepared.target.ok_or(Error::UnsupportedOperation)?;
     let policy = match role {
+        AuthorityPurpose::AgreementSign => return Err(Error::WrongDomain),
         AuthorityPurpose::Spend => target.payment,
         AuthorityPurpose::Recovery => &target.recovery.recovery_policy,
     };

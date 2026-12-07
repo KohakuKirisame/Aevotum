@@ -33,6 +33,9 @@ fn main() {
             Dialog::Input(kind) => kind.extension(),
             Dialog::Checkpoint => "checkpoint",
             Dialog::Report => "report",
+            Dialog::CustodyInput(_) | Dialog::CustodyOutput(_, _) => {
+                panic!("unexpected custody dialog in review window")
+            }
         };
         let (kind, path) = choices.pop_front().expect("unexpected native dialog");
         assert_eq!(kind, expected);

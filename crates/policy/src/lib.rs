@@ -2,6 +2,8 @@
 //! Every required component verifies before an atomic next state is returned.
 //! Imported state authentication and distributed finality are separate concerns.
 
+#[cfg(feature = "agreements")]
+pub mod agreements;
 mod authorization;
 mod diagnostic;
 mod error;

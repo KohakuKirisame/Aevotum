@@ -1,0 +1,16 @@
+{
+  "identifier": "custody",
+  "description": "Local signer and recovery confirmation. Files are selected through native dialogs.",
+  "local": true,
+  "windows": [
+    "custody"
+  ],
+  "permissions": [
+    "allow-custody-select",
+    "allow-custody-review",
+    "allow-custody-execute",
+    "allow-custody-clear",
+    "allow-custody-checkpoint",
+    "allow-set-appearance"
+  ]
+}

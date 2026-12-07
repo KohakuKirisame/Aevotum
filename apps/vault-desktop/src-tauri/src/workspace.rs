@@ -47,13 +47,13 @@ impl Checkpoint {
         values.context()?;
         Ok(values)
     }
-    fn context(&self) -> Result<VerificationContext> {
+    pub(crate) fn context(&self) -> Result<VerificationContext> {
         VerificationContext::from_text(&self.trusted_genesis, &self.expected_endpoint)
             .map_err(|_| "INVALID_CHECKPOINT")
     }
 }
 
-fn scoped_path(path: &Path, extension: &str) -> Result<()> {
+pub(crate) fn scoped_path(path: &Path, extension: &str) -> Result<()> {
     use std::path::Component;
     if !path.is_absolute()
         || path.components().any(|c| matches!(c, Component::ParentDir))

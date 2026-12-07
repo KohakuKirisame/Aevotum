@@ -36,6 +36,19 @@ pub fn validate_witness_structure(witnesses: &WitnessSet) -> Result<(), Error> {
 }
 
 pub fn encode_witnesses(witnesses: &WitnessSet) -> Result<Vec<u8>, Error> {
+    encode_with_roles(witnesses, false)
+}
+
+pub(crate) fn encode_with_roles(witnesses: &WitnessSet, business: bool) -> Result<Vec<u8>, Error> {
+    if !business
+        && witnesses
+            .authorization
+            .iter()
+            .chain(&witnesses.key_pop)
+            .any(|w| w.role == AuthorityPurpose::AgreementSign)
+    {
+        return Err(Error::WrongDomain);
+    }
     validate_witness_structure(witnesses)?;
     let group = |items: &[Witness]| {
         Value::Array(
@@ -64,6 +77,10 @@ pub fn encode_witnesses(witnesses: &WitnessSet) -> Result<Vec<u8>, Error> {
 
 /// Decodes the bounded witness envelope; policy membership remains unchecked.
 pub fn decode_witnesses(input: &[u8]) -> Result<WitnessSet, Error> {
+    decode_with_roles(input, false)
+}
+
+pub(crate) fn decode_with_roles(input: &[u8], business: bool) -> Result<WitnessSet, Error> {
     let value = wire::decode_bounded(input, MAX_OPERATION_BYTES)?;
     let f = fields(&value, 2)?;
     let group = |value: &Value| -> Result<Vec<Witness>, Error> {
@@ -74,6 +91,7 @@ pub fn decode_witnesses(input: &[u8]) -> Result<WitnessSet, Error> {
                 let role = match small_number::<u8>(f[0])? {
                     1 => AuthorityPurpose::Spend,
                     2 => AuthorityPurpose::Recovery,
+                    3 if business => AuthorityPurpose::AgreementSign,
                     _ => return Err(Error::WrongDomain),
                 };
                 let suite = Suite::try_from(number(f[2])?)?;

@@ -2,11 +2,11 @@
   "profile": "aevotum-sdk-js-compatibility-v1",
   "package": {
     "name": "@aevotum/sdk",
-    "version": "0.1.0-preview.3"
+    "version": "0.1.0-preview.4"
   },
   "rustSdk": {
     "crate": "aevotum-sdk",
-    "version": "0.1.0-preview.3",
+    "version": "0.1.0-preview.4",
     "features": [
       "client",
       "verify"
@@ -106,8 +106,8 @@
     ]
   },
   "lockSha256": {
-    "cargo": "9d775df75c00c70ab755e8db3250f255aecfcc04e744d81b98d69e1f24393aa1",
-    "npm": "7afd566a7816644318472639e070f361a421cb9170984ceaac2f06b08cd3c39a"
+    "cargo": "cc170a20eb81be008950d85a44de6ed13c3f8f31c03bbc062daf987f88a65ea8",
+    "npm": "88440375d4501cbb7f8a344ec5fadd37adf619c375413deddba19c8167100842"
   },
   "declarationSha256": {
     "dist/api.d.ts": "9ff3acbfaf811c0c07e021757b4a0897322e260556f22ae23083463a26545868",

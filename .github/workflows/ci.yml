@@ -17,6 +17,15 @@ jobs:
         run: python3 scripts/bootstrap.py
       - name: Check licenses, formatting, Clippy, tests, and SDK profiles
         run: python3 scripts/check.py
+      - name: Run two-party signing, revision and historical evidence acceptance
+        run: python3 scripts/check_agreements.py --output .local/m3
+      - name: Archive agreement results without keys or private deliveries
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: agreement-e5
+          path: .local/m3/verification.json
+          include-hidden-files: true
+          if-no-files-found: error
       - name: Archive the external Rust SDK feature matrix
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:

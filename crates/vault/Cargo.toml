@@ -9,6 +9,7 @@ publish.workspace = true
 
 [features]
 default = ["custody"]
+agreements = ["custody", "aevotum-sdk/agreements"]
 custody = ["aevotum-sdk/signing", "dep:argon2", "dep:aes-gcm", "dep:getrandom", "dep:zeroize", "rustix/termios"]
 
 [dependencies]
@@ -36,3 +37,10 @@ required-features = ["custody"]
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+serde_json = { version = "=1.0.154" }
+
+[[example]]
+name = "agreement_demo"
+required-features = ["agreements"]

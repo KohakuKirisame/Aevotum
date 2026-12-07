@@ -57,7 +57,7 @@ dependencies = [
 
 [[package]]
 name = "aevotum-core"
-version = "0.1.0-preview.3"
+version = "0.1.0-preview.4"
 dependencies = [
  "minicbor",
  "sha3",
@@ -65,7 +65,7 @@ dependencies = [
 
 [[package]]
 name = "aevotum-crypto"
-version = "0.1.0-preview.3"
+version = "0.1.0-preview.4"
 dependencies = [
  "aevotum-core",
  "getrandom 0.4.3",
@@ -80,7 +80,7 @@ dependencies = [
 
 [[package]]
 name = "aevotum-evidence"
-version = "0.1.0-preview.3"
+version = "0.1.0-preview.4"
 dependencies = [
  "aevotum-core",
  "aevotum-policy",
@@ -97,7 +97,7 @@ dependencies = [
 
 [[package]]
 name = "aevotum-policy"
-version = "0.1.0-preview.3"
+version = "0.1.0-preview.4"
 dependencies = [
  "aevotum-core",
  "aevotum-crypto",
@@ -121,7 +121,7 @@ dependencies = [
 
 [[package]]
 name = "aevotum-sdk"
-version = "0.1.0-preview.3"
+version = "0.1.0-preview.4"
 dependencies = [
  "aevotum-core",
  "aevotum-crypto",
@@ -133,7 +133,7 @@ dependencies = [
 
 [[package]]
 name = "aevotum-sdk-native"
-version = "0.1.0-preview.3"
+version = "0.1.0-preview.4"
 dependencies = [
  "aevotum-sdk",
 ]
@@ -157,13 +157,14 @@ dependencies = [
  "argon2",
  "getrandom 0.4.3",
  "rustix",
+ "serde_json",
  "sha3",
  "zeroize",
 ]
 
 [[package]]
 name = "aevotum-vault-desktop"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "aevotum-sdk",
  "aevotum-vault",
@@ -173,6 +174,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tempfile",
+ "zeroize",
 ]
 
 [[package]]

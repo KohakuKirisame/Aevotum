@@ -54,6 +54,7 @@ pub(super) fn run(args: &[String]) -> Result<()> {
             let role = match *role {
                 "spend" => AuthorityPurpose::Spend,
                 "recovery" => AuthorityPurpose::Recovery,
+                "agreement" => AuthorityPurpose::AgreementSign,
                 _ => return Err(Error::Unsupported),
             };
             let suite = match *suite {

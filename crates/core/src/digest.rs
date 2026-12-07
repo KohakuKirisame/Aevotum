@@ -4,7 +4,7 @@ use crate::codec::{CanonicalIntent, context_value, create_value, policy_value, r
 use crate::types::*;
 use crate::wire::{self, Value, bytes, record, uint};
 
-fn hash_value(tag: &[u8], values: Vec<Value>) -> Result<Digest, Error> {
+pub(crate) fn hash_value(tag: &[u8], values: Vec<Value>) -> Result<Digest, Error> {
     let mut fields = vec![bytes(tag)];
     fields.extend(values);
     let encoded = wire::encode(&Value::Array(fields), 1_048_576)?;

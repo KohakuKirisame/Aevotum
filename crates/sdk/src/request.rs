@@ -135,6 +135,7 @@ impl Checked {
         field(&mut text, "Verified endpoint", self.snapshot.endpoint());
         field(&mut text, "Subject", reference.subject_id);
         let (purpose, sequence_label) = match reference.purpose {
+            AuthorityPurpose::AgreementSign => ("AGREEMENT_SIGN", "Action nonce"),
             AuthorityPurpose::Spend => ("SPEND", "Spend nonce"),
             AuthorityPurpose::Recovery => ("RECOVERY_BEGIN", "Recovery sequence"),
         };
@@ -263,6 +264,10 @@ pub struct ReviewedRequest {
 }
 impl ReviewedRequest {
     pub fn open(bytes: &[u8], trust: VerificationContext) -> Result<Self> {
+        Self::open_with_evidence(bytes, trust).map(|(request, _)| request)
+    }
+    /// Return the exact evidence underlying the reviewed proposal for subsequent local submission.
+    pub fn open_with_evidence(bytes: &[u8], trust: VerificationContext) -> Result<(Self, &[u8])> {
         if bytes.len() > MAX_REQUEST_BYTES {
             return Err(Error::Limit);
         }
@@ -282,7 +287,7 @@ impl ReviewedRequest {
         if checked.review().as_bytes() != review {
             return Err(Error::ReviewMismatch);
         }
-        Ok(Self { checked, id })
+        Ok((Self { checked, id }, evidence))
     }
     pub fn review(&self) -> String {
         self.checked.review()

@@ -1,5 +1,6 @@
 use std::io::Read;
 use std::process::ExitCode;
+mod agreement;
 mod evidence;
 mod local;
 mod scan;
@@ -8,6 +9,15 @@ mod vault;
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     match arguments.as_slice() {
+        [command, rest @ ..] if command == "agreement" => {
+            return match agreement::run(rest) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => {
+                    eprintln!("{e}");
+                    ExitCode::FAILURE
+                }
+            };
+        }
         [command, help] if command == "vault" && (help == "--help" || help == "-h") => print_help(),
         [command, rest @ ..] if command == "vault" => {
             return match vault::run(rest) {

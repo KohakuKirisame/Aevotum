@@ -52,6 +52,22 @@ function run(argv) {
             if (result) return result;
         }
     }
+    function edit(name) {
+        function visit(node) {
+            for (const e of node.uiElements()) {
+                const role = e.role();
+                if (role === "AXTextField" || role === "AXTextArea" || role === "AXSecureTextField") {
+                    let labels = [];
+                    for (const key of ["AXTitle","AXDescription","AXHelp"]) {
+                        try { labels.push(String(e.attributes.byName(key).value())); } catch {}
+                    }
+                    if (labels.includes(name) || String(e.name()) === name) return e;
+                }
+                const found = visit(e); if (found) return found;
+            }
+        }
+        for (const w of app.windows()) { const hit=visit(w); if(hit) return hit; }
+    }
     function focused() {
         if (!app.frontmost()) throw Error("The Vault window lost focus");
     }
@@ -84,6 +100,16 @@ function run(argv) {
             });
         } else if (action === "absent") {
             if (find(value, true)) throw Error("Unexpected button " + value);
+        } else if (["type","secret","wrong_secret"].includes(action)) {
+            const password = action!=="type";
+            const [label, raw] = value.split("|");
+            const input = waitFor("editable " + label, () => edit(label));
+            if (password && !String(input.subrole()).includes("Secure") && input.role() !== "AXSecureTextField") throw Error("Password field is unmasked");
+            input.focused = true;
+            delay(.15); focused();
+            se.keystroke("a",{using:"command down"});
+            se.keystroke(password ? (action==="secret"?"public-synthetic-demo-passphrase":"wrong-synthetic-password") : raw);
+            delay(.15);
         } else if (action === "click") {
             const b = waitFor(value, () => {
                 const e = find(value, true);

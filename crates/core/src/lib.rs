@@ -4,6 +4,8 @@
 //! authorization, freshness, or ledger acceptance. Those checks belong to the
 //! policy and cryptographic layers.
 
+#[cfg(feature = "agreements")]
+pub mod agreement;
 mod checkpoint;
 mod codec;
 mod digest;

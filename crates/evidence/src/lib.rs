@@ -7,6 +7,8 @@ use aevotum_policy::{
     local_log::{self, ReplayError, VerifiedJournal},
 };
 use std::{fmt, str::FromStr};
+#[cfg(feature = "agreements")]
+pub mod agreements;
 mod report;
 pub use report::contract::{
     CheckStatus, EvidenceInspection, ReportInput, VERIFICATION_REPORT_PROFILE,

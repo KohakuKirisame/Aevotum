@@ -7,6 +7,7 @@ import sys
 import time
 
 from desktop_package import checksum
+import desktop_custody
 from dev import ROOT
 
 DRIVERS = ROOT / "apps/vault-desktop/tests/installed"
@@ -87,6 +88,7 @@ def exercise(application, fixture, out, cli):
     step("click", "Verify evidence")
     step("expect", "Verified at height 31")
     export("recovered")
+    custody_files = desktop_custody.plan(fixture, out, step)
     plan = out / "ui-plan.json"
     plan.write_text(json.dumps(steps), encoding="utf-8")
     env = os.environ.copy()
@@ -120,7 +122,7 @@ def exercise(application, fixture, out, cli):
                 "-File",
                 DRIVERS / "windows.ps1",
             ]
-        subprocess.run([*driver, str(child.pid), plan], check=True, timeout=360)
+        subprocess.run([*driver, str(child.pid), plan], check=True, timeout=1150)
     finally:
         if child.poll() is None:
             child.terminate()
@@ -174,6 +176,7 @@ def exercise(application, fixture, out, cli):
     if not mac and not (profile / "WebView2").is_dir():
         raise ValueError("WebView2 did not initialize the fresh profile")
     return {
+        "custody": desktop_custody.verify(custody_files, fixture, cli),
         "profile_entries_after_exit": profile_entries,
         "driver": "macOS System Events accessibility"
         if mac

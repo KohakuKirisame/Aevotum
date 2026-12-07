@@ -44,6 +44,7 @@ jobs:
             .local/native/Vault-Desktop-*.dmg
             .local/native/Vault-Desktop-*-setup.exe
             .local/native/native-results.json
+            .local/native/fixture/m3/verification.json
             .local/native/component-tests.tap
             .local/native/rust-command-tests.log
             .local/native/license-tests.log

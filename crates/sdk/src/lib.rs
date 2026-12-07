@@ -53,9 +53,18 @@ pub mod request;
 #[cfg(feature = "signing")]
 pub use aevotum_crypto as signing;
 
-/// Agreement construction and historical evidence APIs are under development.
+/// Two-party agreement construction, authorization and offline historical verification.
 #[cfg(feature = "agreements")]
-pub mod agreements {}
+pub mod agreements {
+    pub use aevotum_core::agreement::*;
+    pub use aevotum_evidence::agreements::{
+        Capacity, History, MAX_REQUEST_BYTES, PROFILE, RecordReport, Reviewed, Trust,
+        complete_recovery, export_request, extend_recovery, opening, review_request, verify,
+    };
+    pub use aevotum_policy::agreements::{
+        ConfirmedRecord, Event, Failure, State, verify_claimed_signatures,
+    };
+}
 
 /// External checkpoint commitments and host-supplied anchor adapters.
 #[cfg(feature = "client")]

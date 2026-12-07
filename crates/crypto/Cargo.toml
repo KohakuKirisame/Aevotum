@@ -1,6 +1,6 @@
 [package]
 name = "aevotum-crypto"
-version = "0.1.0-preview.3"
+version = "0.1.0-preview.4"
 description = "Post-quantum signature providers for Aevotum authorization and recovery"
 edition.workspace = true
 rust-version.workspace = true

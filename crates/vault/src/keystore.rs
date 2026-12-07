@@ -13,7 +13,7 @@ pub const MAX_KEYFILE_BYTES: usize = HEADER + 72 + TAG;
 pub const MAX_PASSWORD_BYTES: usize = 1024;
 pub const MIN_NEW_PASSWORD_BYTES: usize = 12;
 
-fn validate_password(bytes: &[u8], minimum: usize) -> Result<()> {
+pub(crate) fn validate_password(bytes: &[u8], minimum: usize) -> Result<()> {
     if !(minimum..=MAX_PASSWORD_BYTES).contains(&bytes.len())
         || std::str::from_utf8(bytes).is_err()
         || bytes.iter().any(u8::is_ascii_control)
@@ -35,7 +35,7 @@ impl Cost {
         passes: 3,
         lanes: 4,
     };
-    fn params(self) -> Result<Params> {
+    pub(crate) fn params(self) -> Result<Params> {
         if !(32768..=131072).contains(&self.memory_kib)
             || !(2..=6).contains(&self.passes)
             || !(1..=4).contains(&self.lanes)
@@ -91,6 +91,13 @@ impl BoundKey {
             .map_err(|_| Error::Proofs)
     }
 
+    #[cfg(feature = "agreements")]
+    pub(crate) fn sign_agreement(&self, message: &[u8], context: &[u8]) -> Result<Vec<u8>> {
+        self.key
+            .sign_with_rng(message, context, &mut getrandom::SysRng)
+            .map_err(|_| Error::Proofs)
+    }
+
     pub(crate) fn prove(&self, message: &KeyPop) -> Result<Vec<u8>> {
         self.key
             .sign_key_pop_deterministic(message)
@@ -136,7 +143,7 @@ impl BoundKey {
     }
 }
 
-fn cipher(password: &[u8], salt: &[u8; 16], params: Params) -> Result<Aes256Gcm> {
+pub(crate) fn cipher(password: &[u8], salt: &[u8; 16], params: Params) -> Result<Aes256Gcm> {
     let count = params.block_count();
     let mut memory = Zeroizing::new(Vec::<Block>::new());
     memory.try_reserve_exact(count).map_err(|_| Error::Limit)?;
@@ -184,6 +191,8 @@ impl<'a> LockedKey<'a> {
         let role = match r.fixed::<1>()?[0] {
             1 => AuthorityPurpose::Spend,
             2 => AuthorityPurpose::Recovery,
+            #[cfg(feature = "agreements")]
+            3 => AuthorityPurpose::AgreementSign,
             _ => return Err(Error::Unsupported),
         };
         let epoch = u64::from_be_bytes(r.fixed()?);

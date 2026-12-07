@@ -1,16 +1,17 @@
 [package]
 name = "aevotum-vault-desktop"
-version = "0.3.0"
+version = "0.4.0"
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Read-only native Aevotum verification workspace"
+description = "Offline Aevotum verification, signing and recovery"
 
 [dependencies]
-aevotum-sdk = { workspace = true, features = ["verify"] }
-aevotum-vault.workspace = true
+aevotum-sdk = { workspace = true, features = ["verify", "agreements"] }
+aevotum-vault = { workspace = true, features = ["agreements"] }
+zeroize = { version = "=1.9.2", default-features = false, features = ["alloc"] }
 tempfile = "=3.27.0"
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = { version = "=1.0.154" }

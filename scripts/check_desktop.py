@@ -34,12 +34,18 @@ def check_config():
     app = config["app"]
     security = app["security"]
     cap = json.loads((APP / "src-tauri/capabilities/readonly.json").read_bytes())
-    expected = {"allow-select-input", "allow-select-checkpoint", "allow-review-input", "allow-export-report", "allow-set-appearance"}
+    expected = {"allow-select-input", "allow-select-checkpoint", "allow-review-input", "allow-export-report", "allow-set-appearance", "allow-open-custody"}
     if (set(cap["permissions"]) != expected or cap["windows"] != ["main"] or cap.get("remote")
-            or cap.get("webviews") or cap["local"] is not True or security["capabilities"] != ["readonly"]
+            or cap.get("webviews") or cap["local"] is not True or security["capabilities"] != ["readonly", "custody"]
             or app.get("withGlobalTauri") or any(w["dragDropEnabled"] or w["devtools"] for w in app["windows"])
             or "devUrl" in config["build"] or config["build"]["frontendDist"] != "../dist"):
         raise ValueError("Unexpected desktop capabilities or input channel")
+    custody = json.loads((APP/"src-tauri/capabilities/custody.json").read_bytes())
+    permitted = {"allow-custody-select","allow-custody-review","allow-custody-execute","allow-custody-clear","allow-custody-checkpoint","allow-set-appearance"}
+    if (set(custody["permissions"]) != permitted or custody["windows"] != ["custody"] or not custody["local"]
+            or custody.get("remote") or custody.get("webviews") or [w["label"] for w in app["windows"]] != ["main","custody"]
+            or any(w.get("create",True) for w in app["windows"]) or app["windows"][1]["url"]!="index.html?workspace=custody"):
+        raise ValueError("Unexpected signing-window privileges")
     windows = config["bundle"]["windows"]
     if windows["nsis"]["installMode"] != "currentUser" or windows["webviewInstallMode"] != {"type":"skip"}:
         raise ValueError("Expected a current-user installer with a preinstalled WebView2 runtime")
@@ -185,9 +191,10 @@ def main():
     frontend_licenses = check_frontend_licenses()
     run([sys.executable, APP / "tests/test_licenses.py"], log="license-tests.log")
     graph = output("cargo", "tree", "--locked", "-p", PACKAGE, "-e", "normal,features")
-    if any(term in graph for term in ('aevotum-sdk feature "signing"', 'aevotum-vault feature "custody"',
-                                       "argon2 v", "aes-gcm v", "aevotum-node v", "aevotum-cli v")):
-        raise ValueError("Privileged desktop dependency")
+    if any(term in graph for term in ("aevotum-node v", "aevotum-cli v", "tauri-plugin-shell", "tauri-plugin-fs")):
+        raise ValueError("Unexpected desktop execution or filesystem adapter")
+    if not all(term in graph for term in ('aevotum-vault feature "agreements"', "argon2 v", "aes-gcm v")):
+        raise ValueError("Missing native custody providers")
     (out / "desktop-graph.txt").write_text(graph + "\n", encoding="utf-8")
     run(["cargo", "test", "--release", "--locked", "-p", PACKAGE], log="rust-command-tests.log")
     run(["cargo", "build", "--release", "--locked", "-p", "aevotum-cli"])
@@ -289,6 +296,7 @@ def main():
             "frontend_licenses":frontend_licenses,"cargo_lock_sha256":sha(ROOT/"Cargo.lock"),
             "npm_lock_sha256":sha(APP/"package-lock.json"),"installed_ui":None}
     if args.installed:
+        run([sys.executable,ROOT/"scripts/check_agreements.py","--output",fixture/"m3"],timeout=900,log="agreement-fixture.log")
         with install(installer, out, executable, rust_notice, version, run) as (installed, receipt):
             with outbound_block(installed) as blocked:
                 receipt.update(exercise(installed, fixture, out/"first-run", cli))

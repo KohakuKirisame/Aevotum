@@ -3,6 +3,7 @@ param([int]$TargetPid, [string]$PlanFile)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
+Add-Type -AssemblyName System.Windows.Forms
 # Common Item Dialogs can expose classic Button and Edit controls as UIA panes.
 # Use their Win32 control messages only inside the confirmed Vault file dialog.
 Add-Type @"
@@ -38,10 +39,28 @@ function Wait-For($label, [scriptblock]$read) {
 }
 $proc = Get-Process -Id $TargetPid
 $main = Wait-For 'Vault launch' { $proc.Refresh(); if ($proc.MainWindowHandle -ne 0) { $ui::FromHandle($proc.MainWindowHandle) } }
-function Find-Element($name, $button) {
-    foreach ($el in $main.FindAll($scope::Descendants, $any)) {
-        if (([string]$el.Current.Name).Trim().TrimEnd([char]0x2026) -ceq $name -and
-            (!$button -or $el.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button)) {return $el}
+function Vault-Windows {
+    $root = $ui::RootElement
+    $cond = [System.Windows.Automation.PropertyCondition]::new($ui::ProcessIdProperty, $TargetPid)
+    $root.FindAll($scope::Children, $cond)
+}
+function Find-Element($name, $button, $edit=$false) {
+    foreach ($window in (Vault-Windows)) {
+        foreach ($el in $window.FindAll($scope::Descendants, $any)) {
+            if (([string]$el.Current.Name).Trim().TrimEnd([char]0x2026) -ceq $name -and
+                (!$button -or $el.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button) -and
+                (!$edit -or $el.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit)) {return $el}
+        }
+    }
+}
+function Set-VaultField($name,$text,$password) {
+    $el=Wait-For "editable $name" { Find-Element $name $false $true }
+    if ($password -and !$el.Current.IsPassword) {throw "Unmasked password field"}
+    $el.SetFocus()
+    try { $el.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($text) }
+    catch {
+        [System.Windows.Forms.SendKeys]::SendWait('^a')
+        [System.Windows.Forms.SendKeys]::SendWait($text)
     }
 }
 function Find-Panel {
@@ -61,6 +80,9 @@ foreach ($step in $plan) {
         'expect'   { $null = Wait-For $value {Find-Element $value $false} }
         'disabled' { $null = Wait-For "disabled $value" { $e = Find-Element $value $true; $e -and !$e.Current.IsEnabled } }
         'absent'   { if (Find-Element $value $true) {throw "Unexpected button $value"} }
+        'type' { $fields=$value -split '\|',2; Set-VaultField $fields[0] $fields[1] $false }
+        'secret' { Set-VaultField $value 'public-synthetic-demo-passphrase' $true }
+        'wrong_secret' { Set-VaultField $value 'wrong-synthetic-password' $true }
         'click'    { Press (Wait-For $value { $e = Find-Element $value $true; if ($e -and $e.Current.IsEnabled) { $e } }) }
         default {
             $panel = Wait-For 'system file chooser' {Find-Panel}

@@ -896,3 +896,20 @@ pre {
         min-height: 44px;
     }
 }
+
+.custody.wrap { max-width: 860px; padding: 1.5rem 1.75rem 3rem; }
+.custody header { position: static; display: block; padding: 0 0 .7rem; background: transparent; }
+.custody header h1 { margin: .25rem 0; font-size: clamp(1.7rem, 3vw, 2.45rem); }
+.custody header p { margin: .4rem 0; }
+.custody fieldset, .custody section { border: 1px solid var(--line); border-radius: 9px; padding: 1rem; margin: .85rem 0; min-width: 0; }
+.custody legend, .custody output { font-weight: 650; }
+.custody-actions { display: flex; gap:.45rem; flex-wrap:wrap; }
+.custody button[aria-pressed=true] { box-shadow:inset 0 0 0 2px currentColor; }
+.custody-files { display:grid; gap:.5rem; }
+.custody-files div { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; }
+.custody-files span, .custody pre { overflow-wrap:anywhere; }
+.custody label {display:block; margin:.6rem 0; }
+.custody input { display:block; width:100%; max-width:36rem; }
+.custody pre { white-space: pre-wrap; font: .83rem/1.5 ui-monospace,monospace; }
+.custody button { min-height: 36px; }
+.custody output { display:block; min-height:1.5em; }

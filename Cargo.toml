@@ -30,11 +30,11 @@ publish = false
 cargo-deny = "0.22.3"
 
 [workspace.dependencies]
-aevotum-core = { path = "crates/core", version = "=0.1.0-preview.3" }
-aevotum-crypto = { path = "crates/crypto", version = "=0.1.0-preview.3", default-features = false }
-aevotum-policy = { path = "crates/policy", version = "=0.1.0-preview.3", default-features = false }
-aevotum-evidence = { path = "crates/evidence", version = "=0.1.0-preview.3", default-features = false }
-aevotum-sdk = { path = "crates/sdk", version = "=0.1.0-preview.3", default-features = false }
+aevotum-core = { path = "crates/core", version = "=0.1.0-preview.4" }
+aevotum-crypto = { path = "crates/crypto", version = "=0.1.0-preview.4", default-features = false }
+aevotum-policy = { path = "crates/policy", version = "=0.1.0-preview.4", default-features = false }
+aevotum-evidence = { path = "crates/evidence", version = "=0.1.0-preview.4", default-features = false }
+aevotum-sdk = { path = "crates/sdk", version = "=0.1.0-preview.4", default-features = false }
 aevotum-node = { path = "crates/node" }
 aevotum-scanner = { path = "crates/scanner" }
 aevotum-vault = { path = "crates/vault", default-features = false }

@@ -289,6 +289,7 @@ async function nativeChecks(context, restricted, matrix, checkViews, capture) {
                 "sign",
                 "import_key",
                 "submit",
+                "custody_execute", "custody_review", "custody_select", "custody_checkpoint", "custody_clear",
                 "plugin:shell|execute",
                 "plugin:fs|read_file",
                 "plugin:fs|write_file",

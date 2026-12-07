@@ -140,6 +140,9 @@ export function Vault() {
                         <span>Vault Desktop</span>
                     </div>
                     <div className="preferences">
+                        <button type="button" className="custody-entry" onClick={()=>{void invoke("open_custody").catch(()=>setNotice({key:"nativeError",code:"WINDOW_UNAVAILABLE"}));}}>
+                            {lang==="en"?"Signing and recovery":lang==="zh-Hans"?"签署与恢复":"簽署與恢復"}
+                        </button>
                         <label className="preference">
                             <span>{t("theme")}</span>
                             <select

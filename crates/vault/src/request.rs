@@ -38,6 +38,10 @@ impl ReviewedRequest {
     pub fn open(bytes: &[u8], trust: VerificationContext) -> Result<Self> {
         Ok(Self(sdk::ReviewedRequest::open(bytes, trust)?))
     }
+    pub fn open_with_evidence(bytes: &[u8], trust: VerificationContext) -> Result<(Self, &[u8])> {
+        let (review, evidence) = sdk::ReviewedRequest::open_with_evidence(bytes, trust)?;
+        Ok((Self(review), evidence))
+    }
     pub fn review(&self) -> String {
         self.0.review()
     }

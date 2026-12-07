@@ -12,10 +12,10 @@ name = "aevotum"
 path = "src/main.rs"
 
 [dependencies]
-aevotum-sdk = { workspace = true, features = ["verify", "cnsa2"] }
+aevotum-sdk = { workspace = true, features = ["verify", "cnsa2", "agreements"] }
 aevotum-node.workspace = true
 aevotum-scanner.workspace = true
-aevotum-vault = { workspace = true, features = ["custody"] }
+aevotum-vault = { workspace = true, features = ["custody", "agreements"] }
 
 [lints]
 workspace = true

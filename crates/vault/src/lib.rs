@@ -2,6 +2,8 @@
 use std::fmt;
 
 pub use aevotum_sdk::{core, evidence};
+#[cfg(feature = "agreements")]
+pub mod agreements;
 pub mod files;
 #[cfg(feature = "custody")]
 pub mod keystore;

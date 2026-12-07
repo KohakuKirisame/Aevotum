@@ -1,6 +1,6 @@
 {
   "productName": "Aevotum Vault",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "identifier": "org.aevotum.vault.desktop",
   "build": {
     "frontendDist": "../dist",
@@ -19,12 +19,25 @@
         "minHeight": 560,
         "dragDropEnabled": false,
         "devtools": false
+      },
+      {
+        "label": "custody",
+        "title": "Aevotum Vault · Signing and recovery",
+        "create": false,
+        "width": 1050,
+        "height": 770,
+        "minWidth": 680,
+        "minHeight": 560,
+        "dragDropEnabled": false,
+        "devtools": false,
+        "url": "index.html?workspace=custody"
       }
     ],
     "withGlobalTauri": false,
     "security": {
       "capabilities": [
-        "readonly"
+        "readonly",
+        "custody"
       ],
       "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src ipc: http://ipc.localhost https://ipc.localhost; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'; frame-ancestors 'none'"
     }

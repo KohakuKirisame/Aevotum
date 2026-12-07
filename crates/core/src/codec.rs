@@ -274,6 +274,13 @@ pub(crate) fn policy_value(policy: &Policy) -> Result<Value, Error> {
 }
 
 fn parse_policy(value: &Value) -> Result<Policy, Error> {
+    parse_policy_with(value, authority_purpose)
+}
+
+pub(crate) fn parse_policy_with(
+    value: &Value,
+    purpose: fn(&Value) -> Result<AuthorityPurpose, Error>,
+) -> Result<Policy, Error> {
     let f = fields(value, 4)?;
     let participants = array(f[3], MAX_PARTICIPANTS)?
         .iter()
@@ -290,7 +297,7 @@ fn parse_policy(value: &Value) -> Result<Policy, Error> {
         .collect::<Result<_, Error>>()?;
     let policy = Policy {
         policy_version: version(f[0])?,
-        purpose: authority_purpose(f[1])?,
+        purpose: purpose(f[1])?,
         threshold: small_number(f[2])?,
         participants,
     };
@@ -329,7 +336,7 @@ fn parse_recovery(value: &Value) -> Result<RecoveryDescriptor, Error> {
     Ok(recovery)
 }
 
-fn reference_value(reference: &AuthorizationRef) -> Value {
+pub(crate) fn reference_value(reference: &AuthorizationRef) -> Value {
     record(vec![
         bytes(reference.subject_id.as_bytes()),
         uint(reference.purpose as u8),

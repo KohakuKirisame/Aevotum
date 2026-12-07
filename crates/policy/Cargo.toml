@@ -1,6 +1,6 @@
 [package]
 name = "aevotum-policy"
-version = "0.1.0-preview.3"
+version = "0.1.0-preview.4"
 description = "Deterministic authorization, recovery and local replay rules for Aevotum"
 edition.workspace = true
 rust-version.workspace = true
@@ -9,6 +9,9 @@ license.workspace = true
 publish = ["crates-io"]
 repository.workspace = true
 homepage.workspace = true
+
+[features]
+agreements = ["aevotum-core/agreements"]
 
 [dependencies]
 aevotum-core.workspace = true

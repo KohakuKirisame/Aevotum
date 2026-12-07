@@ -134,6 +134,33 @@ impl LedgerState {
     pub fn to_diagnostic_json(&self) -> Result<String, Error> {
         crate::diagnostic::state(self)
     }
+    #[cfg(feature = "agreements")]
+    pub(crate) fn charge_sponsor(&mut self, subject: SubjectId, amount: u64) -> Result<(), Error> {
+        let payer = self
+            .accounts
+            .get_mut(&subject)
+            .ok_or(Error::UnknownSubject)?;
+        let nonce = increment(payer.authority.spend_nonce, 1)?;
+        let fee_pool = increment(self.fee_pool, amount)?;
+        let balance = payer
+            .balance
+            .checked_sub(amount)
+            .ok_or(Error::InsufficientBalance)?;
+        payer.balance = balance;
+        payer.authority.spend_nonce = nonce;
+        self.fee_pool = fee_pool;
+        Ok(())
+    }
+
+    #[cfg(feature = "agreements")]
+    pub(crate) fn advance_business_epoch(&mut self, subject: SubjectId) -> Result<(), Error> {
+        let account = self
+            .accounts
+            .get_mut(&subject)
+            .ok_or(Error::UnknownSubject)?;
+        account.authority.auth_epoch = increment(account.authority.auth_epoch, 1)?;
+        Ok(())
+    }
     /// Structural/supply checks on derived state, not authentication of imports.
     pub fn check_invariants(&self) -> Result<(), Error> {
         self.validate_inner().map_err(|_| Error::InvalidState)
