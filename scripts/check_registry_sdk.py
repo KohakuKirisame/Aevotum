@@ -38,8 +38,21 @@ def main():
         report = json.loads(cargo("run", "--quiet", "--release", "--locked", "--", str(example)))
         if report != json.loads((example/"report.json").read_bytes()):
             raise ValueError("Published verifier differs from the frozen report")
-        print(json.dumps({"cratesIo": sorted(packages), "version": version,
+        # Install the opt-in profile independently of the offline replay probe.
+        if any(p["name"] == "ml-kem" for p in meta["packages"]):
+            raise ValueError("The default verifier unexpectedly resolves ML-KEM")
+        manifest = project/"Cargo.toml"
+        manifest.write_text(manifest.read_text().replace('features = ["client"]', 'features = ["client", "cnsa2", "signing"]')
+                            + 'getrandom = { version = "=0.4.3", features = ["sys_rng"] }\n')
+        (project/"src/bin").mkdir()
+        shutil.copyfile(ROOT/"crates/sdk/examples/cnsa2.rs", project/"src/bin/cnsa2.rs")
+        cargo("metadata", "--format-version", "1")
+        profile = cargo("run", "--quiet", "--release", "--locked", "--bin", "cnsa2").strip()
+        if profile != "cnsa2-parameters-v1: signature verified and KEM round trip passed":
+            raise ValueError("Published CNSA parameter example failed")
+        print(json.dumps({"cratesIo": sorted(packages), "version": version, "cnsa2": profile,
                           "outcome": report["outcome"], "height": report["as_of_height"]}))
+
 
 
 if __name__ == "__main__":

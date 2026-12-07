@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
       - id: inventory
         uses: KohakuKirisame/Aevotum@cbom-v1.0.0
         with:
@@ -26,6 +28,8 @@ The Action downloads a checksum-pinned native scanner on Linux x86_64, macOS ARM
 Use `spec-version: "1.7"` for the CycloneDX 1.7 crypto registry family field. Set `include-vendored: "true"` to also inspect source under `vendor`, `node_modules`, `third_party` and `third-party`. The default scans their lockfile declarations. Build/cache directories, hidden directories except `.github`, symlinks and special files are excluded. The scan records coverage and unresolved dependency counts in `metadata.properties`.
 
 ## Run locally
+
+Download the scanner ZIP for your runner and use the included executable, or build it from an Aevotum source checkout. [Versioned scanner binaries](https://github.com/KohakuKirisame/Aevotum/releases/tag/sdk-v0.1.0-preview.3)
 
 ```sh
 cargo build --release --locked -p aevotum-scanner --bin aevotum-cbom

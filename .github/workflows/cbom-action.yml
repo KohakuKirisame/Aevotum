@@ -1,0 +1,62 @@
+name: Released CBOM Action
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  consumer:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, schema: "1.6" }
+          - { os: macos-15, schema: "1.7" }
+          - { os: windows-2022, schema: "1.7" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.13"
+      - name: Create a separate untrusted consumer fixture
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          r=Path("consumer-fixture")
+          r.mkdir()
+          (r/"release.py").write_text("raise RuntimeError('must never execute')\n" + "# padding\n"*30000 + "algorithm = 'ML-DSA-87'\n")
+          packages={"":{"dependencies":{"lib0":"1"}}}
+          packages.update({f"node_modules/lib{i}":{"version":"1.0.0"} for i in range(75)})
+          (r/"package-lock.json").write_text(json.dumps({"lockfileVersion":3,"packages":packages}))
+          PY
+      - name: Run Action as installed by external consumers
+        id: released
+        uses: KohakuKirisame/Aevotum@cbom-v1.0.0
+        with:
+          path: consumer-fixture
+          spec-version: ${{ matrix.schema }}
+          artifact-name: cbom-consumer-${{ matrix.os }}
+      - name: Validate the generated file and its scope
+        env:
+          CBOM_FILE: ${{ steps.released.outputs.cbom }}
+          CBOM_SCHEMA: ${{ matrix.schema }}
+        run: |
+          python -m pip install jsonschema==4.25.1
+          python scripts/check_cbom.py --file "$CBOM_FILE" --schemas "$RUNNER_TEMP/cbom-schemas"
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          p=Path(os.environ["CBOM_FILE"]).resolve()
+          assert not p.is_relative_to(Path(os.environ["GITHUB_WORKSPACE"]).resolve())
+          b=json.loads(p.read_bytes())
+          assert b["specVersion"]==os.environ["CBOM_SCHEMA"]
+          assert len([c for c in b["components"] if c["type"]=="library"])==75
+          [algorithm]=[c for c in b["components"] if c["type"]=="cryptographic-asset"]
+          assert algorithm["name"]=="ML-DSA-87" and algorithm["evidence"]["occurrences"][0]["location"]=="release.py"
+          PY

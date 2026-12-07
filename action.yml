@@ -1,0 +1,45 @@
+name: Aevotum CBOM Scanner
+description: Inventory cryptographic algorithms, source locations and resolved dependencies as CycloneDX JSON.
+author: Aevotum
+branding:
+  icon: shield
+  color: purple
+inputs:
+  path:
+    description: Directory under the checked-out workspace to inventory
+    default: "."
+  spec-version:
+    description: CycloneDX JSON version (1.6 or 1.7)
+    default: "1.6"
+  include-vendored:
+    description: Read vendored dependency source in addition to supported lockfiles
+    default: "false"
+  upload-artifact:
+    description: Upload the CBOM to this workflow run
+    default: "true"
+  artifact-name:
+    description: Name of the workflow artifact
+    default: cryptography-inventory
+outputs:
+  cbom:
+    description: Absolute path to the completed CycloneDX JSON file
+    value: ${{ steps.scan.outputs.cbom }}
+runs:
+  using: composite
+  steps:
+    - name: Scan the checkout
+      id: scan
+      shell: bash
+      env:
+        CBOM_SCAN_PATH: ${{ inputs.path }}
+        CBOM_SPEC_VERSION: ${{ inputs.spec-version }}
+        CBOM_INCLUDE_VENDORED: ${{ inputs.include-vendored }}
+        CBOM_UPLOAD_ARTIFACT: ${{ inputs.upload-artifact }}
+      run: python -I "$GITHUB_ACTION_PATH/actions/cbom/run.py"
+    - name: Upload the CBOM
+      if: inputs.upload-artifact == 'true'
+      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ steps.scan.outputs.cbom }}
+        if-no-files-found: error

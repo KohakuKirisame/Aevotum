@@ -10,7 +10,7 @@ fn main() -> Result<(), cnsa2::CryptoError> {
     let receiver = DecapsulationKey::generate(&mut rng)?;
     let (ciphertext, sender_secret) = cnsa2::encapsulate(&receiver.encapsulation_key(), &mut rng)?;
     let receiver_secret = receiver.decapsulate(&ciphertext)?;
-    assert_eq!(sender_secret.as_bytes(), receiver_secret.as_bytes());
+    assert!(sender_secret.as_bytes() == receiver_secret.as_bytes());
     println!(
         "{}: signature verified and KEM round trip passed",
         cnsa2::PARAMETERS.id

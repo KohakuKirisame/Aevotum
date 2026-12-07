@@ -1,0 +1,9 @@
+{
+  "tag": "sdk-v0.1.0-preview.3",
+  "scannerSource": "597f1dabdc9e00a3c6610904fb244aa3627ef2b9",
+  "sha256": {
+    "x86_64-unknown-linux-gnu": "41963c7cf9e46badbe214ae326d17b66a10b6e84aca1d395ecccc7a9345190f9",
+    "aarch64-apple-darwin": "f146e466091c5cfdf221596038e43ff338b38fd742272ad7ada876e4d878a15e",
+    "x86_64-pc-windows-msvc": "c93874a9502f24bffc4224ea9224b20df154d748abb6fedd2f6b7ae8551825d2"
+  }
+}
