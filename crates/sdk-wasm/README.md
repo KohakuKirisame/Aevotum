@@ -13,7 +13,7 @@ python3 scripts/dev.py cargo install --locked --version 0.2.130 wasm-bindgen-cli
 python3 scripts/check_wasm.py --build-only --output .local/wasm-build
 ```
 
-Keep `pkg/` together, including its `snippets/` directory. Load the module from trusted build bytes. The following example runs from the checkout using Node.js 24.
+The build remaps checkout and Cargo cache paths in the linked module. Keep `pkg/` together, including its `snippets/` directory. Load the module from trusted build bytes. The following example runs from the checkout using Node.js 24.
 
 ```sh
 node --input-type=module <<'JS'

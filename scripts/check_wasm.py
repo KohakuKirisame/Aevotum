@@ -196,8 +196,17 @@ def main():
     metadata = json.loads(subprocess.check_output([cargo, "metadata", "--locked", "--format-version", "1", "--no-deps"], cwd=ROOT, env=env))
     target = Path(metadata["target_directory"])
     count = audit_dependencies(cargo, env, out / "dependencies.json")
+    # Rust panic locations can embed the absolute registry path in the shipped module.
+    # Preserve the target's stack/linker flags and normalize both lexical and symlinked roots.
+    cargo_home = Path(env.get("CARGO_HOME", Path.home() / ".cargo")).absolute()
+    mappings = {}
+    for path, replacement in ((ROOT, "/aevotum"), (cargo_home, "/cargo")):
+        for spelling in (path, path.resolve()):
+            mappings[str(spelling)] = replacement
+    remap = [f"--remap-path-prefix={path}={mappings[path]}" for path in sorted(mappings, key=len)]
+    config = ["--config", f"target.{TARGET}.rustflags=" + json.dumps(remap)]
     common = ["--locked", "-p", PACKAGE, "--target", TARGET, "--lib"]
-    run("wasmRelease", [cargo, "build", "--release", *common])
+    run("wasmRelease", [cargo, "build", *config, "--release", *common])
     raw = target / TARGET / "release" / (MODULE + ".wasm")
     pkg = out / "pkg"
     run("bindgen", [cli, "--target", "web", "--out-dir", pkg, raw])
@@ -205,6 +214,9 @@ def main():
     save(pkg / "package.json", {"private": True, "type": "module"})
     binary = pkg / (MODULE + "_bg.wasm")
     limits = memory_limits(binary)
+    module_bytes = binary.read_bytes()
+    if any(os.fsencode(path) in module_bytes for path in mappings):
+        raise ValueError("A local checkout or Cargo path survived in the generated module")
     if "-zstack-size=4194304" not in (ROOT / ".cargo/config.toml").read_text():
         raise ValueError("Unexpected WASM stack configuration")
     info = {"target": TARGET, "rustc": subprocess.check_output(["rustc", "--version"], env=env, text=True).strip(),
@@ -215,7 +227,7 @@ def main():
         save(out / "build.json", info)
         print(f"Built {binary}")
         return
-    run("wasmClippy", [cargo, "clippy", *common, "--", "-D", "warnings"])
+    run("wasmClippy", [cargo, "clippy", *config, *common, "--", "-D", "warnings"])
     run("nativeCliBuild", [cargo, "build", "--release", "--locked", "-p", "aevotum-cli"])
     run("nativeOracleBuild", [cargo, "build", "--release", "--locked", "-p", PACKAGE, "--example", "native_vectors"])
     suffix = ".exe" if os.name == "nt" else ""
