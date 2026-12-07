@@ -89,6 +89,7 @@ def create_installer(out, application, rust_notice, run, npm, release):
                 "bundle",
                 "--bundles",
                 "nsis",
+                "--no-binary-patching",
                 "--config",
                 json.dumps(override),
             ],
@@ -199,9 +200,9 @@ def install(installer, out, built_exe, rust_notice, version, run):
         installed = app / "Contents/MacOS" / info["CFBundleExecutable"]
         licenses = app / "Contents/Resources/licenses"
         blocked = False
-    if checksum(installed) != checksum(built_exe):
-        raise ValueError("Installed executable differs from the accepted build")
     try:
+        if checksum(installed) != checksum(built_exe):
+            raise ValueError("Installed executable differs from the accepted build")
         yield (
             installed,
             {

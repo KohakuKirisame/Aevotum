@@ -22,9 +22,13 @@ def exercise(application, fixture, out, cli):
     work.mkdir()
     assert not list(profile.iterdir()) and not list(work.iterdir())
     valid = fixture / "preview/histories/recovery.evidence"
-    damaged = fixture / "preview/histories/truncated.evidence"
+    truncated = fixture / "preview/histories/truncated.evidence"
+    tampered = out / "changed.evidence"
+    payload = bytearray(valid.read_bytes())
+    payload[-1] ^= 1
+    tampered.write_bytes(payload)
     checkpoint = fixture / "checkpoint.json"
-    files = [valid, damaged, checkpoint]
+    files = [valid, tampered, truncated, checkpoint]
     before = {p.name: checksum(p) for p in files}
     outputs = {}
     steps = []
@@ -62,13 +66,17 @@ def exercise(application, fixture, out, cli):
     step("click", "Verify evidence")
     step("expect", "Verified at height 31")
     export("repeated")
-    select("Replace", damaged)
-    step("expect", damaged.name)
-    step("absent", "Export report")
-    step("click", "Verify evidence")
-    step("expect", "Evidence rejected")
-    step("expect", "MALFORMED")
-    export("rejected")
+    for path, code, name in [
+        (tampered, "TERMINAL_MISMATCH", "tampered"),
+        (truncated, "MALFORMED", "truncated"),
+    ]:
+        select("Replace", path)
+        step("expect", path.name)
+        step("absent", "Export report")
+        step("click", "Verify evidence")
+        step("expect", "Evidence rejected")
+        step("expect", code)
+        export(name)
     step("click", "Replace")
     step("cancel")
     step("expect", "File selection cancelled.")
@@ -125,11 +133,11 @@ def exercise(application, fixture, out, cli):
         "accepted": "matched",
         "repeated": "matched",
         "recovered": "matched",
-        "rejected": "truncated",
+        "truncated": "truncated",
     }
     trust = json.loads(checkpoint.read_bytes())
     for case, path in outputs.items():
-        source = damaged if case == "rejected" else valid
+        source = {"truncated": truncated, "tampered": tampered}.get(case, valid)
         report = subprocess.run(
             [
                 cli,
@@ -142,10 +150,19 @@ def exercise(application, fixture, out, cli):
             capture_output=True,
             timeout=30,
         )
-        reference = fixture / "preview" / (expected[case] + ".json")
+        decoded = json.loads(report.stdout)
+        if case in expected:
+            reference = fixture / "preview" / (expected[case] + ".json")
+            if decoded != json.loads(reference.read_bytes()):
+                raise ValueError(f"CLI differs from frozen report: {case}")
+        elif (
+            decoded["outcome"] != "rejected"
+            or decoded["error"]["code"] != "TERMINAL_MISMATCH"
+            or decoded["error"]["stage"] != "replay"
+        ):
+            raise ValueError("The one-bit change was not rejected by replay")
         if (
-            report.returncode != (2 if case == "rejected" else 0)
-            or json.loads(report.stdout) != json.loads(reference.read_bytes())
+            report.returncode != (0 if source == valid else 2)
             or path.read_bytes() != report.stdout
         ):
             raise ValueError(f"Installed export differs from the CLI: {case}")

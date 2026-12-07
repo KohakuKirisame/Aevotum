@@ -10,7 +10,15 @@ using System;
 using System.Runtime.InteropServices;
 public static class VaultDialog {
     [DllImport("user32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
-    public static extern IntPtr SendMessageTimeout(IntPtr control, uint message, UIntPtr param, string text, uint flags, uint timeout, out UIntPtr result);
+    static extern IntPtr SendMessageTimeout(IntPtr control, uint message, UIntPtr param, IntPtr arg, uint flags, uint timeout, out UIntPtr result);
+    public static void TypeFileName(IntPtr edit, string path) {
+        UIntPtr result;
+        if (SendMessageTimeout(edit, 0x00b1, UIntPtr.Zero, new IntPtr(-1), 2, 3000, out result) == IntPtr.Zero)
+            throw new InvalidOperationException("Could not select the dialog file name");
+        foreach (char c in path)
+            if (SendMessageTimeout(edit, 0x0102, new UIntPtr(c), IntPtr.Zero, 2, 3000, out result) == IntPtr.Zero)
+                throw new InvalidOperationException("Could not type the dialog file name");
+    }
     [DllImport("user32.dll", SetLastError=true)]
     public static extern bool PostMessage(IntPtr control, uint message, UIntPtr w, IntPtr l);
 }
@@ -61,12 +69,11 @@ foreach ($step in $plan) {
             } elseif ($action -in 'open','save') {
                 $edit = Wait-For 'File name' {
                     foreach ($e in $panel.FindAll($scope::Descendants, $any)) {
-                        if ($e.Current.ClassName -eq 'Edit' -and $e.Current.AutomationId -eq '1148') { return $e }
+                        if ($e.Current.ClassName -eq 'Edit' -and
+                            ($e.Current.AutomationId -in '1148','1001' -or $e.Current.Name -match '^File name')) { return $e }
                     }
                 }
-                $responseValue = [UIntPtr]::Zero
-                if ([VaultDialog]::SendMessageTimeout([IntPtr]$edit.Current.NativeWindowHandle, 0x000c, [UIntPtr]::Zero,
-                        $value, 2, 3000, [ref]$responseValue) -eq [IntPtr]::Zero) {throw 'Could not set file name'}
+                [VaultDialog]::TypeFileName([IntPtr]$edit.Current.NativeWindowHandle, $value)
                 $buttonId = '1'
             } else {throw "Unknown action $action"}
             $response = Wait-For 'dialog response' {
@@ -79,6 +86,9 @@ foreach ($step in $plan) {
                 throw 'Could not operate the native dialog button'
             }
             $null = Wait-For 'closed file chooser' { !(Find-Panel) }
+            if ($action -eq 'save') {
+                $null = Wait-For 'report at the selected destination' {Test-Path -LiteralPath $value -PathType Leaf}
+            }
         }
     }
 }
