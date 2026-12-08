@@ -17,7 +17,8 @@ fn main() {
         return;
     }
     let root = PathBuf::from(first);
-    let capture = args.next().is_some_and(|s| s == "--capture");
+    let restart = std::env::var("AEVOTUM_SMOKE_PHASE").as_deref() == Ok("book-restart");
+    let capture = !restart && args.next().is_some_and(|s| s == "--capture");
     let fixture: Value =
         serde_json::from_slice(&fs::read(root.join("smoke.json")).unwrap()).unwrap();
     fs::write(
@@ -44,18 +45,26 @@ fn main() {
         path.map(|p| base.join(p))
     });
     let script = format!(
-        "({})({}, false, {}, {}, {})",
+        "({})({}, false, {}, {}, {}, {})",
         include_str!("../../tests/native.js"),
         fixture["context"],
         fixture["matrix"],
         include_str!("../../tests/views.js"),
-        capture
+        capture,
+        restart
     );
     let restricted = format!("({})({{}}, true)", include_str!("../../tests/native.js"));
-    native::builder(move |dialog, _lang| picker.lock().unwrap()(dialog))
+    let builder = native::builder_with_address_book(
+        move |dialog, _lang| picker.lock().unwrap()(dialog),
+        root.join("wallet-profile"),
+    );
+    builder
         .setup(move |app| {
             let passed = Arc::new(Mutex::new(Vec::new()));
             for (label, script) in [("main", script), ("unprivileged", restricted)] {
+                if restart && label != "main" {
+                    continue;
+                }
                 let mut config = app.config().app.windows[0].clone();
                 config.label = label.into();
                 config.incognito = true;
@@ -102,7 +111,11 @@ fn main() {
                                 .unwrap();
                         }
                         if title == "G14.done" {
-                            let path = output.join(format!("{label}.json"));
+                            let path = if restart {
+                                output.join("book-restart.json")
+                            } else {
+                                output.join(format!("{label}.json"))
+                            };
                             let complete = Arc::clone(&done);
                             let handle = window.app_handle().clone();
                             window
@@ -119,7 +132,7 @@ fn main() {
                                     if !seen.contains(&label) {
                                         seen.push(label);
                                     }
-                                    if seen.len() == 2 {
+                                    if restart || seen.len() == 2 {
                                         handle.exit(0);
                                     }
                                 })

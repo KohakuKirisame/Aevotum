@@ -182,6 +182,7 @@ dependencies = [
  "aevotum-sdk",
  "aevotum-vault",
  "rfd",
+ "rustix",
  "serde",
  "serde_json",
  "tauri",

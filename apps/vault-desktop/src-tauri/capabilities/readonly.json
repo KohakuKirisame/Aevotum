@@ -1,11 +1,14 @@
 {
   "identifier": "readonly",
-  "description": "Select a local input, review it, save its native report, and set the invoking window theme.",
+  "description": "Inspect local proofs, manage saved public addresses, prepare unsigned transfers, export reports, and set appearance.",
   "local": true,
   "windows": [
     "main"
   ],
   "permissions": [
+    "allow-wallet-book-list",
+    "allow-wallet-book-save",
+    "allow-wallet-book-remove",
     "allow-wallet-pin",
     "allow-wallet-verify",
     "allow-wallet-prepare",

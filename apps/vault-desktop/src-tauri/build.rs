@@ -2,6 +2,9 @@ fn main() {
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
+            "wallet_book_list",
+            "wallet_book_save",
+            "wallet_book_remove",
             "wallet_pin",
             "wallet_verify",
             "wallet_prepare",

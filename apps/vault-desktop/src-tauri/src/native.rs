@@ -1,4 +1,5 @@
 mod unlock;
+use crate::address_book::{AddressBook, Entry};
 use crate::custody::{Action, Custody, Preview, Saved, Slot};
 use crate::workspace::{Checkpoint, Kind, Result, Review, Selection, Workspace};
 use serde::Deserialize;
@@ -114,6 +115,8 @@ pub fn pick(dialog: Dialog, lang: Language) -> Option<PathBuf> {
 }
 
 struct Host {
+    address_directory: Option<PathBuf>,
+    address_worker: Arc<AtomicBool>,
     session: Mutex<Workspace>,
     custody: Mutex<Custody>,
     wallet: Mutex<crate::wallet::Wallet>,
@@ -124,6 +127,8 @@ struct Host {
 impl Host {
     fn new(picker: impl Fn(Dialog, Language) -> Option<PathBuf> + Send + Sync + 'static) -> Self {
         Self {
+            address_directory: None,
+            address_worker: Arc::default(),
             session: Mutex::default(),
             custody: Mutex::default(),
             wallet: Mutex::default(),
@@ -237,6 +242,61 @@ struct Transfer {
     recipient: String,
     amount: String,
     expires_at_height: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SaveAddress {
+    entry: Entry,
+    expected_alias: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RemoveAddress {
+    entry: Entry,
+}
+
+fn address_book(app: &tauri::AppHandle, host: &Host) -> Result<AddressBook> {
+    let path = match &host.address_directory {
+        Some(dir) => dir.clone(),
+        None => app
+            .path()
+            .app_local_data_dir()
+            .map_err(|_| "ADDRESS_BOOK_IO")?,
+    };
+    AddressBook::new(path)
+}
+#[tauri::command]
+async fn wallet_book_list(
+    app: tauri::AppHandle,
+    state: State<'_, Arc<Host>>,
+) -> Result<Vec<Entry>> {
+    let book = address_book(&app, &state)?;
+    let permit = Permit::take(&state.address_worker).map_err(|_| "ADDRESS_BOOK_BUSY")?;
+    work(permit, move || book.list()).await
+}
+#[tauri::command]
+async fn wallet_book_save(
+    app: tauri::AppHandle,
+    state: State<'_, Arc<Host>>,
+    input: SaveAddress,
+) -> Result<Vec<Entry>> {
+    let book = address_book(&app, &state)?;
+    let permit = Permit::take(&state.address_worker).map_err(|_| "ADDRESS_BOOK_BUSY")?;
+    work(permit, move || {
+        book.save(input.entry, input.expected_alias.as_deref())
+    })
+    .await
+}
+#[tauri::command]
+async fn wallet_book_remove(
+    app: tauri::AppHandle,
+    state: State<'_, Arc<Host>>,
+    input: RemoveAddress,
+) -> Result<Vec<Entry>> {
+    let book = address_book(&app, &state)?;
+    let permit = Permit::take(&state.address_worker).map_err(|_| "ADDRESS_BOOK_BUSY")?;
+    work(permit, move || book.remove(&input.entry)).await
 }
 
 #[tauri::command]
@@ -533,8 +593,21 @@ async fn custody_checkpoint(
 pub fn builder(
     picker: impl Fn(Dialog, Language) -> Option<PathBuf> + Send + Sync + 'static,
 ) -> tauri::Builder<Wry> {
+    build(Host::new(picker))
+}
+
+/// The separate native test host supplies a temporary application directory.
+pub fn builder_with_address_book(
+    picker: impl Fn(Dialog, Language) -> Option<PathBuf> + Send + Sync + 'static,
+    dir: PathBuf,
+) -> tauri::Builder<Wry> {
+    let mut host = Host::new(picker);
+    host.address_directory = Some(dir);
+    build(host)
+}
+fn build(host: Host) -> tauri::Builder<Wry> {
     tauri::Builder::default()
-        .manage(Arc::new(Host::new(picker)))
+        .manage(Arc::new(host))
         .on_window_event(|window, event| {
             if window.label() == "custody"
                 && matches!(event, tauri::WindowEvent::Destroyed)
@@ -545,6 +618,9 @@ pub fn builder(
             }
         })
         .invoke_handler(tauri::generate_handler![
+            wallet_book_list,
+            wallet_book_save,
+            wallet_book_remove,
             wallet_pin,
             wallet_verify,
             wallet_prepare,

@@ -1,13 +1,12 @@
 import { useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { Language } from "./messages";
+import { AddressBook, sameNetwork, type BookEntry, type NetworkIdentity } from "./address-book";
 import { Fields } from "./review-fields";
 import { Glyph } from "./glyph";
 import { walletTranslator, walletErrors } from "./wallet-messages";
 
-type Pin = {
-    network: string; chain_id: string; genesis: string; header_height: string; app_hash: string;
-};
+type Pin = NetworkIdentity & {header_height: string; app_hash: string};
 type Member = {participant: string; keys: {suite: string; key_id: string}[]};
 type Account = {
     subject: string; state_height: string; present: boolean; balance: string | null;
@@ -63,6 +62,7 @@ export function Wallet({ active, lang, openCustody }: {
     const [accounts, setAccounts] = useState<Account[]>([]);
     const [address, setAddress] = useState("");
     const [selected, setSelected] = useState("");
+    const [picked, setPicked] = useState<BookEntry | null>(null);
     const [transfer, setTransfer] = useState<Transfer>(blank);
     const [draft, setDraft] = useState("");
     const [error, setError] = useState("");
@@ -96,8 +96,17 @@ export function Wallet({ active, lang, openCustody }: {
         });
     }
 
+    const wrongNetwork = !!picked && !!pin && !sameNetwork(picked, pin);
+    function pick(entry: BookEntry) {
+        setPicked(entry);
+        setAddress(entry.subject);
+        setSelected(pin && sameNetwork(entry, pin) ? entry.subject : "");
+    }
+    function forget(entry: BookEntry) {
+        setPicked(previous => previous?.subject === entry.subject && sameNetwork(previous, entry) ? null : previous);
+    }
     function verify() {
-        if (!pin || !addressPattern.test(address)) return;
+        if (!pin || wrongNetwork || !addressPattern.test(address)) return;
         void run(async () => {
             setAccounts(previous => previous.filter(a => a.subject !== address));
             setSelected("");
@@ -171,16 +180,19 @@ export function Wallet({ active, lang, openCustody }: {
                 <h2>{t("verifyAccount")}</h2><p className="wallet-hint">{t("addressHelp")}</p>
                 <label className="field" htmlFor="wallet-address">{t("address")}</label>
                 <textarea id="wallet-address" rows={3} dir="ltr" spellCheck={false} autoComplete="off" maxLength={96}
-                    value={address} disabled={busy} aria-describedby="address-format" onChange={e => setAddress(e.target.value)} />
+                    value={address} disabled={busy} aria-describedby="address-format" onChange={e => {setPicked(null); setSelected(""); setAddress(e.target.value);}} />
                 <small className="field-hint" id="address-format">{t("addressFormat")}</small>
-                <button type="button" className="primary" onClick={verify} disabled={busy || !pin || !addressPattern.test(address)}>{t("openProof")}</button>
+                {wrongNetwork && <p className="book-error" role="status">{t("selectBookNetwork")}</p>}
+                <button type="button" className="primary" onClick={verify} disabled={busy || !pin || wrongNetwork || !addressPattern.test(address)}>{t("openProof")}</button>
+                <AddressBook lang={lang} pin={pin} picked={picked} address={address} disabled={busy}
+                    verified={accounts.map(a => a.subject)} choose={pick} forget={forget} />
             </section>
             <section className="wallet-panel watch-list" aria-labelledby="watch-label">
                 <div className="watch-head"><h2 id="watch-label">{t("watch")}</h2><span>{accounts.length}</span></div>
                 {accounts.length === 0 ? <div className="wallet-empty">
                     <Glyph name="account" /><h3>{t("watchEmpty")}</h3><p className="wallet-hint">{t("watchHint")}</p></div>
                     : <><div className="watch-rows">{accounts.map(a =>
-                        <button type="button" key={a.subject} onClick={() => {setSelected(a.subject); setAddress(a.subject);}} aria-pressed={selected === a.subject}
+                        <button type="button" key={a.subject} onClick={() => {setPicked(null); setSelected(a.subject); setAddress(a.subject);}} aria-pressed={selected === a.subject}
                             title={a.subject} aria-label={a.subject}><code>{short(a.subject)}</code><span>{t(a.status)}</span></button>)}</div>
                     {current && <AccountDetails account={current} lang={lang} />}</>}
             </section>

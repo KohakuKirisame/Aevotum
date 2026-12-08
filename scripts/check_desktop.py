@@ -35,7 +35,8 @@ def check_config():
     security = app["security"]
     cap = json.loads((APP / "src-tauri/capabilities/readonly.json").read_bytes())
     expected = {"allow-select-input", "allow-select-checkpoint", "allow-review-input", "allow-export-report", "allow-set-appearance", "allow-open-custody",
-                "allow-wallet-pin", "allow-wallet-verify", "allow-wallet-prepare"}
+                "allow-wallet-pin", "allow-wallet-verify", "allow-wallet-prepare",
+                "allow-wallet-book-list", "allow-wallet-book-save", "allow-wallet-book-remove"}
     if (set(cap["permissions"]) != expected or cap["windows"] != ["main"] or cap.get("remote")
             or cap.get("webviews") or cap["local"] is not True or security["capabilities"] != ["readonly", "custody"]
             or app.get("withGlobalTauri") or any(w["dragDropEnabled"] or w["devtools"] for w in app["windows"])
@@ -243,7 +244,21 @@ def main():
     else:
         smoke = ["/usr/bin/sandbox-exec","-p",'(version 1)(allow default)(deny network-outbound (remote ip "*:*"))',*smoke]
         offline = "macOS per-process outbound IP sandbox and production CSP"
+    env.pop("AEVOTUM_SMOKE_PHASE", None)
     run(smoke, timeout=240)
+    book_file = fixture / "wallet-profile/watch-addresses.json"
+    saved = json.loads(book_file.read_bytes())
+    address = json.loads((fixture / "wallet/subjects.json").read_bytes())["sender"]
+    pin = json.loads((fixture / "wallet/wallet-pin.json").read_bytes())
+    entry = {k: pin[k] for k in ("network", "chain_id", "genesis")}
+    if saved != {"version": 1, "entries": [{**entry, "subject": address, "alias": "Offline demo"}]}:
+        raise ValueError("Unexpected persistent wallet fields or address")
+    env["AEVOTUM_SMOKE_PHASE"] = "book-restart"
+    run(smoke, timeout=90)
+    env.pop("AEVOTUM_SMOKE_PHASE")
+    restart = json.loads((fixture / "book-restart.json").read_bytes())
+    if not restart["passed"] or not restart["cases"] or json.loads(book_file.read_bytes())["entries"]:
+        raise ValueError("Address book restart or removal failed")
     for name, expected in (("accepted", "matched"), ("rejected", "mismatched")):
         report = (fixture / (name + ".json")).read_bytes()
         frozen = json.loads((FIXTURES / (expected + ".json")).read_bytes())
@@ -327,6 +342,7 @@ def main():
                      "request_cases":[r["name"] for r in matrix["requests"]]+["changed.avreq"],
                      "offline":offline, "responsiveness":results["main"]["responsiveness"],
                      "release_version": json.loads((APP/"src-tauri/tauri.conf.json").read_bytes())["version"]}
+    record["wallet_address_book_restart"] = restart
     record["g15"] = gate
     write(out / "native-results.json", record)
     print(f"Native desktop checks passed on {target}. Evidence: {out}", flush=True)

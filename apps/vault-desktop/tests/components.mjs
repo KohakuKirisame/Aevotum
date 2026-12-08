@@ -55,6 +55,7 @@ beforeEach(async () => {
     localStorage.clear();
     queue = [];
     mockIPC(async (command, args) => {
+        if (command === "wallet_book_list" && queue[0]?.command !== command) return [];
         const item = queue.shift();
         assert.equal(command, item?.command);
         if (item.input) assert.deepEqual(args.input, item.input);
@@ -274,4 +275,31 @@ test("the N1 signer reviews the selected public intent and leaves unlocking to t
         {ticket: "fresh-review", answer: "SIGN", passwords: [], language: "en"});
     await click("Approve and save");
     assert.match(document.querySelector("output").textContent, /Signed transaction exported/);
+});
+test("saved labels restore only addresses; a different network cannot verify a restored address", async () => {
+    const entry = {network: pin.network, chain_id: pin.chain_id, genesis: pin.genesis, subject: sender, alias: "Cold"};
+    await choosePin();
+    await setValue(document.querySelector("#wallet-address"), sender);
+    await setValue(document.querySelector("#book-alias"), "Cold");
+    enqueue("wallet_book_save", () => [entry], {entry});
+    await click("Save address");
+    await act(() => root.render(createElement("div")));
+    enqueue("wallet_book_list", () => [entry]);
+    await act(() => root.render(createElement(Vault)));
+    await click("Cold");
+    assert.equal(document.querySelector("#wallet-address").value, sender);
+    assert.match(document.querySelector(".book-list").textContent, /Re-verification required/);
+    assert.equal(document.querySelector(".portfolio-amount"), null);
+    assert.ok(button("Verify account proof").disabled);
+    await setValue(document.querySelector("#book-alias"), "Archive");
+    const updated = {...entry, alias: "Archive"};
+    enqueue("wallet_book_save", () => [updated], {entry: updated, expected_alias: "Cold"});
+    await click("Save alias");
+    enqueue("wallet_pin", () => ({...pin, genesis: "f".repeat(96)}), {language: "en"});
+    await click("Load checkpoint");
+    assert.ok(button("Verify account proof").disabled);
+    assert.match(document.querySelector(".book-error").textContent, /this saved address/);
+    enqueue("wallet_book_remove", () => [], {entry: updated});
+    await click("Remove saved address");
+    assert.equal(document.querySelector(".book-list"), null);
 });

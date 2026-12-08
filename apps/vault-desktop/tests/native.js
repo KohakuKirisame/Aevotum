@@ -1,4 +1,4 @@
-async function nativeChecks(context, restricted, matrix, checkViews, capture) {
+async function nativeChecks(context, restricted, matrix, checkViews, capture, restart) {
     const cases = [];
     let step = "startup";
     let responsiveness;
@@ -72,10 +72,35 @@ async function nativeChecks(context, restricted, matrix, checkViews, capture) {
                 "export_report",
                 "set_appearance",
                 "wallet_pin", "wallet_verify", "wallet_prepare",
+                "wallet_book_list", "wallet_book_save", "wallet_book_remove",
             ]) {
                 await denied(command, {}, "not allowed");
                 cases.push(command);
             }
+        } else if (restart) {
+            step = "reopen address book in a fresh wallet process";
+            await preference("language", "en");
+            const saved = await until(() => button("Offline demo"));
+            check(saved.textContent.includes("Re-verification required") && !document.querySelector(".portfolio-amount")
+                && !document.querySelector(".watch-rows"), "reopened address remains unverified without a balance");
+            saved.click();
+            await until(() => document.getElementById("wallet-address").value === matrix.wallet.sender);
+            check(!button("Verify account proof"), "restored public address supplies no checkpoint");
+            await click("Transfer");
+            await until(() => document.getElementById("transfer-subject"));
+            check(document.getElementById("transfer-subject").options.length === 1 && !button("Prepare transfer"),
+                "address book alone grants no payment sender");
+            await click("Accounts");
+            await click("Load checkpoint");
+            await until(() => button("Replace checkpoint"));
+            check(!document.querySelector(".portfolio-amount"), "loading a fresh pin still requires a proof");
+            await click("Verify account proof");
+            await until(() => document.querySelector(".portfolio-amount")?.textContent.includes("1,000"));
+            check(button("Offline demo")?.textContent.includes("Checked at this checkpoint"),
+                "a fresh account proof restores the balance and updates the book status");
+            await click("Remove saved address");
+            await until(() => !document.querySelector(".book-list button") && button("Save address"));
+            check((await invoke("wallet_book_list")).length === 0, "removal persisted through the native address book");
         } else {
             step = "appearance and language";
             if (!sessionStorage.getItem("test-reloaded")) {
@@ -143,6 +168,17 @@ async function nativeChecks(context, restricted, matrix, checkViews, capture) {
             check(document.querySelector(".account-details").textContent.includes("Recovery participants · 2 / 3") &&
                 document.querySelectorAll(".wallet-members")[1]?.textContent.includes("SLH-DSA-SHA2-192s"),
                 "native policy opens recovery threshold and required public components");
+            const book = document.querySelector("details.book");
+            await until(() => !document.getElementById("book-alias").disabled);
+            check((await invoke("wallet_book_list")).length === 0, "fresh wallet profile has no saved addresses");
+            book.querySelector("summary").click();
+            await until(() => book.open);
+            enter("book-alias", "Offline demo");
+            await click("Save address");
+            await until(() => button("Offline demo"));
+            check(button("Offline demo").textContent.includes("Checked at this checkpoint"), "saved an explicit public watch alias");
+            book.querySelector("summary").click();
+            await until(() => !book.open);
             await account(recipient);
             check(document.querySelectorAll(".watch-rows button").length === 2, "two account openings at one independent checkpoint");
             document.querySelector(".watch-rows button").click();
