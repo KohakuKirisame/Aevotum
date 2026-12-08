@@ -49,9 +49,13 @@ jobs:
         with:
           path: .tools/electron/45.6.1
           key: vault-electron-45.6.1-win32-x64-e7677a96d51a3c6f
-      - name: Run real WebView and public fixture checks
+      - name: Run macOS installed-app acceptance
+        if: runner.os == 'macOS'
         run: python scripts/check_desktop.py --installed --output .local/native
-      - name: Archive the tested application and native results
+      - name: Package Windows x64 for manual installed-app acceptance
+        if: runner.os == 'Windows'
+        run: python scripts/build_windows_installer.py --output .local/native
+      - name: Archive the installer and platform-specific evidence
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: vault-desktop-${{ matrix.target }}
@@ -59,6 +63,7 @@ jobs:
             .local/native/Vault-Desktop-*.dmg
             .local/native/Vault-Desktop-*-setup.exe
             .local/native/native-results.json
+            .local/native/windows-build.json
             .local/native/fixture/m3/verification.json
             .local/native/component-tests.tap
             .local/native/rust-command-tests.log

@@ -4,7 +4,7 @@ Vault Desktop 0.5.0 is a personal wallet for the Aevotum N1 development network.
 
 ## Install
 
-Choose the Vault Desktop release for your platform and compare the installer with the SHA-256 digest published alongside it. On macOS use `shasum -a 256 FILE.dmg`, then mount the image, copy **Aevotum Vault.app** to Applications and eject it. On Windows use `Get-FileHash FILE.exe -Algorithm SHA256` in PowerShell, then run the current-user NSIS installer. The Windows installer includes Chromium 156 via Electron 45.6.1 and runs offline. [Vault Desktop releases](https://github.com/KohakuKirisame/Aevotum/releases)
+Choose the Vault Desktop release for your platform and compare the installer with the SHA-256 digest published alongside it. On macOS use `shasum -a 256 FILE.dmg`, then mount the image, copy **Aevotum Vault.app** to Applications and eject it. On Windows use `Get-FileHash FILE.exe -Algorithm SHA256` in PowerShell, then run the current-user NSIS installer. The Windows installer includes Chromium 156 via Electron 45.6.1 and runs offline. Windows installation and signing are assigned to manual acceptance. [Acceptance steps](WINDOWS-ACCEPTANCE.md) [Vault Desktop releases](https://github.com/KohakuKirisame/Aevotum/releases)
 
 ## Watch assets and check account authority
 
