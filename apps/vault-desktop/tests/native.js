@@ -71,6 +71,7 @@ async function nativeChecks(context, restricted, matrix, checkViews, capture) {
                 "review_input",
                 "export_report",
                 "set_appearance",
+                "wallet_pin", "wallet_verify", "wallet_prepare",
             ]) {
                 await denied(command, {}, "not allowed");
                 cases.push(command);
@@ -90,7 +91,7 @@ async function nativeChecks(context, restricted, matrix, checkViews, capture) {
                 "preferences survive reload",
             );
             check(
-                document.querySelector("h1").textContent === "離線核驗工作臺",
+                document.querySelector("h1").textContent === "個人錢包",
                 "traditional Chinese workspace",
             );
             const light = await palette("light");
@@ -107,6 +108,72 @@ async function nativeChecks(context, restricted, matrix, checkViews, capture) {
                 "unknown field",
             );
             cases.push("theme confined to invoking window");
+            step = "wallet proofs and transfer";
+            const {sender, recipient, header_height} = matrix.wallet;
+            function enter(id, value) {
+                const field = document.getElementById(id);
+                Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value").set.call(field, value);
+                field.dispatchEvent(new Event(field.tagName === "SELECT" ? "change" : "input", {bubbles:true}));
+            }
+            async function account(id) {
+                enter("wallet-address", id);
+                await click("Verify account proof");
+                await until(() => document.querySelector(".account-details .full-address")?.textContent === id);
+            }
+            async function captureWallet(name) {
+                if (!capture) return;
+                for (const [language, code] of [["en","en"],["zh-Hans","zh"],["zh-Hant","hant"]]) {
+                    await preference("language", language);
+                    for (const theme of ["light", "dark"]) {
+                        await palette(theme);
+                        window.captureSaved = false;
+                        document.title = "capture:" + name + "-" + code + "-" + theme;
+                        await until(() => window.captureSaved);
+                    }
+                }
+                await preference("language", "en");
+                await palette("light");
+            }
+            check(document.querySelectorAll(".vault-navigation button").length === 3 &&
+                !button("Verify account proof"), "three destinations and no unpinned account verification");
+            await click("Load checkpoint");
+            await until(() => button("Replace checkpoint"));
+            await account(sender);
+            check(document.querySelector(".account-details").textContent.includes("1 / 1"), "sender policy matched by native proof");
+            check(document.querySelector(".account-details").textContent.includes("Recovery participants · 2 / 3") &&
+                document.querySelectorAll(".wallet-members")[1]?.textContent.includes("SLH-DSA-SHA2-192s"),
+                "native policy opens recovery threshold and required public components");
+            await account(recipient);
+            check(document.querySelectorAll(".watch-rows button").length === 2, "two account openings at one independent checkpoint");
+            document.querySelector(".watch-rows button").click();
+            await until(() => document.querySelector(".account-details .full-address")?.textContent === sender);
+            check(document.querySelector(".portfolio-amount")?.textContent.includes("1,000") &&
+                document.querySelector(".proven-account").textContent.includes("Verified state height") &&
+                document.getElementById("wallet-address").value === sender,
+                "selected balance, state height and address agree in the wallet overview");
+            await captureWallet("wallet");
+            await click("Transfer");
+            await until(() => document.getElementById("transfer-subject"));
+            enter("transfer-subject", sender);
+            enter("transfer-recipient", recipient);
+            enter("transfer-amount", "1");
+            enter("transfer-expires_at_height", header_height);
+            await click("Prepare transfer");
+            await until(() => document.querySelector(".draft-result"));
+            check(/^[0-9a-f]{96}$/.test(document.querySelector(".draft-result code").textContent),
+                "native transfer preparation produces an unsigned intent identifier");
+            await captureWallet("transfer");
+            await click("Accounts");
+            await until(() => document.getElementById("wallet-address"));
+            enter("wallet-address", sender);
+            await click("Verify account proof");
+            await until(() => document.querySelector("output")?.textContent.includes("WALLET_PROOF_REJECTED"));
+            check(!document.querySelector(".account-details") && document.querySelectorAll(".watch-rows button").length === 1,
+                "wrong-address proof removes the previous watch");
+            await click("Replace checkpoint");
+            await until(() => !button("Replace checkpoint"));
+            check(!document.querySelector(".watch-rows"), "replacing the trust pin clears all watches");
+            await click("Verification");
             step = "shipped interface";
             await click("Browse");
             await until(() =>

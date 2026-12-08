@@ -159,3 +159,60 @@ fn competing_dialog_is_busy_and_a_failed_choice_releases_the_permit() {
         assert!(!host.dialog.load(Ordering::Acquire));
     });
 }
+
+#[test]
+fn replacing_or_cancelling_a_wallet_pin_removes_its_trust() {
+    let dir = tempfile::tempdir().unwrap();
+    let pin = dir.path().join("pin.json");
+    let false_proof = dir.path().join("substitute.avproof");
+    let chain = "42".repeat(32);
+    let valid = serde_json::json!({"network":format!("aevotum-n1-{}",&chain[..32]),"chain_id":chain,
+        "genesis":"33".repeat(48),"header_height":"2","app_hash":"99".repeat(32)});
+    fs::write(&pin, valid.to_string()).unwrap();
+    fs::write(&false_proof, br#"{"meta_proof":"00","account_proof":"00"}"#).unwrap();
+    let app = app(vec![Some(pin), Some(false_proof), None]);
+    tauri::async_runtime::block_on(async {
+        let options = || FileOptions {
+            language: Language::English,
+        };
+        let address = || Watch {
+            subject: "11".repeat(48),
+            language: Language::English,
+        };
+        assert!(matches!(
+            wallet_verify(app.state(), address()).await,
+            Err("WALLET_PIN_REQUIRED")
+        ));
+        assert_eq!(
+            wallet_pin(app.state(), options())
+                .await
+                .unwrap()
+                .header_height,
+            "2"
+        );
+        assert!(matches!(
+            wallet_verify(app.state(), address()).await,
+            Err("WALLET_PROOF_REJECTED")
+        ));
+        assert!(matches!(
+            wallet_pin(app.state(), options()).await,
+            Err("CANCELLED")
+        ));
+        assert!(matches!(
+            wallet_verify(app.state(), address()).await,
+            Err("WALLET_PIN_REQUIRED")
+        ));
+        let transfer = Transfer {
+            subject: "11".repeat(48),
+            recipient: "22".repeat(48),
+            amount: "1".into(),
+            expires_at_height: "2".into(),
+        };
+        assert!(matches!(
+            wallet_prepare(app.state(), transfer).await,
+            Err("WALLET_ACCOUNT_REQUIRED")
+        ));
+    });
+    let injection = serde_json::json!({"subject":"11".repeat(48),"path":"/tmp/substitute.avproof"});
+    assert!(serde_json::from_value::<Watch>(injection).is_err());
+}

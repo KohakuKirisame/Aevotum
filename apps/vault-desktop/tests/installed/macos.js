@@ -59,11 +59,11 @@ function run(argv) {
             if (result) return result;
         }
     }
-    function edit(name) {
+    function edit(name, roles = ["AXTextField", "AXTextArea", "AXSecureTextField"]) {
         function visit(node) {
             for (const e of node.uiElements()) {
                 const role = e.role();
-                if (role === "AXTextField" || role === "AXTextArea" || role === "AXSecureTextField") {
+                if (roles.includes(role)) {
                     let labels = [];
                     for (const key of ["AXTitle","AXDescription","AXHelp"]) {
                         try { labels.push(String(e.attributes.byName(key).value())); } catch {}
@@ -117,6 +117,44 @@ function run(argv) {
             se.keystroke("a",{using:"command down"});
             se.keystroke(password ? (action==="secret"?"public-synthetic-demo-passphrase":"wrong-synthetic-password") : raw);
             delay(.15);
+        } else if (action === "choose") {
+            const [label, option] = value.split("|");
+            const select = waitFor(label, () => edit(label, ["AXPopUpButton", "AXComboBox"]));
+            focused();
+            select.actions.byName("AXPress").perform();
+            delay(.2);
+            focused();
+            se.keystroke(option.slice(0, 10));
+            delay(.2);
+            enter();
+        } else if (action === "unlock_n1") {
+            const prompt = waitFor("Vault N1 system password dialog", () => {
+                const task = $.NSTask.alloc.init;
+                task.launchPath = "/usr/bin/pgrep";
+                task.arguments = ["-P", argv[0], "-x", "osascript"];
+                const pipe = $.NSPipe.pipe;
+                task.standardOutput = pipe;
+                task.launch; task.waitUntilExit;
+                const text = ObjC.unwrap($.NSString.alloc.initWithDataEncoding(
+                    pipe.fileHandleForReading.readDataToEndOfFile, $.NSUTF8StringEncoding));
+                for (const id of text.trim().split(/\s+/).filter(Boolean)) {
+                    const process = se.processes.whose({unixId: Number(id)})[0];
+                    if (!process.exists()) continue;
+                    for (const w of process.windows()) {
+                        if (w.name() !== "Aevotum · Authorize N1 payment") continue;
+                        const elements = w.entireContents();
+                        const secret = elements.find(e => e.role() === "AXSecureTextField" ||
+                            (e.role() === "AXTextField" && String(e.subrole()).includes("Secure")));
+                        const ok = elements.find(e => e.role() === "AXButton" && e.name() === "OK");
+                        if (secret && ok) return {process, secret, ok};
+                    }
+                }
+            });
+            prompt.process.frontmost = true;
+            prompt.secret.focused = true;
+            if (!prompt.process.frontmost() || !prompt.secret.focused()) throw Error("Password field lost focus");
+            se.keystroke("public-synthetic-demo-passphrase");
+            prompt.ok.actions.byName("AXPress").perform();
         } else if (action === "click") {
             const b = waitFor(value, () => {
                 const e = find(value, true);
@@ -138,10 +176,10 @@ function run(argv) {
             focused();
             if (action === "cancel") {
                 waitFor("Cancel", () => nativeButton("Cancel")).actions.byName("AXPress").perform();
-            } else if (action === "open" || action === "save") {
+            } else if (["open","save","save_then_unlock"].includes(action)) {
                 // In a save panel the product already suggests verification-report.json.
                 const path =
-                    action === "save"
+                    action !== "open"
                         ? value.slice(0, value.lastIndexOf("/"))
                         : value;
                 se.keystroke("g", { using: ["command down", "shift down"] });
@@ -150,7 +188,7 @@ function run(argv) {
                 se.keystroke(path);
                 delay(0.45);
                 enter();
-                const confirm = waitFor("native confirmation", () => nativeButton(action === "save" ? "Save" : "Open"));
+                const confirm = waitFor("native confirmation", () => nativeButton(action === "open" ? "Open" : "Save"));
                 delay(0.4); confirm.actions.byName("AXPress").perform();
             } else throw Error("Unknown action " + action);
             delay(0.35);

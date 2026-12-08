@@ -11,6 +11,8 @@
         }
     for (const input of document.querySelectorAll("input[id]"))
         copy.querySelector("#" + input.id).setAttribute("value", input.value);
+    for (const field of document.querySelectorAll("textarea[id]"))
+        copy.querySelector("#" + field.id).textContent = field.value;
     const selects = copy.querySelectorAll("select");
     document
         .querySelectorAll("select")

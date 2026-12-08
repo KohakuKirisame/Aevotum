@@ -9,6 +9,7 @@ publish.workspace = true
 
 [features]
 default = ["custody"]
+n1-wallet = ["custody", "aevotum-sdk/client"]
 agreements = ["custody", "aevotum-sdk/agreements"]
 custody = ["aevotum-sdk/signing", "dep:argon2", "dep:aes-gcm", "dep:getrandom", "dep:zeroize", "rustix/termios"]
 

@@ -928,3 +928,177 @@ pre {
 @media(max-width:740px){.custody-layout{grid-template-columns:1fr;gap:0}.custody-rail{position:static}.custody-rail .custody-actions{display:flex}}
 
 .custody output[hidden]{display:none}
+
+/* The wallet and verifier share a shell. The signing window has separate capabilities. */
+.vault-shell {
+    --rail-width: 192px;
+    display: grid;
+    grid-template-columns: var(--rail-width) minmax(0, 1fr);
+    min-height: 100vh;
+}
+.vault-rail {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    padding: 26px 13px 22px;
+    border: 0;
+    border-right: 1px solid var(--line);
+    background: var(--paper);
+}
+.vault-rail .brand { margin: 0 6px 40px; }
+.vault-rail .brand strong { display: block; font-size: 24px; line-height: 1.05; }
+.vault-rail .brand span { display: block; border: 0; padding: 0; font-size: 12px; }
+.vault-navigation { display: grid; gap: 5px; }
+.vault-navigation button {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    padding: 11px 9px;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 580;
+    line-height: 1.3;
+    text-align: start;
+}
+.glyph { width: 19px; height: 19px; flex: 0 0 auto; }
+.vault-navigation button:hover { color: var(--ink); background: var(--bg); }
+.vault-navigation button[aria-current="page"] { color: var(--accent); background: var(--tint); }
+.rail-preferences {
+    display: grid;
+    gap: 8px;
+    margin-top: auto;
+    border-top: 1px solid var(--faint);
+    padding: 18px 4px 0;
+}
+.rail-preferences .preference { display: flex; justify-content: space-between; gap: 3px; }
+.rail-preferences .preference select { min-width: 82px; max-width: 98px; }
+.vault-shell main {
+    width: 100%;
+    max-width: 1460px;
+    margin-inline: auto;
+    padding: clamp(24px, 3.6vw, 52px) clamp(20px, 3vw, 48px) 48px;
+    min-width: 0;
+}
+.vault-shell .intro { margin-bottom: 20px; }
+.vault-shell .intro h1 { font-size: clamp(30px, 3.6vw, 48px); line-height: 1.12; }
+.vault-shell .intro p { font-size: 15px; }
+.network-sheet {
+    padding: 18px clamp(18px, 2.4vw, 32px) 22px;
+    background: #193347;
+    color: #f7fafb;
+    border: 1px solid #26465a;
+    border-radius: 7px;
+}
+.network-top, .network-body, .watch-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.network-top h2 { display: flex; align-items: center; gap: 10px; font-size: 14px; letter-spacing: 0; font-weight: 560; }
+.network-top h2 .glyph { color: #adcfdb; }
+.network-top > span { color: #c1d7e2; font: 12px/1.3 var(--mono); white-space: nowrap; }
+.network-body { align-items: flex-end; padding-top: 22px; }
+.network-body > div { min-width: 0; }
+.network-name { display: block; overflow-wrap: anywhere; font-size: clamp(21px, 2.6vw, 34px); font-weight: 550; letter-spacing: -.04em; line-height: 1.15; }
+.network-body p { margin-top: 7px; color: #cddde4; font-size: 14px; max-width: 58ch; }
+.pin-button { flex: 0 0 auto; border-color: #c3d6e0; color: #193347; background: #eef5f7; }
+.pin-button:hover:not(:disabled) { background: white; }
+.network-sheet details { margin-top: 16px; padding-top: 10px; border-color: #4a6576; }
+.network-sheet details summary { color: #e0eef4; }
+.network-sheet .review-fields > div { border-color: #4a6576; }
+.network-sheet .review-fields dt { color: #cddde4; }
+.wallet-tabs { margin: 17px 0; }
+.wallet-grid { display: grid; grid-template-columns: minmax(0,.92fr) minmax(0,1.08fr); gap: 16px; align-items: start; }
+.wallet-panel { min-width: 0; border: 1px solid var(--line); background: var(--paper); border-radius: 7px; padding: clamp(17px, 2.1vw, 30px); }
+.wallet-panel h2 { font-size: clamp(18px, 1.8vw, 24px); }
+.wallet-hint, .field-hint { display: block; color: var(--muted); font-size: 14px; }
+.wallet-hint { margin: 5px 0 14px; }
+.field-hint { font-size: 12px; margin: 4px 0 16px; }
+textarea {
+    display: block;
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--paper);
+    color: var(--ink);
+    padding: 10px;
+    resize: vertical;
+    font: 13px/1.5 var(--mono);
+    overflow-wrap: anywhere;
+}
+textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.watch-head { border-bottom: 1px solid var(--faint); padding-bottom: 11px; }
+.watch-head > span { font: 12px/1.4 var(--mono); color: var(--muted); }
+.wallet-empty { padding: 19px 0 1px; }
+.wallet-empty > .glyph { width: 28px; height: 28px; color: var(--muted); margin-bottom: 6px; }
+.wallet-empty h3, .account-details h3, .draft-result h3 { font-weight: 650; font-size: 16px; }
+.watch-rows { max-height: 164px; overflow-y: auto; }
+.watch-rows button { display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; color: var(--ink); text-align: start; border-bottom: 1px solid var(--faint); border-radius: 0; }
+.watch-rows button span { color: var(--muted); font-size: 12px; }
+.watch-rows button:hover, .watch-rows button[aria-pressed="true"] { background: var(--tint); }
+.account-details { margin-top: 18px; }
+.account-scope { color: var(--muted); font-size: 13px; }
+.full-address { display: block; padding-block: 4px; overflow-wrap: anywhere; line-height: 1.5; direction: ltr; font-weight: 400; }
+.portfolio-amount { display: block; font-size: clamp(32px, 4vw, 48px); line-height: 1.05; font-weight: 550; font-variant-numeric: tabular-nums; letter-spacing: -.045em; overflow-wrap: anywhere; }
+.portfolio-amount small { font-size: 15px; letter-spacing: 0; font-weight: 450; color: #d3e2e8; }
+.proven-account, .network-reference { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 13px; }
+.network-reference code { color: #becfda; }
+.network-body .network-reference { font-size: 12px; }
+.account-details h3 { margin-top: 16px; }
+.account-details .review-fields { margin-top: 6px; }
+.account-details .review-fields > div { grid-template-columns: minmax(82px,.82fr) minmax(0,1.18fr); }
+.wallet-feedback { padding: 9px 12px; margin-block: 12px; background: var(--pane); border-left: 2px solid var(--accent); overflow-wrap: anywhere; }
+.transfer-panel { max-width: 870px; }
+.transfer-panel > .wallet-hint { margin-top: 14px; }
+.transfer-fields { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 0 16px; }
+.transfer-fields input, .transfer-fields select { margin-top: 4px; }
+.transfer-fields select { display: block; min-height: 44px; width: 100%; padding: 6px; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); background: var(--paper); }
+.transfer-fields .full-address { color: var(--muted); font-size: 11px; }
+.transfer-fee { padding: 14px 0 11px; font-size: 14px; color: var(--muted); }
+.transfer-fee strong { color: var(--ink); padding-left: 5px; }
+.draft-result { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 12px; }
+.draft-result p { margin: 7px 0; font-size: 14px; }
+@media (max-width: 1000px) {
+    .vault-shell { --rail-width: 170px; }
+    .vault-rail { padding-inline: 8px; }
+    .vault-navigation button { font-size: 13px; }
+    .vault-shell main { padding-inline: 18px; }
+    .vault-shell .work { grid-template-columns: minmax(230px, .85fr) minmax(0, 1.15fr); }
+    .vault-shell .worksheet, .vault-shell .result-pane { padding: 16px; }
+}
+@media (max-width: 855px) {
+    .vault-shell { display: block; }
+    .vault-rail {
+        position: static; height: auto; display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center;
+        gap: 7px 12px; padding: 9px 18px 0; border: 0; border-bottom: 1px solid var(--line);
+    }
+    .vault-rail .brand { margin: 0; }
+    .vault-navigation { display: flex; grid-row: 2; grid-column: 1/-1; }
+    .vault-navigation button { width: auto; padding: 8px 11px; min-height: 44px; }
+    .rail-preferences { justify-self: end; display: flex; gap: 16px; margin: 0; padding: 0; border: 0; }
+    .rail-preferences .preference { gap: 5px; }
+    .vault-shell main { padding-top: 22px; }
+}
+@media (max-width: 700px) {
+    .wallet-grid, .vault-shell .work { grid-template-columns: minmax(0,1fr); }
+    .network-body { flex-wrap: wrap; }
+    .network-body > div { flex: 1 1 300px; }
+    .rail-preferences .preference { display: grid; }
+    .rail-preferences { gap: 8px; }
+}
+@media (max-width: 440px) {
+    .vault-rail { padding-inline: 10px; }
+    .vault-navigation { gap: 2px; }
+    .vault-navigation button { gap: 4px; font-size: 12px; padding-inline: 4px; }
+    .vault-navigation .glyph { width: 15px; }
+    .vault-rail .brand { gap: 5px; }
+    .vault-rail .brand strong { font-size: 18px; }
+    .rail-preferences .preference select { min-width: 60px; max-width: 83px; }
+    .vault-shell main { padding-inline: 12px; }
+    .transfer-fields { grid-template-columns: minmax(0,1fr); }
+}
+
+.wallet-members, .wallet-members ul { margin: 0; padding-inline-start: 1.15rem; }
+.wallet-members li { padding-block: 4px; font-size: 13px; overflow-wrap: anywhere; }
+.wallet-members ul li { list-style-type: circle; }
+.wallet-members .full-address { color: var(--muted); }
+.account-details details .wallet-hint { margin: 8px 0; }

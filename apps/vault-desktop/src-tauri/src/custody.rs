@@ -26,6 +26,7 @@ pub enum Slot {
     Evidence,
     Checkpoint,
     Key,
+    N1Key,
     PartyResponse,
     RecoveryResponse,
 }
@@ -37,7 +38,7 @@ impl Slot {
             Self::Payment | Self::Recovery => "avreq",
             Self::Evidence => "evidence",
             Self::Checkpoint => "json",
-            Self::Key => "avkey",
+            Self::Key | Self::N1Key => "avkey",
             Self::PartyResponse => "agsig",
             Self::RecoveryResponse => "avsig",
         }
@@ -49,7 +50,7 @@ impl Slot {
             Self::Payment | Self::Recovery => request::MAX_REQUEST_BYTES,
             Self::Evidence => evidence::MAX_BUNDLE_BYTES,
             Self::Checkpoint => 4096,
-            Self::Key => aevotum_vault::keystore::MAX_KEYFILE_BYTES,
+            Self::Key | Self::N1Key => aevotum_vault::keystore::MAX_KEYFILE_BYTES,
             Self::PartyResponse | Self::RecoveryResponse => MAX_OPERATION_BYTES,
         }
     }
@@ -58,6 +59,7 @@ impl Slot {
 #[serde(rename_all = "snake_case")]
 pub enum Action {
     PaymentSign,
+    N1Payment,
     PartyOne,
     PartyTwo,
     Sponsor,
@@ -71,6 +73,7 @@ impl Action {
         match self {
             Self::PartyOne | Self::PartyTwo | Self::Sponsor => ("agsig", "agreement-member.agsig"),
             Self::Register => ("agledger", "confirmed.agledger"),
+            Self::N1Payment => ("n1tx", "payment.n1tx"),
             Self::PaymentSign => ("avsig", "payment-member.avsig"),
             Self::RecoverySign => ("avsig", "recovery-member.avsig"),
             Self::Begin => ("evidence", "pending.evidence"),
@@ -83,6 +86,7 @@ impl Action {
             | Self::PartyTwo
             | Self::Sponsor
             | Self::RecoverySign
+            | Self::N1Payment
             | Self::PaymentSign => "SIGN",
             Self::Register => "REGISTER",
             Self::Begin => "BEGIN",
@@ -110,6 +114,8 @@ pub struct Custody {
     evidence: Option<Vec<u8>>,
     checkpoint: Option<Checkpoint>,
     keys: Vec<Vec<u8>>,
+    n1_keys: Vec<Vec<u8>>,
+    n1_payment: Option<aevotum_vault::wallet::Payment>,
     responses: Vec<Vec<u8>>,
     response_kind: Option<&'static str>,
     ticket: Option<Ticket>,
@@ -139,6 +145,27 @@ pub fn save_new(path: &Path, ext: &str, data: &[u8]) -> Result<()> {
     Ok(())
 }
 impl Custody {
+    pub(crate) fn set_payment(&mut self, draft: Option<aevotum_vault::wallet::Payment>) {
+        if self
+            .ticket
+            .as_ref()
+            .is_some_and(|t| t.action == Action::N1Payment)
+        {
+            self.ticket = None;
+        }
+        self.n1_payment = draft;
+    }
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    pub(crate) fn n1_review(&self) -> Result<String> {
+        self.n1_payment
+            .as_ref()
+            .map(|p| p.review())
+            .ok_or("WALLET_DRAFT_REQUIRED")
+    }
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    pub(crate) fn n1_key_count(&self) -> usize {
+        self.n1_keys.len()
+    }
     pub fn revision(&self) -> u64 {
         self.revision
     }
@@ -172,7 +199,7 @@ impl Custody {
     pub fn select(&mut self, slot: Slot, path: &Path) -> Result<String> {
         self.invalidate()?;
         scoped_path(path, slot.extension())?;
-        let data = if matches!(slot, Slot::Key) {
+        let data = if matches!(slot, Slot::Key | Slot::N1Key) {
             read_keyfile(path)
         } else {
             read_agreement_file(path, slot.limit())
@@ -189,12 +216,20 @@ impl Custody {
                 cp.context()?;
                 self.checkpoint = Some(cp);
             }
-            Slot::Key => {
+            Slot::Key | Slot::N1Key => {
                 LockedKey::parse(&data).map_err(|e| e.code())?;
-                if self.keys.len() >= MAX_KEYS_PER_PARTICIPANT {
+                let (keys, limit) = if matches!(slot, Slot::N1Key) {
+                    (
+                        &mut self.n1_keys,
+                        MAX_PARTICIPANTS * MAX_KEYS_PER_PARTICIPANT,
+                    )
+                } else {
+                    (&mut self.keys, MAX_KEYS_PER_PARTICIPANT)
+                };
+                if keys.len() >= limit {
                     return Err("KEY_LIMIT");
                 }
-                self.keys.push(data);
+                keys.push(data);
             }
             Slot::PartyResponse | Slot::RecoveryResponse => {
                 if self.response_kind.is_some_and(|k| k != slot.extension())
@@ -274,6 +309,13 @@ impl Custody {
         let mut target = None;
         let mut at = 0;
         let (id, summary) = match action {
+            Action::N1Payment => {
+                let draft = self.n1_payment.as_ref().ok_or("WALLET_DRAFT_REQUIRED")?;
+                if self.n1_keys.is_empty() {
+                    return Err("KEY_REQUIRED");
+                }
+                (draft.id().to_string(), draft.review())
+            }
             Action::PartyOne | Action::PartyTwo | Action::Sponsor => {
                 let r = self.agreement()?;
                 let d = vault::unseal(
@@ -425,10 +467,25 @@ impl Custody {
                         .map_err(|e| e.code())?,
                 );
             }
+        } else if action == Action::N1Payment {
+            if passwords.len() != self.n1_keys.len() {
+                return Err("KEY_COUNT");
+            }
+            for (file, pw) in self.n1_keys.iter().zip(&passwords) {
+                keys.push(
+                    LockedKey::parse(file)
+                        .and_then(|k| k.unlock(pw.as_bytes()))
+                        .map_err(|e| e.code())?,
+                );
+            }
         } else if !passwords.is_empty() {
             return Err("KEY_COUNT");
         }
         let (bytes, cp, state) = match action {
+            Action::N1Payment => {
+                let p = self.n1_payment.take().ok_or("WALLET_DRAFT_REQUIRED")?;
+                (p.sign(p.id(), &keys)?, None, "transaction_exported")
+            }
             Action::PartyOne | Action::PartyTwo | Action::Sponsor => {
                 let req = self.agreement()?;
                 let (id, cap) = Self::who(&req, action);

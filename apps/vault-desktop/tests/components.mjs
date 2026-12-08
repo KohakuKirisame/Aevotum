@@ -45,7 +45,7 @@ before(async () => {
     }
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     server = await createServer({
-        server: { middlewareMode: true, hmr: false, watch: null },
+        server: { middlewareMode: true, hmr: false, ws: false, watch: null },
         appType: "custom",
     });
     ({ Vault } = await server.ssrLoadModule("/src/vault.tsx"));
@@ -87,6 +87,7 @@ async function click(prefix) {
     });
 }
 async function load(report = matched) {
+    await click("Verification");
     enqueue("select_input", () => selection("1", "recovery.evidence"));
     await click("Browse");
     enqueue("review_input", () => review("2", report));
@@ -94,6 +95,7 @@ async function load(report = matched) {
 }
 test("a fresh workspace has no selection or export and a cancelled open leaves it empty", async () => {
     assert.equal(document.querySelector("#theme").value, "system");
+    await click("Verification");
     assert.equal(button("Verify evidence").disabled, true);
     enqueue("select_input", () => Promise.reject("CANCELLED"));
     await click("Browse");
@@ -132,6 +134,7 @@ test("changing a checkpoint clears the visible result and invalidates export in 
     assert.equal(document.querySelector("[data-report-json]"), null);
 });
 test("a replacement that finishes before an old verification keeps the new selection", async () => {
+    await click("Verification");
     enqueue("select_input", () => selection("1", "old.evidence"));
     await click("Browse");
     let finish;
@@ -166,4 +169,109 @@ test("a replacement that finishes before an old verification keeps the new selec
         JSON.parse(document.querySelector("[data-report-json]").textContent),
         truncated,
     );
+});
+
+const sender = "a".repeat(96), recipient = "b".repeat(96);
+const pin = {network: "wallet-test", chain_id: "c".repeat(96), genesis: "d".repeat(96), header_height: "12", app_hash: "e".repeat(64)};
+function account(subject, extra = {}) {
+    return {subject, state_height: "11", present: true, balance: "18446744073709551615", reserved_fee: "0",
+        spend_nonce: "1", recovery_seq: "2", auth_epoch: "3", status: "active", threshold: 1, participants: 2,
+        payment_members: [{participant: "9".repeat(64), keys: [{suite: "ML-DSA-65", key_id: "8".repeat(96)}]}],
+        recovery_members: null, recovery_threshold: null, payment_policy: "c".repeat(96), recovery_commitment: "d".repeat(96), ready_height: null, target_digest: null, ...extra};
+}
+async function setValue(el, value) {
+    await act(() => {
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value").set.call(el, value);
+        el.dispatchEvent(new Event(el.tagName === "SELECT" ? "change" : "input", {bubbles: true}));
+    });
+}
+async function choosePin() {
+    enqueue("wallet_pin", () => pin, {language: "en"});
+    await click("Load checkpoint");
+}
+async function inspectAddress(id, reply) {
+    await setValue(document.querySelector("#wallet-address"), id);
+    enqueue("wallet_verify", reply, {subject: id, language: "en"});
+    await click("Verify account proof");
+}
+test("wallet starts empty, preserves verified addresses during navigation, and drops stale proof data on failure", async () => {
+    assert.equal(document.querySelector("h1").textContent, "Personal wallet");
+    assert.equal(document.querySelectorAll(".vault-navigation button").length, 3);
+    assert.ok(button("Verify account proof").disabled);
+    await choosePin();
+    await inspectAddress(sender, () => account(sender));
+    assert.match(document.querySelector(".portfolio-amount").textContent, /18,446,744,073,709,551,615/);
+    assert.match(document.querySelector(".account-details").textContent, /separate evidence/);
+    assert.match(document.querySelector(".wallet-members").textContent, /ML-DSA-65/);
+    await click("Verification");
+    await click("Wallet");
+    assert.equal(document.querySelector(".full-address").textContent, sender);
+    await inspectAddress(sender, () => Promise.reject("WALLET_PROOF_REJECTED"));
+    assert.match(document.querySelector("output").textContent, /WALLET_PROOF_REJECTED/);
+    assert.equal(document.querySelector(".account-details"), null);
+    await inspectAddress(recipient, () => account(recipient, {present: false, balance: null, status: "absent"}));
+    assert.match(document.querySelector(".account-details").textContent, /Absent at this height/);
+    assert.equal(document.querySelector(".portfolio-amount"), null);
+    enqueue("wallet_pin", () => Promise.reject("CANCELLED"));
+    await click("Replace checkpoint");
+    assert.ok(button("Verify account proof").disabled);
+    assert.equal(document.querySelector(".watch-rows"), null);
+    assert.equal(document.querySelector(".network-name").textContent, "Choose a trusted checkpoint");
+});
+test("transfer sends exact verified subjects and canonical units to Rust; editing clears the displayed draft", async () => {
+    await choosePin();
+    await inspectAddress(sender, () => account(sender));
+    await inspectAddress(recipient, () => account(recipient, {threshold: null, participants: null}));
+    await click("Transfer");
+    const [from, to] = document.querySelectorAll(".transfer-fields select");
+    assert.equal(from.options.length, 2, "only accounts with a supplied spending policy can send");
+    await setValue(from, sender);
+    assert.equal(to.options.length, 2, "sender cannot receive its own transfer");
+    await setValue(to, recipient);
+    const [amount, expiry] = document.querySelectorAll(".transfer-fields input");
+    await setValue(amount, "001");
+    await setValue(expiry, "12");
+    assert.ok(button("Prepare transfer").disabled);
+    await setValue(amount, "9007199254740993");
+    await setValue(expiry, "11");
+    assert.ok(button("Prepare transfer").disabled);
+    await setValue(expiry, "12");
+    enqueue("wallet_prepare", () => ({intent_id: "5".repeat(96)}),
+        {subject: sender, recipient, amount: "9007199254740993", expires_at_height: "12"});
+    await click("Prepare transfer");
+    assert.match(document.querySelector(".draft-result").textContent, /Unsigned transfer/);
+    enqueue("open_custody", () => undefined);
+    await click("Open signing window");
+    await setValue(amount, "2");
+    assert.equal(document.querySelector(".draft-result"), null);
+});
+test("wallet and verification follow Simplified and Traditional Chinese without losing the pin", async () => {
+    await choosePin();
+    await setValue(document.getElementById("language"), "zh-Hans");
+    assert.equal(document.querySelector("h1").textContent, "个人钱包");
+    assert.equal(document.querySelector("#network-id").title, pin.network);
+    await setValue(document.getElementById("language"), "zh-Hant");
+    assert.equal(document.querySelector("h1").textContent, "個人錢包");
+    await click("核驗");
+    assert.equal(document.querySelector("h1").textContent, "離線核驗工作臺");
+});
+
+test("the N1 signer reviews the selected public intent and leaves unlocking to the native dialog", async () => {
+    const { Custody } = await server.ssrLoadModule("/src/custody.tsx");
+    await act(() => root.render(createElement(Custody)));
+    enqueue("custody_clear", () => undefined);
+    await click("Sign N1 transfer");
+    enqueue("custody_select", () => "sender.avkey", {slot: "n1_key", language: "en"});
+    await click("Add encrypted key");
+    enqueue("custody_review", () => ({ticket: "fresh-review", confirmation: "SIGN", summary: "Native transfer summary"}),
+        {action: "n1_payment", password: "", height: "", subject: ""});
+    await click("Review operation");
+    assert.equal(document.querySelector("pre").textContent, "Native transfer summary");
+    assert.equal(document.querySelector("input[type=password]"), null);
+    assert.ok(button("Approve and save").disabled);
+    await setValue(document.querySelector("input[aria-label=Confirmation]"), "SIGN");
+    enqueue("custody_execute", () => ({state: "transaction_exported", checkpoint: null}),
+        {ticket: "fresh-review", answer: "SIGN", passwords: [], language: "en"});
+    await click("Approve and save");
+    assert.match(document.querySelector("output").textContent, /Signed transaction exported/);
 });

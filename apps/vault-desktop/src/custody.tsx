@@ -3,18 +3,21 @@ import { invoke } from "@tauri-apps/api/core";
 import { usePreferences } from "./preferences";
 import type { Checkpoint } from "./review-types";
 
-const actions = ["party_one","party_two","sponsor","register","payment_sign","recovery_sign","begin","complete"] as const;
+const actions = ["party_one","party_two","sponsor","register","payment_sign","recovery_sign","begin","complete","n1_payment"] as const;
 type Action = typeof actions[number];
 type Slot = "payment"|"agreement"|"documents"|"recovery"|"evidence"|"checkpoint"|"key"|"party_response"|"recovery_response";
 type Preview = {ticket:string; summary:string; confirmation:string};
 type Saved = {state:string; checkpoint:Checkpoint|null};
 const labels = {
-    contracts:["Agreements","电子协议","電子協議"], accounts:["Account","账户操作","帳戶操作"], edit:["Files and checkpoint","文件与检查点","檔案與檢查點"],
+    contracts:["Agreements","电子协议","電子協議"], payments:["Payments","支付","支付"], recoveryGroup:["Recovery","恢复","恢復"], edit:["Files and checkpoint","文件与检查点","檔案與檢查點"],
     heading:["Signing and recovery","签署与恢复","簽署與恢復"], overview:["Choose an operation","选择操作","選取操作"],
     party_one:["Sign as first party","第一方签署","第一方簽署"], party_two:["Sign as second party","第二方签署","第二方簽署"],
     sponsor:["Authorize exact fee","授权固定费用","授權固定費用"], register:["Register agreement","登记电子协议","登記電子協議"],
     recovery_sign:["Sign recovery request","签署恢复请求","簽署恢復請求"], begin:["Start recovery","提交恢复","提交恢復"],
     complete:["Complete frozen recovery","完成已冻结的恢复","完成已凍結的恢復"],
+    n1_payment:["Sign N1 transfer","签署 N1 转账","簽署 N1 轉帳"],
+    systemUnlock:["Unlock the selected keys in the system dialog when exporting.","导出时通过系统对话框解锁所选钥包。","匯出時透過系統對話框解鎖所選鑰包。"],
+    transaction_exported:["Signed transaction exported","已导出已签署交易","已匯出已簽署交易"],
     payment_sign:["Sign a payment","签署支付","簽署支付"], payment:["Select payment request","选择支付请求","選取支付請求"],
     agreement:["Select agreement request","选择协议请求","選取協議請求"], documents:["Select encrypted documents","选择加密文档","選取加密文件"],
     recovery:["Select recovery request","选择恢复请求","選取恢復請求"], evidence:["Select pending evidence","选择待恢复证据","選取待恢復證據"],
@@ -42,8 +45,10 @@ export function Custody(){
     const [preview,setPreview]=useState<Preview|null>(null),[saved,setSaved]=useState<Saved|null>(null),[notice,setNotice]=useState<string>("");
     const [busy,setBusy]=useState(false),[height,setHeight]=useState(""),[subject,setSubject]=useState(""),[answer,setAnswer]=useState("");
     const password=useRef<HTMLInputElement>(null), keys=useRef<Array<HTMLInputElement|null>>([]), flight=useRef(false);
-    const agreement=actions.indexOf(mode)<4, signing=agreement?mode!=="register":(mode==="recovery_sign"||mode==="payment_sign");
-    const slots:Slot[]=[agreement?"agreement":mode==="complete"?"evidence":mode==="payment_sign"?"payment":"recovery","checkpoint"];
+    const agreement=mode==="party_one"||mode==="party_two"||mode==="sponsor"||mode==="register";
+    const signing=agreement?mode!=="register":(mode==="recovery_sign"||mode==="payment_sign");
+    const n1=mode==="n1_payment";
+    const slots:Slot[]=n1?["key"]:[agreement?"agreement":mode==="complete"?"evidence":mode==="payment_sign"?"payment":"recovery","checkpoint"];
     if(agreement&&signing)slots.push("documents");
     if(signing)slots.push("key");
     if(mode==="register")slots.push("party_response");
@@ -59,7 +64,7 @@ export function Custody(){
     const choose=(slot:Slot)=>task(async()=>{
         wipe();invalidate();const multi=["key","party_response","recovery_response"].includes(slot);
         if(!multi)setFiles(f=>({...f,[slot]:[]}));
-        const name=await call<string>("custody_select",{slot,language:lang});
+        const name=await call<string>("custody_select",{slot:n1&&slot==="key"?"n1_key":slot,language:lang});
         setFiles(f=>({...f,[slot]:multi?[...(f[slot]??[]),name]:[name]}));
     });
     const inspect=()=>task(async()=>{
@@ -73,12 +78,13 @@ export function Custody(){
     });
     return <main className="custody wrap"><header><span>Aevotum Vault</span><h1>{t("heading")}</h1><p>{t("hint")}</p></header>
         <div className="custody-layout"><fieldset disabled={busy} className="custody-rail"><legend>{t("overview")}</legend>
-        {([[t("contracts"),actions.slice(0,4)],[t("accounts"),actions.slice(4)]] as const).map(([group,modes])=><div key={group}><h2>{group}</h2><div className="custody-actions">{modes.map(a=><button type="button" aria-current={a===mode?"step":undefined} aria-controls="custody-operation" key={a} onClick={()=>reset(a)}>{t(a)}</button>)}</div></div>)}</fieldset>
+        {([[t("payments"),["n1_payment","payment_sign"]],[t("contracts"),["party_one","party_two","sponsor","register"]],[t("recoveryGroup"),["recovery_sign","begin","complete"]]] as const).map(([group,modes])=><div key={group}><h2>{group}</h2><div className="custody-actions">{modes.map(a=><button type="button" aria-current={a===mode?"step":undefined} aria-controls="custody-operation" key={a} onClick={()=>reset(a)}>{t(a)}</button>)}</div></div>)}</fieldset>
         <div className="custody-body"><fieldset id="custody-operation" disabled={busy}><legend>{t(mode)}</legend>
         <details open={!preview}><summary>{t("edit")}</summary><div className="custody-files">{slots.map(slot=><div key={slot}><button type="button" onClick={()=>choose(slot)}>{t(slot)}</button>
         {(files[slot]??[]).map((n,i)=><span key={i}>{n}</span>)}</div>)}</div>
         {mode==="complete"&&<><label>{t("height")}<input aria-label={t("height")} inputMode="numeric" maxLength={20} value={height} onChange={e=>{invalidate();setHeight(e.target.value)}}/></label>
         <label>{t("subject")}<input aria-label={t("subject")} maxLength={96} value={subject} onChange={e=>{invalidate();setSubject(e.target.value)}}/></label></>}
+        {n1&&<p className="wallet-hint">{t("systemUnlock")}</p>}
         {agreement&&signing&&<label>{t("docPass")}<input ref={password} aria-label={t("docPass")} type="password" autoComplete="off" maxLength={1024}/></label>}
         </details><div className="actions"><button type="button" className="primary" onClick={inspect}>{t("review")}</button><button type="button" onClick={()=>reset(mode)}>{t("clear")}</button></div></fieldset>
         <output role="status" hidden={!busy&&!notice}>{busy?t("stage"):notice}</output>

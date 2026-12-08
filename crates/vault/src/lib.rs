@@ -10,6 +10,8 @@ pub mod keystore;
 pub mod request;
 #[cfg(feature = "custody")]
 pub mod terminal;
+#[cfg(feature = "n1-wallet")]
+pub mod wallet;
 #[cfg(feature = "custody")]
 mod wire;
 

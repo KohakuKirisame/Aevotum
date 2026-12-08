@@ -34,7 +34,8 @@ def check_config():
     app = config["app"]
     security = app["security"]
     cap = json.loads((APP / "src-tauri/capabilities/readonly.json").read_bytes())
-    expected = {"allow-select-input", "allow-select-checkpoint", "allow-review-input", "allow-export-report", "allow-set-appearance", "allow-open-custody"}
+    expected = {"allow-select-input", "allow-select-checkpoint", "allow-review-input", "allow-export-report", "allow-set-appearance", "allow-open-custody",
+                "allow-wallet-pin", "allow-wallet-verify", "allow-wallet-prepare"}
     if (set(cap["permissions"]) != expected or cap["windows"] != ["main"] or cap.get("remote")
             or cap.get("webviews") or cap["local"] is not True or security["capabilities"] != ["readonly", "custody"]
             or app.get("withGlobalTauri") or any(w["dragDropEnabled"] or w["devtools"] for w in app["windows"])
@@ -119,7 +120,14 @@ def prepare(root, cli, sdk, driver):
     write(root / "unknown.json", dict(context, extra=True))
     (root / "large.json").write_bytes(b" " * 4097)
     recover = "preview/histories/recovery.evidence"
+    wallet = root / "wallet"
+    subprocess.run([sys.executable, ROOT / "scripts/desktop_wallet_fixtures.py", wallet], check=True, timeout=600)
+    addresses = json.loads((wallet / "subjects.json").read_bytes())
+    pin = json.loads((wallet / "wallet-pin.json").read_bytes())
     dialogs = [
+        ["wallet-pin", "wallet/wallet-pin.json"], ["wallet-proof", "wallet/sender.avproof"],
+        ["wallet-proof", "wallet/recipient.avproof"], ["wallet-proof", "wallet/recipient.avproof"],
+        ["wallet-pin", None],
         ["evidence", recover], ["checkpoint", "checkpoint.json"], ["report", "accepted.json"],
         ["evidence", recover], ["report", "rejected.json"], ["report", "accepted.json"],
         ["evidence", "large.evidence"], ["evidence", "checkpoint.json"], ["evidence", None],
@@ -129,6 +137,7 @@ def prepare(root, cli, sdk, driver):
     ]
     subprocess.run([driver,"--prepare",root],check=True)
     matrix = capture(cli,sdk,root,catalog,dialogs)
+    matrix["wallet"] = {**addresses, "header_height": pin["header_height"]}
     write(root / "smoke.json", {"context": context, "dialogs": dialogs, "matrix":matrix})
     return [histories / "recovery.evidence", root / "payment.avreq", root / "before.local", root / "checkpoint.json"]
 

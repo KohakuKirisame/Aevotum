@@ -3,4 +3,5 @@ pub mod custody;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub mod native;
 mod request_view;
+pub mod wallet;
 pub mod workspace;

@@ -49,6 +49,26 @@ def exercise(application, fixture, out, cli):
         step("save", outputs[name])
         step("expect", "Report saved.")
 
+    wallet = fixture / "wallet"
+    addresses = json.loads((wallet / "subjects.json").read_bytes())
+    step("expect", "Personal wallet")
+    step("disabled", "Verify account proof")
+    select("Load checkpoint", wallet / "wallet-pin.json")
+    for role in ("sender", "recipient"):
+        step("type", "Account address|" + addresses[role])
+        select("Verify account proof", wallet / (role + ".avproof"))
+        step("expect", addresses[role])
+        step("expect", "Account authority")
+    step("click", "Transfer")
+    step("expect", "Prepare a transfer")
+    for name, role in (("From account", "sender"), ("To account", "recipient")):
+        address = addresses[role]
+        step("choose", name + "|" + address[:10] + "…" + address[-8:])
+    step("type", "Amount in base units|10")
+    step("type", "Last valid height|20")
+    step("click", "Prepare transfer")
+    step("expect", "Unsigned transfer")
+    step("click", "Verification")
     step("expect", "Awaiting input")
     step("disabled", "Verify evidence")
     step("click", "Browse")
@@ -89,6 +109,19 @@ def exercise(application, fixture, out, cli):
     step("expect", "Verified at height 31")
     export("recovered")
     custody_files = desktop_custody.plan(fixture, out, step)
+    signed_payment = out / "n1" / "payment.n1tx"
+    signed_payment.parent.mkdir()
+    step("click", "Sign N1 transfer")
+    step("expect", "Session ready")
+    select("Add encrypted key", wallet / "sender.avkey")
+    step("expect", "sender.avkey")
+    step("click", "Review operation")
+    step("expect", "Ready for confirmation")
+    step("type", "Confirmation|SIGN")
+    step("click", "Approve and save")
+    step("save_then_unlock", signed_payment)
+    step("unlock_n1")
+    step("expect", "Signed transaction exported")
     plan = out / "ui-plan.json"
     plan.write_text(json.dumps(steps), encoding="utf-8")
     env = os.environ.copy()
@@ -180,7 +213,13 @@ def exercise(application, fixture, out, cli):
     profile_entries = sorted(p.name for p in profile.iterdir())
     if not mac and not (profile / "WebView2").is_dir():
         raise ValueError("WebView2 did not initialize the fresh profile")
+    verified = out / "n1" / "verification"
+    subprocess.run([sys.executable, ROOT / "scripts/desktop_wallet_fixtures.py", verified,
+                    "--verify-export", signed_payment], check=True, timeout=600)
     return {
+        "wallet": {"watched": addresses, "signed_payment_sha256": checksum(signed_payment),
+                   "native_payment_check": json.loads((verified / "application-result.json").read_bytes()),
+                   "system_key_dialog": True},
         "custody": desktop_custody.verify(custody_files, fixture, cli),
         "profile_entries_after_exit": profile_entries,
         "driver": "macOS System Events accessibility"

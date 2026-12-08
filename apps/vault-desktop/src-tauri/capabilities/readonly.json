@@ -6,6 +6,9 @@
     "main"
   ],
   "permissions": [
+    "allow-wallet-pin",
+    "allow-wallet-verify",
+    "allow-wallet-prepare",
     "allow-select-input",
     "allow-select-checkpoint",
     "allow-review-input",

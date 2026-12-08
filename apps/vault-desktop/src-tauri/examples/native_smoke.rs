@@ -33,6 +33,8 @@ fn main() {
             Dialog::Input(kind) => kind.extension(),
             Dialog::Checkpoint => "checkpoint",
             Dialog::Report => "report",
+            Dialog::WalletPin => "wallet-pin",
+            Dialog::WalletProof => "wallet-proof",
             Dialog::CustodyInput(_) | Dialog::CustodyOutput(_, _) => {
                 panic!("unexpected custody dialog in review window")
             }
@@ -78,8 +80,8 @@ fn main() {
                             && matches!(
                                 name.split('-').collect::<Vec<_>>().as_slice(),
                                 [
-                                    "evidence" | "history" | "request",
-                                    "en" | "zh",
+                                    "evidence" | "history" | "request" | "wallet" | "transfer",
+                                    "en" | "zh" | "hant",
                                     "light" | "dark"
                                 ]
                             )

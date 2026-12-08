@@ -1,3 +1,4 @@
+mod unlock;
 use crate::custody::{Action, Custody, Preview, Saved, Slot};
 use crate::workspace::{Checkpoint, Kind, Result, Review, Selection, Workspace};
 use serde::Deserialize;
@@ -16,6 +17,8 @@ use zeroize::Zeroizing;
 pub enum Dialog {
     Input(Kind),
     Checkpoint,
+    WalletPin,
+    WalletProof,
     Report,
     CustodyInput(Slot),
     CustodyOutput(&'static str, &'static str),
@@ -51,6 +54,18 @@ impl Language {
 pub fn pick(dialog: Dialog, lang: Language) -> Option<PathBuf> {
     let chooser = rfd::FileDialog::new();
     match dialog {
+        Dialog::WalletPin => chooser
+            .set_title(lang.text(
+                "Select an independently authenticated N1 checkpoint",
+                "选择独立认证的 N1 检查点",
+                "選取獨立認證的 N1 檢查點",
+            ))
+            .add_filter("N1 checkpoint", &["json"])
+            .pick_file(),
+        Dialog::WalletProof => chooser
+            .set_title(lang.text("Select the account proof", "选择账户证明", "選取帳戶證明"))
+            .add_filter("N1 account proof", &["avproof"])
+            .pick_file(),
         Dialog::CustodyInput(slot) => chooser
             .set_title(lang.text("Select custody input", "选择保管文件", "選取保管檔案"))
             .add_filter("Aevotum", &[slot.extension()])
@@ -101,6 +116,7 @@ pub fn pick(dialog: Dialog, lang: Language) -> Option<PathBuf> {
 struct Host {
     session: Mutex<Workspace>,
     custody: Mutex<Custody>,
+    wallet: Mutex<crate::wallet::Wallet>,
     picker: Box<dyn Fn(Dialog, Language) -> Option<PathBuf> + Send + Sync>,
     dialog: Arc<AtomicBool>,
     worker: Arc<AtomicBool>,
@@ -110,6 +126,7 @@ impl Host {
         Self {
             session: Mutex::default(),
             custody: Mutex::default(),
+            wallet: Mutex::default(),
             picker: Box::new(picker),
             dialog: Arc::default(),
             worker: Arc::default(),
@@ -118,6 +135,9 @@ impl Host {
 
     fn lock(&self) -> Result<MutexGuard<'_, Workspace>> {
         self.session.lock().map_err(|_| "HOST_FAILURE")
+    }
+    fn wallet(&self) -> Result<MutexGuard<'_, crate::wallet::Wallet>> {
+        self.wallet.lock().map_err(|_| "HOST_FAILURE")
     }
     fn custody(&self) -> Result<MutexGuard<'_, Custody>> {
         self.custody.lock().map_err(|_| "HOST_FAILURE")
@@ -201,6 +221,72 @@ fn set_appearance(window: tauri::WebviewWindow, input: ThemeChoice) -> Result<()
         Appearance::Dark => Some(tauri::Theme::Dark),
     };
     window.set_theme(theme).map_err(|_| "THEME_UNAVAILABLE")
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Watch {
+    subject: String,
+    #[serde(default)]
+    language: Language,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Transfer {
+    subject: String,
+    recipient: String,
+    amount: String,
+    expires_at_height: String,
+}
+
+#[tauri::command]
+async fn wallet_pin(state: State<'_, Arc<Host>>, input: FileOptions) -> Result<crate::wallet::Pin> {
+    let host = Arc::clone(&state);
+    let permit = Permit::take(&host.worker)?;
+    let dialog = Permit::take(&host.dialog)?;
+    host.wallet()?.clear();
+    host.custody()?.set_payment(None);
+    work(permit, move || {
+        let _dialog = dialog;
+        let path = host.choose(Dialog::WalletPin, input.language)?;
+        host.wallet()?.load_pin(&path)
+    })
+    .await
+}
+#[tauri::command]
+async fn wallet_verify(
+    state: State<'_, Arc<Host>>,
+    input: Watch,
+) -> Result<crate::wallet::AccountView> {
+    let host = Arc::clone(&state);
+    let permit = Permit::take(&host.worker)?;
+    let dialog = Permit::take(&host.dialog)?;
+    host.custody()?.set_payment(None);
+    host.wallet()?.forget(&input.subject)?;
+    work(permit, move || {
+        let _dialog = dialog;
+        let path = host.choose(Dialog::WalletProof, input.language)?;
+        host.wallet()?.verify(&input.subject, &path)
+    })
+    .await
+}
+#[tauri::command]
+async fn wallet_prepare(
+    state: State<'_, Arc<Host>>,
+    input: Transfer,
+) -> Result<crate::wallet::Draft> {
+    let host = Arc::clone(&state);
+    let permit = Permit::take(&host.worker)?;
+    work(permit, move || {
+        host.custody()?.set_payment(None);
+        host.wallet()?.prepare(
+            &input.subject,
+            &input.recipient,
+            &input.amount,
+            &input.expires_at_height,
+        )
+    })
+    .await
 }
 
 #[tauri::command]
@@ -347,8 +433,14 @@ async fn custody_review(
     let host = Arc::clone(&state);
     let permit = Permit::take(&host.worker)?;
     work(permit, move || {
-        host.custody()?
-            .prepare(input.action, pw, &input.height, &input.subject)
+        let mut session = host.custody()?;
+        if input.action == Action::N1Payment {
+            if !pw.is_empty() || !input.height.is_empty() || !input.subject.is_empty() {
+                return Err("WALLET_INVALID_INPUT");
+            }
+            host.wallet()?.stage_payment(&mut session);
+        }
+        session.prepare(input.action, pw, &input.height, &input.subject)
     })
     .await
 }
@@ -383,8 +475,32 @@ async fn custody_execute(
                 return Err(e);
             }
         };
-        host.custody()?
-            .execute(&input.ticket, &input.answer, passwords, &path)
+        let passwords = if action == Action::N1Payment {
+            if !passwords.is_empty() {
+                return Err("WALLET_INVALID_INPUT");
+            }
+            let (count, review) = {
+                let session = host.custody()?;
+                session.authorized_output(&input.ticket, &input.answer)?;
+                (session.n1_key_count(), session.n1_review()?)
+            };
+            match unlock::passwords(count, &review, input.language) {
+                Ok(values) => values,
+                Err(error) => {
+                    host.custody()?.invalidate()?;
+                    return Err(error);
+                }
+            }
+        } else {
+            passwords
+        };
+        let saved = host
+            .custody()?
+            .execute(&input.ticket, &input.answer, passwords, &path)?;
+        if action == Action::N1Payment {
+            host.wallet()?.finish_payment();
+        }
+        Ok(saved)
     })
     .await
 }
@@ -429,6 +545,9 @@ pub fn builder(
             }
         })
         .invoke_handler(tauri::generate_handler![
+            wallet_pin,
+            wallet_verify,
+            wallet_prepare,
             select_input,
             select_checkpoint,
             review_input,

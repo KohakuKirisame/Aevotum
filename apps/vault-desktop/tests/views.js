@@ -67,7 +67,9 @@ async function reviewViews({
     }
     async function snapshot(id) {
         if (!capture) return;
-        await new Promise((resolve) => requestAnimationFrame(resolve));
+        // An occluded WebView can suspend animation frames while still applying
+        // language and theme changes. The capture serializes DOM, never pixels.
+        await new Promise((resolve) => setTimeout(resolve, 20));
         window.captureSaved = false;
         document.title = "capture:" + id;
         await until(() => window.captureSaved);
@@ -77,6 +79,7 @@ async function reviewViews({
         for (const [lang, code] of [
             ["en", "en"],
             ["zh-Hans", "zh"],
+            ["zh-Hant", "hant"],
         ]) {
             await preference("language", lang);
             for (const theme of ["light", "dark"]) {

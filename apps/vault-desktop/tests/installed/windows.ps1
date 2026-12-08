@@ -104,12 +104,38 @@ foreach ($step in $plan) {
         'type' { $fields=$value -split '\|',2; Set-VaultField $fields[0] $fields[1] $false }
         'secret' { Set-VaultField $value 'public-synthetic-demo-passphrase' $true }
         'wrong_secret' { Set-VaultField $value 'wrong-synthetic-password' $true }
+        'choose' {
+            $name, $option = $value -split '\|', 2
+            $box = Wait-For $name {
+                $el = Find-Element $name $false
+                if ($el -and $el.Current.ControlType -eq [System.Windows.Automation.ControlType]::ComboBox) { return $el }
+            }
+            $box.SetFocus()
+            if (!$box.Current.HasKeyboardFocus) {throw 'Account selector lost focus'}
+            [System.Windows.Forms.SendKeys]::SendWait($option.Substring(0,10))
+        }
+        'unlock_n1' {
+            $dialog = Wait-For 'Vault N1 system password dialog' {
+                foreach ($p in (Get-CimInstance Win32_Process -Filter "ParentProcessId = $TargetPid AND Name = 'powershell.exe'")) {
+                    $cond = [System.Windows.Automation.PropertyCondition]::new($ui::ProcessIdProperty,[int]$p.ProcessId)
+                    foreach ($window in $ui::RootElement.FindAll($scope::Children,$cond)) {
+                        if ($window.Current.Name -ceq ('Aevotum ' + [char]0x00b7 + ' Authorize N1 payment')) {return $window}
+                    }
+                }
+            }
+            $children = $dialog.FindAll($scope::Descendants,$any)
+            $key = $children | Where-Object { $_.Current.IsPassword -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit } | Select-Object -First 1
+            $ok = $children | Where-Object { $_.Current.Name -ceq 'OK' -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button } | Select-Object -First 1
+            if (!$key -or !$ok) {throw 'System password field or confirmation unavailable'}
+            [VaultDialog]::TypeFileName([IntPtr]$key.Current.NativeWindowHandle, 'public-synthetic-demo-passphrase')
+            Press $ok
+        }
         'click'    { Press (Wait-For $value { $e = Find-Element $value $true; if ($e -and $e.Current.IsEnabled) { $e } }) }
         default {
             $panel = Wait-For 'system file chooser' {Find-Panel}
             if ($action -eq 'cancel') {
                 $buttonId = '2'
-            } elseif ($action -in 'open','save') {
+            } elseif ($action -in 'open','save','save_then_unlock') {
                 $edit = Wait-For 'File name' {
                     foreach ($e in $panel.FindAll($scope::Descendants, $any)) {
                         if ($e.Current.ClassName -eq 'Edit' -and
