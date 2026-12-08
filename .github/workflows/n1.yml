@@ -1,0 +1,58 @@
+name: N1 local network acceptance
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  four-validators:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: network/n1/go.sum
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        if: runner.os == 'macOS'
+        with:
+          node-version: '24.17.0'
+          package-manager-cache: false
+      - name: Install pinned Rust locally
+        run: python3 scripts/bootstrap.py
+      - name: Run adapter and snapshot validation tests
+        working-directory: network/n1
+        env:
+          GOTOOLCHAIN: local
+        run: go test -mod=readonly ./...
+      - name: Build assets embedded by the macOS wallet
+        if: runner.os == 'macOS'
+        working-directory: apps/vault-desktop
+        run: npm ci && npm run build
+      - name: Build the synthetic wallet payment signer
+        run: python3 scripts/dev.py cargo build --release --locked -p aevotum-vault-desktop --example wallet_payment_smoke
+      - name: Run four loopback validators and independent proof checks
+        run: >-
+          python3 scripts/check_n1.py --output .local/n1-ci
+          --wallet-example target/release/examples/wallet_payment_smoke
+      - name: Archive synthetic results and proofs
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: n1-local-network-${{ matrix.os }}
+          path: |
+            .local/n1-ci/results.json
+            .local/n1-ci/public/
+          include-hidden-files: true
+          if-no-files-found: warn
