@@ -114,7 +114,7 @@ async function nativeChecks(context, restricted, matrix, checkViews, capture, re
             check(!button("Verify account proof"), "restored public address supplies no checkpoint");
             await click("Transfer");
             await until(() => document.getElementById("transfer-subject"));
-            check(document.getElementById("transfer-subject").options.length === 1 && !button("Prepare transfer"),
+            check(!document.querySelector("#transfer-subject input[type=radio]") && !button("Prepare transfer"),
                 "address book alone grants no payment sender");
             await click("Accounts");
             await click("Load checkpoint");
@@ -250,8 +250,13 @@ async function nativeChecks(context, restricted, matrix, checkViews, capture, re
             await captureWallet("wallet");
             await click("Transfer");
             await until(() => document.getElementById("transfer-subject"));
-            enter("transfer-subject", sender);
-            enter("transfer-recipient", recipient);
+            for (const [field,id] of [["subject",sender],["recipient",recipient]]) {
+                const group = "transfer-" + field;
+                const radio = await until(() => document.getElementById(group + "-" + id));
+                radio.click();
+                await until(() => radio.checked && document.getElementById(group + "-selected-address")?.value === id);
+            }
+            check(!document.getElementById("transfer-recipient-" + sender), "only distinct verified accounts can be selected");
             enter("transfer-amount", "1");
             enter("transfer-expires_at_height", header_height);
             await click("Prepare transfer");

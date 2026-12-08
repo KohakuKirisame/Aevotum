@@ -202,14 +202,23 @@ export function Wallet({ active, lang, openCustody }: {
             <div className="transfer-fields">
                 {(["subject", "recipient"] as const).map(field => {
                     const options = accounts.filter(a => field === "subject" ? a.status === "active" && a.threshold !== null : a.present && a.subject !== transfer.subject);
-                    return <label className="field" key={field}>{t(field === "subject" ? "sender" : "recipient")}
-                        <select id={"transfer-" + field} aria-label={t(field === "subject" ? "sender" : "recipient")} disabled={busy} value={options.some(a => a.subject === transfer[field]) ? transfer[field] : ""}
-                            onChange={e => edit(field, e.target.value)}>
-                            <option value="">{t("choose")}</option>{options.map(a =>
-                                <option key={a.subject} value={a.subject}>{short(a.subject)}</option>)}
-                        </select>
-                        {options.some(a => a.subject === transfer[field]) && <code className="full-address">{transfer[field]}</code>}
-                    </label>;
+                    const label = t(field === "subject" ? "sender" : "recipient");
+                    const group = "transfer-" + field;
+                    const selected = options.find(a => a.subject === transfer[field]);
+                    return <fieldset id={group} className="transfer-accounts" key={field} disabled={busy}>
+                        <legend>{label}</legend>
+                        {options.length ? <div className="account-options">
+                            {options.map(a => <label key={a.subject} title={a.subject}>
+                                <input type="radio" name={group} id={group + "-" + a.subject}
+                                    value={a.subject} checked={selected?.subject === a.subject}
+                                    aria-label={label + " " + a.subject} onChange={() => edit(field, a.subject)} />
+                                <code dir="ltr">{short(a.subject)}</code>
+                            </label>)}
+                        </div> : <p className="field-hint">{t(field === "subject" ? "missingPolicy" : "missingAccount")}</p>}
+                        {selected && <textarea id={group + "-selected-address"} className="full-address"
+                            aria-label={label} dir="ltr" rows={3} readOnly spellCheck={false} value={selected.subject}
+                            onFocus={e => e.currentTarget.select()} />}
+                    </fieldset>;
                 })}
                 {(["amount", "expires_at_height"] as const).map(field =>
                     <label className="field" key={field}>{t(field === "amount" ? "amount" : "expires")}

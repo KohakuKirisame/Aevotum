@@ -64,77 +64,52 @@ function Find-Element($name, $button, $edit=$false) {
         }
     }
 }
-function Find-AccountSelector($name, $id) {
-    $labels = [System.Windows.Automation.ControlType]
+function Find-AccountControl($id,$type) {
+    $idFilter = [System.Windows.Automation.PropertyCondition]::new($ui::AutomationIdProperty,$id)
+    $typeFilter = [System.Windows.Automation.PropertyCondition]::new($ui::ControlTypeProperty,$type)
+    $filter = [System.Windows.Automation.AndCondition]::new($idFilter,$typeFilter)
     foreach ($window in (Vault-Windows)) {
-        foreach ($el in $window.FindAll($scope::Descendants, $any)) {
-            $c = $el.Current
-            if (!$c.IsEnabled -or ($c.Name -cne $name -and $c.AutomationId -cne $id)) {continue}
-            # The visible text label precedes the select and has the same accessible name.
-            if ($c.ControlType -in @($labels::ComboBox, $labels::List) -or
-                $el.GetCurrentPropertyValue($ui::IsExpandCollapsePatternAvailableProperty) -or
-                ($c.AutomationId -ceq $id -and $c.IsKeyboardFocusable)) {return $el}
-        }
+        $el = $window.FindFirst($scope::Descendants,$filter)
+        if ($el -and $el.Current.IsEnabled) {return $el}
     }
 }
-function Write-SelectorDiagnostic {
-    # Only public field names from this form, known IDs and control types go to CI.
-    $names = @('From account','To account','Select account','Appearance','Language','Prepare a transfer')
-    $ids = @('transfer-subject','transfer-recipient','theme','language')
-    foreach ($window in (Vault-Windows)) {
-        foreach ($el in $window.FindAll($scope::Descendants, $any)) {
-            $c = $el.Current
-            if ($c.Name -notin $names -and $c.AutomationId -notin $ids -and
-                $c.ControlType -notin @([System.Windows.Automation.ControlType]::ComboBox,[System.Windows.Automation.ControlType]::List)) {continue}
-            $label = if ($c.Name -in $names) {$c.Name} else {'<other>'}
-            $id = if ($c.AutomationId -in $ids) {$c.AutomationId} else {'<other>'}
-            Write-Host "Account selector: type=$($c.ControlType.ProgrammaticName) label=$label id=$id enabled=$($c.IsEnabled) focusable=$($c.IsKeyboardFocusable)"
-        }
+function Test-SelectedAddress($group,$expected) {
+    $display = Find-AccountControl ($group+'-selected-address') ([System.Windows.Automation.ControlType]::Edit)
+    if (!$display) {return $false}
+    $pattern = $null
+    if ($display.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$pattern)) {
+        return $pattern.Current.IsReadOnly -and $pattern.Current.Value -ceq $expected
     }
+    if ($display.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern,[ref]$pattern)) {
+        return $pattern.DocumentRange.GetText(-1).TrimEnd([char]13,[char]10) -ceq $expected
+    }
+    return $false
 }
-function Select-VaultAccount($name,$option) {
-    $ids = @{'From account'='transfer-subject';'To account'='transfer-recipient'}
-    if (!$ids.ContainsKey($name)) {throw 'Unknown account selector'}
-    $known = @(foreach ($item in $plan) {
-        if ($item[0] -ceq 'expect' -and $item[1] -cmatch '^[0-9a-f]{96}$') {
-            $address = [string]$item[1]
-            if (($address.Substring(0,10) + [char]0x2026 + $address.Substring(88)) -ceq $option) {$address}
-        }
-    })
-    if ($known.Count -ne 1) {throw 'Expected one verified fixture address for this option'}
-    $address = $known[0]
+function Select-VaultAccount($field,$address) {
+    if ($field -notin 'subject','recipient' -or $address -cnotmatch '^[0-9a-f]{96}$') {throw 'Invalid fixture account choice'}
+    $group = 'transfer-'+$field
+    $id = $group+'-'+$address
     try {
-        $box = Wait-For $name { Find-AccountSelector $name $ids[$name] }
-        $expand = $null
-        if ($box.TryGetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern,[ref]$expand)) {
-            try {
-                $expand.Expand()
-                $byName = [System.Windows.Automation.PropertyCondition]::new($ui::NameProperty,$option)
-                $item = $box.FindFirst($scope::Descendants,$byName)
-                $choice = $null
-                if ($item -and $item.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern,[ref]$choice)) {
-                    $choice.Select()
-                    Start-Sleep -Milliseconds 150
-                }
-            } catch [System.InvalidOperationException] { }
-            # Some Chromium versions expose the popup outside the combo's UIA subtree.
-            if ($expand.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Expanded) {$expand.Collapse()}
+        $radio = Wait-For "$field account choice" {Find-AccountControl $id ([System.Windows.Automation.ControlType]::RadioButton)}
+        try {Press $radio} catch [System.InvalidOperationException] { }
+        Start-Sleep -Milliseconds 180
+        if (!(Test-SelectedAddress $group $address)) {
+            # Space is the standard activation key for a focused radio button.
+            $radio.SetFocus()
+            $null = Wait-For "focused $field radio" { [System.Windows.Automation.Automation]::Compare($ui::FocusedElement,$radio) }
+            [System.Windows.Forms.SendKeys]::SendWait(' ')
         }
-        if (!(Find-Element $address $false)) {
-            $box.SetFocus()
-            $null = Wait-For "focused $name" {
-                $focused = $ui::FocusedElement
-                for ($depth=0; $focused -and $depth -lt 8; $depth++) {
-                    if ([System.Windows.Automation.Automation]::Compare($focused,$box)) {return $true}
-                    $focused = [System.Windows.Automation.TreeWalker]::RawViewWalker.GetParent($focused)
+        $null = Wait-For "selected full $field address" {Test-SelectedAddress $group $address}
+    } catch {
+        foreach ($window in (Vault-Windows)) {
+            foreach ($el in $window.FindAll($scope::Descendants,$any)) {
+                $c = $el.Current
+                if ($c.AutomationId -cmatch '^transfer-(subject|recipient)-(?:[0-9a-f]{96}|selected-address)$') {
+                    $safeId = $c.AutomationId -replace '[0-9a-f]{96}','<public-address>'
+                    Write-Host "Account choice: $safeId type=$($c.ControlType.ProgrammaticName) enabled=$($c.IsEnabled)"
                 }
             }
-            [System.Windows.Forms.SendKeys]::SendWait('{HOME}' + $address.Substring(0,10))
         }
-        # The shipped form renders this full address only after React accepts the selection.
-        $null = Wait-For "selected address in $name" { Find-Element $address $false }
-    } catch {
-        Write-SelectorDiagnostic
         throw
     }
 }
@@ -192,9 +167,9 @@ foreach ($step in $plan) {
         'type' { $fields=$value -split '\|',2; Set-VaultField $fields[0] $fields[1] $false }
         'secret' { Set-VaultField $value 'public-synthetic-demo-passphrase' $true }
         'wrong_secret' { Set-VaultField $value 'wrong-synthetic-password' $true }
-        'choose' {
-            $name, $option = $value -split '\|', 2
-            Select-VaultAccount $name $option
+        'choose_account' {
+            $field, $address = $value -split '\|', 2
+            Select-VaultAccount $field $address
         }
         'unlock_n1' {
             $dialog = Wait-For 'Vault N1 system password dialog' {

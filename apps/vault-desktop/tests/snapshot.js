@@ -9,8 +9,11 @@
             if (v.includes("/assets/"))
                 n.setAttribute(attr, "/assets/" + v.split("/assets/").pop());
         }
-    for (const input of document.querySelectorAll("input[id]"))
-        copy.querySelector("#" + input.id).setAttribute("value", input.value);
+    for (const input of document.querySelectorAll("input[id]")) {
+        const field = copy.querySelector("#" + input.id);
+        field.setAttribute("value", input.value);
+        if (input.type === "radio") field.toggleAttribute("checked", input.checked);
+    }
     for (const field of document.querySelectorAll("textarea[id]"))
         copy.querySelector("#" + field.id).textContent = field.value;
     const selects = copy.querySelectorAll("select");

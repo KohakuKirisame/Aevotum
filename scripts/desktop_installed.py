@@ -61,9 +61,8 @@ def exercise(application, fixture, out, cli):
         step("expect", "Spending authority")
     step("click", "Transfer")
     step("expect", "Prepare a transfer")
-    for name, role in (("From account", "sender"), ("To account", "recipient")):
-        address = addresses[role]
-        step("choose", name + "|" + address[:10] + "…" + address[-8:])
+    for field, role in (("subject", "sender"), ("recipient", "recipient")):
+        step("choose_account", field + "|" + addresses[role])
     step("type", "Amount in base units|10")
     step("type", "Last valid height|20")
     step("click", "Prepare transfer")

@@ -12,22 +12,32 @@ function run(argv) {
             ),
         ),
     );
+    let phase = "launch", publicControl = "Vault";
+    function axCode(error) {
+        const reported = Number(error.errorNumber);
+        if (Number.isFinite(reported) && reported !== 0) return reported;
+        const match = /\((-\d+)\)/.exec(String(error));
+        return match ? Number(match[1]) : 0;
+    }
+    function staleElement(error) {
+        return [-1719, -1728].includes(axCode(error)) ||
+            /invalid index|can['’]t get object/i.test(String(error));
+    }
     function waitFor(label, read) {
         const deadline = Date.now() + 18000;
+        let transient = 0;
         while (Date.now() < deadline) {
             try {
                 const value = read();
                 if (value) return value;
             } catch (error) {
-                if (
-                    error.errorNumber !== -1728 &&
-                    !String(error).includes("Can't get object")
-                )
-                    throw error;
+                if (!staleElement(error)) throw error;
+                transient++;
             }
             delay(0.15);
         }
-        throw Error("Did not observe " + label);
+        throw Error("Did not observe " + label + " (phase=" + phase +
+            ", control=" + publicControl + ", stale reads=" + transient + ")");
     }
     let inCustody=false;
     function windows(){
@@ -59,11 +69,14 @@ function run(argv) {
             if (result) return result;
         }
     }
-    function edit(name, roles = ["AXTextField", "AXTextArea", "AXSecureTextField"]) {
+    function edit(name, roles = ["AXTextField", "AXTextArea", "AXSecureTextField"], domId) {
         function visit(node) {
             for (const e of node.uiElements()) {
                 const role = e.role();
                 if (roles.includes(role)) {
+                    if (domId) for (const key of ["AXDOMIdentifier", "AXIdentifier"]) {
+                        try { if (String(e.attributes.byName(key).value()) === domId) return e; } catch {}
+                    }
                     let labels = [];
                     for (const key of ["AXTitle","AXDescription","AXHelp"]) {
                         try { labels.push(String(e.attributes.byName(key).value())); } catch {}
@@ -82,22 +95,53 @@ function run(argv) {
         focused();
         se.keyCode(36);
     }
-    function panel() {
-        return (
-            app.windows().find((w) => /^(Open|Save)$/.test(String(w.name()))) ||
-            null
-        );
+    function panel(kind) {
+        // A named specifier remains valid when AppKit reorders its windows.
+        for (const name of kind ? [kind] : ["Open", "Save"]) {
+            const window = app.windows.byName(name);
+            if (window.exists()) return window;
+        }
+        for (const window of app.windows()) {
+            const sheet = window.uiElements().find(e => e.role() === "AXSheet" &&
+                (kind ? String(e.name()) === kind : ["Open","Save"].includes(String(e.name()))));
+            if (sheet) return sheet;
+        }
+        return null;
+    }
+    function panelButton(kind, name) {
+        const window = panel(kind);
+        if (!window) return null;
+        const named = window.buttons.byName(name);
+        if (named.exists() && named.enabled()) return named;
+        return window.uiElements().find(e =>
+            e.role() === "AXButton" && String(e.name()) === name && e.enabled());
+    }
+    function finishPanel(kind, name) {
+        phase = "resolve native " + kind + " panel action";
+        publicControl = name;
+        waitFor("enabled " + name + " on the settled " + kind + " panel", () => {
+            const current = panel(kind);
+            if (!app.frontmost() || !current) return false;
+            if (current.uiElements().some(child => child.role() === "AXSheet")) return false;
+            return !!panelButton(kind, name);
+        });
+        // A live default/cancel button is present and the location sheet has
+        // closed. Return/Escape targets AppKit's standard action directly;
+        // never keep an indexed AX object across a delay or repeat the key.
+        phase = "confirm native " + kind + " panel";
+        focused();
+        se.keyCode(name === "Cancel" ? 53 : 36);
+        phase = "wait for native " + kind + " panel dismissal";
+        waitFor("dismissed " + kind + " panel", () => !panel(kind));
     }
     waitFor("Vault launch", () => app.exists() && app.windows().length);
     app.frontmost = true;
     for (const [action, value] of plan) {
-        console.log(
-            action +
-                " " +
-                (action === "open" || action === "save"
-                    ? "fixture"
-                    : value || ""),
-        );
+        phase = action;
+        publicControl = ["open","save","save_then_unlock","cancel"].includes(action) ? "file panel" :
+            (action === "unlock_n1" ? "N1 secure input" : String(value || "").split("|")[0]);
+        console.log(action + " " + publicControl);
+        try {
         if (action === "expect") {
             waitFor(value, () => find(value, false));
         } else if (action === "disabled") {
@@ -117,16 +161,20 @@ function run(argv) {
             se.keystroke("a",{using:"command down"});
             se.keystroke(password ? (action==="secret"?"public-synthetic-demo-passphrase":"wrong-synthetic-password") : raw);
             delay(.15);
-        } else if (action === "choose") {
-            const [label, option] = value.split("|");
-            const select = waitFor(label, () => edit(label, ["AXPopUpButton", "AXComboBox"]));
-            focused();
-            select.actions.byName("AXPress").perform();
-            delay(.2);
-            focused();
-            se.keystroke(option.slice(0, 10));
-            delay(.2);
-            enter();
+        } else if (action === "choose_account") {
+            const [field, address] = value.split("|");
+            if (!["subject","recipient"].includes(field) || !/^[0-9a-f]{96}$/.test(address)) throw Error("Invalid account choice");
+            const label = field === "subject" ? "From account" : "To account";
+            const group = "transfer-" + field;
+            const radio = waitFor(label, () => {
+                const el = edit(label + " " + address, ["AXRadioButton"], group + "-" + address);
+                return el && el.enabled() && el;
+            });
+            radio.actions.byName("AXPress").perform();
+            waitFor("selected full " + label, () => {
+                const el = edit(label, ["AXTextArea","AXTextField"], group + "-selected-address");
+                return el && String(el.value()) === address;
+            });
         } else if (action === "unlock_n1") {
             const title = "Aevotum · Authorize N1 payment";
             let diagnostic = "windows=0";
@@ -175,16 +223,33 @@ function run(argv) {
                     ", window roles=" + Array.from(modalRoles).sort().join(",");
                 return null;
             }
-            let prompt;
-            try { prompt = waitFor("Vault N1 system password dialog", locate); }
+            try { waitFor("Vault N1 system password dialog", locate); }
             catch (e) { throw Error(String(e) + " (Vault pid=" + argv[0] + ", " + diagnostic + ")"); }
             app.frontmost = true;
-            if (!prompt.field.focused()) prompt.field.focused = true;
-            waitFor("focused native Vault secure input", () =>
-                app.frontmost() && prompt.field.focused() && isSecure(prompt.field));
+            phase = "focus N1 secure input";
+            waitFor("focused native Vault secure input", () => {
+                const current = locate();
+                if (!current || !app.frontmost()) return false;
+                if (!current.field.focused()) current.field.focused = true;
+                return current.field.focused() && isSecure(current.field);
+            });
+            phase = "enter public synthetic key password";
             se.keystroke("public-synthetic-demo-passphrase");
-            if (!app.frontmost() || !prompt.field.focused()) throw Error("Vault secure input lost focus");
-            prompt.confirm.actions.byName("AXPress").perform();
+            phase = "resolve N1 authorization button";
+            publicControl = "OK";
+            const confirm = waitFor("focused secure input and enabled OK", () => {
+                const current = locate();
+                if (!current || !app.frontmost() || !current.field.focused() || !current.confirm.enabled()) return null;
+                return current.confirm.actions.byName("AXPress");
+            });
+            phase = "approve N1 payment once";
+            try { confirm.perform(); }
+            catch (e) {
+                if (!staleElement(e)) throw e;
+                // The alert can disappear while AX reports completion. Observe
+                // dismissal and the subsequent transaction export, never press again.
+                waitFor("dismissed N1 authorization dialog", () => !locate());
+            }
         } else if (action === "click") {
             const b = waitFor(value, () => {
                 const e = find(value, true);
@@ -193,35 +258,42 @@ function run(argv) {
             b.actions.byName("AXPress").perform();
             if(value==="Signing and recovery") inCustody=true;
         } else {
-            waitFor("native file panel", panel);
-            function nativeButton(name) {
-                const w = panel();
-                if (!w) return null;
-                for (const child of w.uiElements()) {
-                    if (child.role() === "AXButton" && child.name() === name && child.enabled()) return child;
-                }
-                return null;
-            }
+            const requested = action === "open" ? "Open" : action === "cancel" ? null : "Save";
+            phase = "locate native file panel";
+            const kind = waitFor("native " + (requested || "Open/Save") + " panel", () => {
+                const w = panel(requested);
+                return w && String(w.name());
+            });
+            publicControl = kind;
             delay(0.7);
             focused();
             if (action === "cancel") {
-                waitFor("Cancel", () => nativeButton("Cancel")).actions.byName("AXPress").perform();
+                finishPanel(kind,"Cancel");
             } else if (["open","save","save_then_unlock"].includes(action)) {
-                // In a save panel the product already suggests verification-report.json.
-                const path =
-                    action !== "open"
-                        ? value.slice(0, value.lastIndexOf("/"))
-                        : value;
+                const path = action !== "open" ? value.slice(0, value.lastIndexOf("/")) : value;
+                phase = "open location sheet in " + kind;
                 se.keystroke("g", { using: ["command down", "shift down"] });
                 delay(0.4);
                 focused();
+                phase = "enter fixture location in " + kind;
                 se.keystroke(path);
                 delay(0.45);
+                phase = "submit location in " + kind;
                 enter();
-                const confirm = waitFor("native confirmation", () => nativeButton(action === "open" ? "Open" : "Save"));
-                delay(0.4); confirm.actions.byName("AXPress").perform();
+                // Let the location sheet close before resolving the main panel.
+                delay(0.4);
+                finishPanel(kind,kind);
             } else throw Error("Unknown action " + action);
             delay(0.35);
+        }
+        } catch (error) {
+            const code = axCode(error);
+            if (code || staleElement(error) || action === "secret" || action === "wrong_secret" ||
+                phase === "enter public synthetic key password") {
+                throw Error("Vault accessibility action failed (phase=" + phase + ", control=" +
+                    publicControl + ", AX=" + (code || "stale element") + ")");
+            }
+            throw Error(String(error) + " (phase=" + phase + ", control=" + publicControl + ")");
         }
     }
 }

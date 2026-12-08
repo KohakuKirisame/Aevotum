@@ -119,7 +119,7 @@ async function checkLocales({main, custody, entry, output, wait, denied}) {
         await wait(lang+" transfer form",()=>text(main,".transfer-panel h2"));
         assert.equal(await text(main,".transfer-panel h2"),w.transferTitle);
         assert.equal(await text(main,".transfer-panel .primary"),w.prepare);
-        assert.deepEqual(await browser(main,()=>Array.from(document.querySelectorAll(".transfer-fields select"),s=>s.getAttribute("aria-label"))),
+        assert.deepEqual(await browser(main,()=>Array.from(document.querySelectorAll(".transfer-accounts legend"),s=>s.textContent.trim())),
             [w.sender,w.recipient]);
         if(narrow.has(lang)) await inspectLayout(main,"transfer",lang);
         await click(main,".wallet-tabs button:first-child");
