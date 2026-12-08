@@ -150,6 +150,7 @@ def exercise(application, fixture, out, cli):
         if not mac:
             runtime = json.loads(subprocess.check_output(["powershell","-NoProfile","-NonInteractive",
                 "-File",str(DRIVERS / "windows-runtime.ps1"),str(child.pid),str(application)],env=env,timeout=60))
+            (out / "runtime-observation.json").write_text(json.dumps(runtime, indent=2)+"\n", encoding="utf-8")
         if mac:
             driver = ["osascript", "-l", "JavaScript", DRIVERS / "macos.js"]
         else:

@@ -24,6 +24,35 @@ function click(win, selector) {
 function text(win, selector) {
     return browser(win, sel => document.querySelector(sel)?.textContent.trim(), selector);
 }
+const compactSize = {width:680, height:560};
+function viewport(win) {
+    return browser(win, () => ({
+        window:window.vaultDesktop.role, title:document.title,
+        innerWidth, innerHeight, clientWidth:document.documentElement.clientWidth,
+        deviceScaleFactor:devicePixelRatio, visualScale:visualViewport?.scale,
+    }));
+}
+async function setViewport(win, compact, original, lang, wait) {
+    const expected = compact ? compactSize : {width:original.innerWidth, height:original.innerHeight};
+    const wc = win.webContents;
+    let measured;
+    try {
+        if (compact) {
+            // Control Blink's layout viewport directly. Native window bounds also include OS/DPI constraints.
+            wc.enableDeviceEmulation({screenPosition:"desktop", viewSize:compactSize, deviceScaleFactor:1, scale:1});
+        } else {
+            wc.disableDeviceEmulation();
+        }
+        await wait(lang+" "+original.window+" viewport", async () => {
+            measured = await viewport(win);
+            return measured.innerWidth === expected.width && measured.innerHeight === expected.height;
+        });
+    } catch (error) {
+        throw Error(lang+" "+original.window+" viewport: "+JSON.stringify({
+            expected, actual:measured, zoomFactor:wc.getZoomFactor(), nativeContentSize:win.getContentSize(),
+        }), {cause:error});
+    }
+}
 async function inspectLayout(win, scope, language) {
     const report = await browser(win, () => {
         const width = document.documentElement.clientWidth;
@@ -34,9 +63,12 @@ async function inspectLayout(win, scope, language) {
             if (r.left < -1 || r.right > width+1 || button.scrollWidth > button.clientWidth+1 ||
                 button.scrollHeight > button.clientHeight+1) issues.push(button.textContent.trim());
         }
-        return {width, scrollWidth:document.documentElement.scrollWidth, issues};
+        return {width, innerWidth, clientWidth:width, innerHeight, window:window.vaultDesktop.role,
+            deviceScaleFactor:devicePixelRatio, visualScale:visualViewport?.scale,
+            scrollWidth:document.documentElement.scrollWidth, issues};
     });
-    assert(report.width <= 680, language+" "+scope+" narrow-window measurement");
+    assert.equal(report.innerWidth,compactSize.width,language+" "+scope+" layout viewport "+JSON.stringify(report));
+    assert(report.width > 0 && report.width <= compactSize.width,language+" "+scope+" client width "+JSON.stringify(report));
     assert(report.scrollWidth <= report.width+1, language+" "+scope+" horizontal overflow "+JSON.stringify(report));
     assert.deepEqual(report.issues,[],language+" "+scope+" clipped controls "+JSON.stringify(report));
     return report.width;
@@ -45,6 +77,8 @@ async function checkLocales({main, custody, entry, output, wait, denied}) {
     const offered = await browser(main, () => Array.from(document.querySelector("#language").options,o=>o.value));
     assert.deepEqual(offered,["system",...languages]);
     const records = [];
+    const originals = await Promise.all([viewport(main),viewport(custody)]);
+    let compact = false;
     // Re-enter the wallet so its real address book includes the synthetic public entry saved in this process.
     await click(main,"#nav-verification");
     await wait("verification view",()=>text(main,"#view-request"));
@@ -53,11 +87,9 @@ async function checkLocales({main, custody, entry, output, wait, denied}) {
     for (const lang of languages) {
         const catalog = JSON.parse(fs.readFileSync(path.join(catalogDir,lang+".json"),"utf8"));
         const w=catalog.wallet, v=catalog.verify, c=catalog.custody, rtl=lang==="ar";
-        main.setContentSize(narrow.has(lang)?680:1050, narrow.has(lang)?560:770);
-        custody.setContentSize(narrow.has(lang)?680:1050, narrow.has(lang)?560:770);
-        // BrowserWindow resizes natively before its renderer receives the new viewport.
-        if (narrow.has(lang)) for (const win of [main,custody]) {
-            await wait(lang+" compact viewport",()=>browser(win,()=>innerWidth<=680));
+        if (narrow.has(lang) !== compact) {
+            compact = narrow.has(lang);
+            await Promise.all([main,custody].map((win,i) => setViewport(win,compact,originals[i],lang,wait)));
         }
         await setLocale(main,lang);
         for (const win of [main,custody]) {
@@ -116,7 +148,7 @@ async function checkLocales({main, custody, entry, output, wait, denied}) {
         await click(main,"#nav-wallet");
         await wait(lang+" wallet return",()=>text(main,".wallet-tabs"));
         if(narrow.has(lang)) {
-            const png=await main.webContents.capturePage();
+            const png=await main.webContents.capturePage({x:0,y:0,...compactSize});
             fs.writeFileSync(path.join(output,"wallet-"+lang+"-narrow.png"),png.toPNG());
         }
         records.push(row);

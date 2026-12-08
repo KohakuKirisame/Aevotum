@@ -78,6 +78,12 @@ jobs:
             .local/native/custody-webview/webview.json
             .local/native/component-tests.tap
             .local/native/rust-command-tests.log
+            .local/native/electron-isolation/save.json
+            .local/native/electron-isolation/reopen.json
+            .local/native/fixture/main.json
+            .local/native/fixture/unprivileged.json
+            .local/native/fixture/book-restart.json
+            .local/native/first-run/runtime-observation.json
             .local/native/first-run/driver-progress.txt
           include-hidden-files: true
           if-no-files-found: warn
