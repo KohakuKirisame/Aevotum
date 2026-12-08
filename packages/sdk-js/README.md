@@ -143,4 +143,4 @@ try {
 }
 ```
 
-The publisher computes the 48-byte payload with `await sdk.checkpointCommitment(descriptor)`. The verifier receives that payload from an independently authenticated receipt. An anchor error rejects the promise. Local history failures return a report with `outcome: "rejected"`. Both operations run in the existing worker. [Checkpoint and embedding guide](https://github.com/KohakuKirisame/Aevotum/blob/sdk-v0.1.0-preview.5/packages/README.md)
+The publisher computes the 48-byte payload with `await sdk.checkpointCommitment(descriptor)`. The verifier receives that payload from an independently authenticated receipt. An anchor error rejects the promise. Local history failures return a report with `outcome: "rejected"`. Both operations run in the existing worker. [Checkpoint and embedding guide](https://aevotum.dev/sdk/#external-checkpoints)

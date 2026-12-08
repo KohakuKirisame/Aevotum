@@ -106,8 +106,8 @@
     ]
   },
   "lockSha256": {
-    "cargo": "cc170a20eb81be008950d85a44de6ed13c3f8f31c03bbc062daf987f88a65ea8",
-    "npm": "88440375d4501cbb7f8a344ec5fadd37adf619c375413deddba19c8167100842"
+    "cargo": "8edef32c993ebad92cc6fda78f4edde07677c90c6c4cbfce1a2efd5e1b2bf69b",
+    "npm": "c0d6ae5c3243bbd35c969e1779cc17373cb4ea363c36edd41ac21e5fc5bad1fb"
   },
   "declarationSha256": {
     "dist/api.d.ts": "9ff3acbfaf811c0c07e021757b4a0897322e260556f22ae23083463a26545868",
