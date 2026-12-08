@@ -119,18 +119,22 @@ function run(argv) {
     function finishPanel(kind, name) {
         phase = "resolve native " + kind + " panel action";
         publicControl = name;
-        waitFor("enabled " + name + " on the settled " + kind + " panel", () => {
+        const press = waitFor("enabled " + name + " on the settled " + kind + " panel", () => {
             const current = panel(kind);
-            if (!app.frontmost() || !current) return false;
-            if (current.uiElements().some(child => child.role() === "AXSheet")) return false;
-            return !!panelButton(kind, name);
+            if (!app.frontmost() || !current) return null;
+            if (current.uiElements().some(child => child.role() === "AXSheet")) return null;
+            const button = panelButton(kind, name);
+            return button && button.actions.byName("AXPress");
         });
-        // A live default/cancel button is present and the location sheet has
-        // closed. Return/Escape targets AppKit's standard action directly;
-        // never keep an indexed AX object across a delay or repeat the key.
-        phase = "confirm native " + kind + " panel";
-        focused();
-        se.keyCode(name === "Cancel" ? 53 : 36);
+        // Keep the native button action that selects the file even when the
+        // filename editor owns Return. Re-resolve reads above, dispatch once,
+        // and never retain an indexed element across an animation or delay.
+        phase = "press " + name + " on native " + kind + " panel";
+        try { press.perform(); }
+        catch (error) {
+            if (!staleElement(error)) throw error;
+            console.log("Native " + kind + "/" + name + " may already have completed; checking dismissal");
+        }
         phase = "wait for native " + kind + " panel dismissal";
         waitFor("dismissed " + kind + " panel", () => !panel(kind));
     }
