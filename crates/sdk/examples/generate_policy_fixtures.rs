@@ -147,11 +147,10 @@ pub(crate) fn save(directory: &Path, name: &str, data: &[u8]) {
         .unwrap();
 }
 
-fn generate(directory: &Path) {
+fn generate(directory: &Path, chain_id: [u8; 32]) {
     fs::create_dir_all(directory).unwrap();
     let (payment, recovery, keys) = configuration(11, 0);
     let (next_payment, next_recovery, next_keys) = configuration(111, 1);
-    let chain_id = [42; 32];
     let bootstrap = create(&chain_id, 2, &payment, &recovery);
     let config = GenesisConfig {
         chain_id,
@@ -352,9 +351,15 @@ fn main() {
     let directory = std::env::args_os()
         .nth(1)
         .expect("output directory is required; existing files are never replaced");
+    let chain_id = std::env::args()
+        .nth(2)
+        .map(|s| {
+            decode_lower_hex::<32>(&s).expect("expected 32-byte lowercase hex application chain")
+        })
+        .unwrap_or([42; 32]);
     std::thread::Builder::new()
         .stack_size(8 * 1024 * 1024)
-        .spawn(move || generate(Path::new(&directory)))
+        .spawn(move || generate(Path::new(&directory), chain_id))
         .unwrap()
         .join()
         .unwrap();

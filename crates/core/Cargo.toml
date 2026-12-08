@@ -1,6 +1,6 @@
 [package]
 name = "aevotum-core"
-version = "0.1.0-preview.4"
+version = "0.1.0-preview.5"
 description = "Canonical encoding and domain-separated identifiers for the Aevotum recovery protocol"
 edition.workspace = true
 rust-version.workspace = true

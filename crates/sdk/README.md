@@ -6,7 +6,7 @@ The lightweight Rust facade for Aevotum's shared authorization components. The c
 
 [SDK usage guide](https://aevotum.dev/sdk/) · [中文接入指南](https://aevotum.dev/zh/sdk/) · [crates.io](https://crates.io/crates/aevotum-sdk)
 
-The M3 source checkout adds agreement construction, fee sponsorship and historical record verification. Use the checkout's Rust package 0.1.0-preview.4 for this feature. The registry installation below refers to the published N0 and external-checkpoint release. [Two-party agreement API](AGREEMENTS.md)
+The M3 source checkout adds agreement construction, fee sponsorship and historical record verification. The M3 release first shipped this feature in source package 0.1.0-preview.4. The registry installation below refers to the published N0 and external-checkpoint release. [Two-party agreement API](AGREEMENTS.md)
 
 ## Add it to an application
 
@@ -26,6 +26,10 @@ fn main() {
     println!("Aevotum SDK {SDK_VERSION}; stage: {IMPLEMENTATION_STAGE}");
 }
 ```
+
+## N1 state and receipt proofs
+
+The source SDK 0.1.0-preview.5 exposes `aevotum_sdk::client::n1` with the opt-in `client` feature. Independently authenticate a CometBFT header using the pinned research genesis or a trusted checkpoint. For application state at height H, give `n1::verify` the header height H+1, the authenticated AppHash, H, the exact typed query and the bounded proof bytes. It returns the authenticated leaf bytes or a proved absence. `n1::account::Account::decode` reads balance, reserved fees, authorization epoch and sequence numbers. Before/after account queries authenticate an operation receipt before opening its intermediate state root. [Four-validator network and client commands](../../network/n1/README.md)
 
 ## External checkpoint anchors
 

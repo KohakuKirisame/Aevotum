@@ -1,0 +1,19 @@
+[package]
+name = "aevotum-n1"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+aevotum-sdk = { workspace = true, features = ["client", "verify"] }
+aevotum-policy.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+hex = "0.4"
+tempfile = "3"
+
+[lints]
+workspace = true

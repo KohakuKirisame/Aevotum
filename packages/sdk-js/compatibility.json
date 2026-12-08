@@ -2,11 +2,11 @@
   "profile": "aevotum-sdk-js-compatibility-v1",
   "package": {
     "name": "@aevotum/sdk",
-    "version": "0.1.0-preview.4"
+    "version": "0.1.0-preview.5"
   },
   "rustSdk": {
     "crate": "aevotum-sdk",
-    "version": "0.1.0-preview.4",
+    "version": "0.1.0-preview.5",
     "features": [
       "client",
       "verify"

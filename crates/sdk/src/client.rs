@@ -1,5 +1,7 @@
 //! External checkpoint anchoring. The embedding application authenticates its
 //! log or chain receipts and supplies the expected artifact or wallet subject.
+pub mod n1;
+
 use crate::core::{Digest, MAX_LOG_EVENTS};
 use sha3::{Digest as Hash, Sha3_384};
 use std::fmt;

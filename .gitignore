@@ -27,6 +27,13 @@ __pycache__/
 *.agrot
 *.agproof
 *.agvote
+*.n1snapshot
+*.n1tx
+*.avproof
+priv_validator_key.json
+node_key.json
+priv_validator_state.json
+signer-watermark.json
 /fuzz/target/
 /fuzz/artifacts/
 /kotowari/states/

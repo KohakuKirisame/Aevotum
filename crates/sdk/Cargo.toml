@@ -1,6 +1,6 @@
 [package]
 name = "aevotum-sdk"
-version = "0.1.0-preview.4"
+version = "0.1.0-preview.5"
 description = "Embeddable post-quantum recovery and verifiable evidence with external checkpoint anchors"
 edition.workspace = true
 rust-version.workspace = true
@@ -20,10 +20,11 @@ default = ["verify"]
 verify = ["dep:sha3", "dep:aevotum-policy", "dep:aevotum-evidence", "dep:aevotum-crypto"]
 signing = ["dep:aevotum-crypto"]
 agreements = ["verify", "aevotum-evidence/agreements", "aevotum-policy/agreements", "aevotum-core/agreements"]
-client = ["dep:sha3"]
+client = ["dep:sha3", "dep:minicbor"]
 cnsa2 = ["dep:aevotum-crypto", "aevotum-crypto/cnsa2"]
 
 [dependencies]
+minicbor = { version = "=2.3.1", default-features = false, optional = true }
 sha3 = { version = "=0.12.0", default-features = false, optional = true }
 aevotum-core.workspace = true
 aevotum-crypto = { workspace = true, optional = true }

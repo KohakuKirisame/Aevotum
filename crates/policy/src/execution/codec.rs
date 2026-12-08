@@ -49,39 +49,58 @@ pub fn encode_state_projection(state: &LedgerState) -> Result<Vec<u8>, Execution
         .u64(state.fee_pool())?
         .array(state.accounts().count() as u64)?;
     for (subject, account) in state.accounts() {
-        let a = &account.authority;
-        let payment = policy_digest(&a.payment_policy).map_err(Error::from)?;
-        e.array(11)?
-            .bytes(subject.as_bytes())?
-            .u64(a.auth_epoch)?
-            .u64(a.spend_nonce)?
-            .u64(a.recovery_seq)?
-            .u8(match a.status {
-                AuthorityStatus::Active => 1,
-                AuthorityStatus::RecoveryPending => 2,
-            })?
-            .bytes(payment.as_bytes())?
-            .bytes(a.recovery_commitment.as_bytes())?
-            .u64(account.balance)?
-            .u64(account.reserved_fee)?
-            .bytes(account.last_authority_event_id.as_bytes())?;
-        if let Some(p) = &account.pending {
-            let payment = policy_digest(&p.next_payment_policy).map_err(Error::from)?;
-            e.array(9)?
-                .bytes(p.begin_intent_id.as_bytes())?
-                .u64(p.old_auth_epoch)?
-                .u64(p.consumed_recovery_seq)?
-                .bytes(p.target_digest.as_bytes())?
-                .bytes(payment.as_bytes())?
-                .bytes(p.next_recovery_commitment.as_bytes())?
-                .u64(p.start_height)?
-                .u64(p.ready_height)?
-                .u64(p.completion_fee)?;
-        } else {
-            e.null()?;
-        }
+        account_fields(&mut e, subject, account)?;
     }
     Ok(e.into_writer())
+}
+
+/// Canonical N0 account fields used by the state projection and N1 proof leaves.
+pub fn encode_account_projection(
+    subject: SubjectId,
+    account: &crate::Account,
+) -> Result<Vec<u8>, ExecutionError> {
+    let mut e = Encoder::new(Vec::new());
+    account_fields(&mut e, subject, account)?;
+    Ok(e.into_writer())
+}
+fn account_fields(
+    e: &mut Encoder<Vec<u8>>,
+    subject: SubjectId,
+    account: &crate::Account,
+) -> Result<(), ExecutionError> {
+    let a = &account.authority;
+    let payment = policy_digest(&a.payment_policy).map_err(Error::from)?;
+    e.array(11)?
+        .bytes(subject.as_bytes())?
+        .u64(a.auth_epoch)?
+        .u64(a.spend_nonce)?
+        .u64(a.recovery_seq)?
+        .u8(match a.status {
+            AuthorityStatus::Active => 1,
+            AuthorityStatus::RecoveryPending => 2,
+        })?
+        .bytes(payment.as_bytes())?
+        .bytes(a.recovery_commitment.as_bytes())?
+        .u64(account.balance)?
+        .u64(account.reserved_fee)?
+        .bytes(account.last_authority_event_id.as_bytes())?;
+    if let Some(p) = &account.pending {
+        let payment = policy_digest(&p.next_payment_policy).map_err(Error::from)?;
+        e.array(9)?
+            .bytes(p.begin_intent_id.as_bytes())?
+            .u64(p.old_auth_epoch)?
+            .u64(p.consumed_recovery_seq)?
+            .bytes(p.target_digest.as_bytes())?
+            .bytes(payment.as_bytes())?
+            .bytes(p.next_recovery_commitment.as_bytes())?
+            .u64(p.start_height)?
+            .u64(p.ready_height)?
+            .u64(p.completion_fee)?;
+    } else {
+        e.null()?;
+    }
+
+    Ok(())
 }
 pub fn state_digest(state: &LedgerState) -> Result<Digest, ExecutionError> {
     hash_bytes(b"AEVOTUM/LOCAL_STATE/v1", &encode_state_projection(state)?)

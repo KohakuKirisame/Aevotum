@@ -8,15 +8,6 @@ use aevotum_sdk::core::*;
 use std::path::Path;
 use synthetic::{Keys, configuration, ordinary, pops, save};
 
-fn load(name: &str) -> Vec<u8> {
-    std::fs::read(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../policy/tests/fixtures")
-            .join(name),
-    )
-    .unwrap()
-}
-
 fn write_operation(directory: &Path, name: &str, intent: &Intent, witnesses: &WitnessSet) {
     save(
         directory,
@@ -81,7 +72,8 @@ fn complete(begin: &Intent, start_height: u64) -> Intent {
     }
 }
 
-fn generate(directory: &Path) {
+fn generate(directory: &Path, inputs: &Path) {
+    let load = |name: &str| std::fs::read(inputs.join(name)).unwrap();
     std::fs::create_dir_all(directory).unwrap();
     let initial = decode_intent(&load("create.cbor")).unwrap();
     let bootstrap = decode_intent(&load("bootstrap.cbor")).unwrap();
@@ -499,9 +491,13 @@ fn main() {
     let directory = std::env::args_os()
         .nth(1)
         .expect("an empty output directory is required");
+    let inputs = std::env::args_os()
+        .nth(2)
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../policy/tests/fixtures"));
     std::thread::Builder::new()
         .stack_size(8 * 1024 * 1024)
-        .spawn(move || generate(Path::new(&directory)))
+        .spawn(move || generate(Path::new(&directory), &inputs))
         .unwrap()
         .join()
         .unwrap();

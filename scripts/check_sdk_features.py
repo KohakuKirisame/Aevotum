@@ -26,7 +26,7 @@ EXPORTS = {
     "verify_intent_signature": "verify",
     "CryptoError": "verify",
 }
-FORBIDDEN_PRODUCTS = {"aevotum-node", "aevotum-vault", "aevotum-scanner", "aevotum-cli",
+FORBIDDEN_PRODUCTS = {"aevotum-n1", "aevotum-node", "aevotum-vault", "aevotum-scanner", "aevotum-cli",
                       "aevotum-vault-desktop", "tauri", "tauri-runtime", "wry", "rfd"}
 CORE_DEPENDENCIES = {
     "minicbor", "sha3", "digest", "crypto-common", "hybrid-array", "typenum",

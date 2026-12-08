@@ -1,6 +1,6 @@
 # Two-party agreements
 
-Two parties can approve an exact document and its ordered attachments, register an amendment, and verify an earlier round after a key change. Use the Rust checkout with the `agreements` feature, or the signing and recovery window in Vault Desktop 0.4.0. The source SDK for this milestone is `0.1.0-preview.4`. The published preview.3 language kits cover their existing N0 interfaces.
+Two parties can approve an exact document and its ordered attachments, register an amendment, and verify an earlier round after a key change. Use the Rust checkout with the `agreements` feature, or the signing and recovery window in Vault Desktop 0.4.0. The M3 source release introduced this feature in `0.1.0-preview.4`. The published preview.3 language kits cover their existing N0 interfaces.
 
 ## Run the public example
 

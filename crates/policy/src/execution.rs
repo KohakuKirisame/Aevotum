@@ -3,7 +3,7 @@
 use crate::{Error, LedgerState, Registry, VerifiedGenesis, advance_height, apply_encoded};
 use aevotum_core::*;
 mod codec;
-pub use codec::{encode_state_projection, state_digest};
+pub use codec::{encode_account_projection, encode_state_projection, state_digest};
 
 pub const MAX_RECEIPT_OVERHEAD: usize = 1_024;
 pub const MAX_RECEIPT_BYTES: usize = MAX_OPERATION_BYTES + 1 + MAX_RECEIPT_OVERHEAD;
