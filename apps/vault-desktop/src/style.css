@@ -1114,3 +1114,17 @@ textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; 
 .book-actions { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 7px; }
 .book-error { color: var(--bad); font-size: 13px; margin-block: 5px; }
 .book .field-hint { margin: 4px 0 6px; }
+
+/* Protocol identifiers keep their byte order in right-to-left layouts. */
+code, .member-id, [data-report-json], [data-canonical-review] {direction:ltr;unicode-bidi:isolate;}
+:where(button,legend,.event-description,.rail-preferences label,.network-top,.review-fields dt) {overflow-wrap:anywhere;}
+.vault-navigation button {white-space:normal;text-align:start;}
+.rail-preferences .preference {min-width:0;flex-wrap:wrap;}
+.rail-preferences .preference select {max-width:100%;}
+[dir="rtl"] .vault-navigation .glyph {margin-inline:0;}
+.custody pre {unicode-bidi:plaintext;}
+
+.custody > header {display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap;}
+.custody-preferences {display:flex;gap:.7rem;align-items:center;flex-wrap:wrap;}
+.custody-preferences .preference {min-width:0;}
+@media (max-width:680px) {.custody-preferences {width:100%;}}

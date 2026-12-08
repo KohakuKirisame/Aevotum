@@ -1,5 +1,5 @@
 //! Native WebView acceptance driver. Only this executable supplies scripted file choices.
-#[cfg(any(target_os = "macos", target_os = "windows"))]
+#[cfg(target_os = "macos")]
 fn main() {
     use aevotum_vault_desktop::native::{self, Dialog};
     use serde_json::Value;
@@ -60,6 +60,29 @@ fn main() {
     );
     builder
         .setup(move |app| {
+            // Both real roles share this run's own WKWebsiteDataStore. The extra
+            // observer reports only the public locale, layout and theme.
+            let store_id = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_nanos().to_be_bytes();
+            if !restart {
+                let mut peer=app.config().app.windows.iter().find(|w|w.label=="custody").unwrap().clone();
+                peer.profile_identifier=Some(store_id);peer.focus=false;peer.width=380.;peer.height=280.;
+                native::window(app,&peer)?
+                    .on_page_load(|w,event| {
+                        if event.event()==PageLoadEvent::Finished {
+                            w.eval(r#"(() => {
+                                const publish=()=>{document.title='G14.pref|'+[document.documentElement.lang,document.documentElement.dir,document.documentElement.dataset.theme].join('|');};
+                                new MutationObserver(publish).observe(document.documentElement,{attributes:true,attributeFilter:['lang','dir','data-theme']});
+                                publish();
+                            })()"#).unwrap();
+                        }
+                    })
+                    .on_document_title_changed(|w,title|{
+                        if let Some(value)=title.strip_prefix("G14.pref|")
+                            && let Some(main)=w.get_webview_window("main") {
+                            main.eval(format!("window.nativePeerPrefs={}",serde_json::to_string(value).unwrap())).unwrap();
+                        }
+                    }).build()?;
+            }
             let passed = Arc::new(Mutex::new(Vec::new()));
             for (label, script) in [("main", script), ("unprivileged", restricted)] {
                 if restart && label != "main" {
@@ -67,7 +90,7 @@ fn main() {
                 }
                 let mut config = app.config().app.windows[0].clone();
                 config.label = label.into();
-                config.incognito = true;
+                if label=="main" {config.profile_identifier=Some(store_id);} else {config.incognito=true;}
                 // Hidden WKWebViews throttle timers. Keep the main UI and the small ACL probe visible.
                 if label != "main" {
                     config.width = 220.0;
@@ -79,6 +102,7 @@ fn main() {
                 native::window(app, &config)?
                     .on_page_load(move |window, event| {
                         if event.event() == PageLoadEvent::Finished {
+                            if window.label()=="main" && !restart {window.eval("window.expectNativePreferencePeer=true").unwrap();}
                             window.eval(&script).expect("run WebView probe");
                         }
                     })
@@ -90,7 +114,7 @@ fn main() {
                                 name.split('-').collect::<Vec<_>>().as_slice(),
                                 [
                                     "evidence" | "history" | "request" | "wallet" | "transfer",
-                                    "en" | "zh" | "hant",
+                                    "en" | "zh" | "hant" | "ar" | "de",
                                     "light" | "dark"
                                 ]
                             )
@@ -147,7 +171,6 @@ fn main() {
         .expect("native smoke runtime");
 }
 
-#[cfg(any(target_os = "macos", target_os = "windows"))]
 fn prepare_fixtures(dir: &std::path::Path) {
     use aevotum_sdk::{core, evidence::VerificationContext};
     use aevotum_vault_desktop::workspace::Checkpoint;
@@ -195,8 +218,15 @@ fn prepare_fixtures(dir: &std::path::Path) {
     fs::write(dir.join("recovery.avreq"), request).unwrap();
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+#[cfg(not(target_os = "macos"))]
 fn main() {
-    eprintln!("Native smoke requires a supported WebView.");
+    let mut args = std::env::args_os().skip(1);
+    if let (Some(mode), Some(dir), None) = (args.next(), args.next(), args.next())
+        && mode == "--prepare"
+    {
+        prepare_fixtures(std::path::Path::new(&dir));
+        return;
+    }
+    eprintln!("Use --prepare DIR to generate synthetic UI fixture files.");
     std::process::exit(2);
 }

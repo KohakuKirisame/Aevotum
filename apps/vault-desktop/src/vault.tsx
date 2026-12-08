@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { usePreferences, type Theme, type LanguageChoice } from "./preferences";
+import { invoke } from "./bridge";
+import { usePreferences } from "./preferences";
+import { PreferenceControls } from "./preference-controls";
 import { Verification } from "./verification";
 import { Wallet } from "./wallet";
 import { walletTranslator } from "./wallet-messages";
@@ -9,7 +10,8 @@ import mark from "./mark.png";
 import lightMark from "./mark-on-dark.png";
 
 export function Vault() {
-    const { t, lang, theme, choice, changeTheme, changeLanguage } = usePreferences();
+    const settings=usePreferences();
+    const {t,lang,theme}=settings;
     const w = walletTranslator(lang);
     const [page, setPage] = useState<"wallet" | "verification">("wallet");
     const [openFailed, setOpenFailed] = useState(false);
@@ -45,21 +47,7 @@ export function Vault() {
                         <Glyph name="custody" />{w("custody")}
                     </button>
                 </nav>
-                <div className="rail-preferences">
-                    <label className="preference"><span>{t("theme")}</span>
-                        <select id="theme" value={theme} onChange={e => changeTheme(e.target.value as Theme)}>
-                            {(["system", "light", "dark"] as const).map(v => <option key={v} value={v}>{t(v)}</option>)}
-                        </select>
-                    </label>
-                    <label className="preference"><span>{t("locale")}</span>
-                        <select id="language" value={choice} onChange={e => changeLanguage(e.target.value as LanguageChoice)}>
-                            <option value="system">{t("system")}</option>
-                            <option lang="en" value="en">English</option>
-                            <option lang="zh-Hans" value="zh-Hans">简体中文</option>
-                            <option lang="zh-Hant" value="zh-Hant">繁體中文</option>
-                        </select>
-                    </label>
-                </div>
+                <PreferenceControls settings={settings} className="rail-preferences" />
             </header>
             <main id="workspace" aria-labelledby="workspace-title" tabIndex={-1} data-enter>
                 {openFailed && <p className="reason" role="alert">{w("windowFailed")}</p>}

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./bridge";
 import { errors, type Label, type Language, type Translate } from "./messages";
 import { ResultPanel } from "./report";
 import type { View, Kind, Selection, Checkpoint, Review } from "./review-types";
@@ -115,7 +115,6 @@ export function Verification({ active, lang, t }: { active: boolean; lang: Langu
             <div className="intro">
                 <div>
                     <h1 id="workspace-title">{t("title")}</h1>
-                    <p>{t("intro")}</p>
                 </div>
                 <div className="read-mode">
                     <i />

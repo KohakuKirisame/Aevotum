@@ -18,8 +18,9 @@ import zipfile
 
 from dev import ROOT, rust_environment
 from desktop_installed import exercise
-from desktop_package import create_installer, install, outbound_block
+from desktop_package import create_macos_installer, install, outbound_block
 from check_frontend_licenses import check as check_frontend_licenses
+from check_desktop_locales import check as check_desktop_locales
 from desktop_matrix import capture
 from desktop_notices import rust_notices
 from recovery_demo import NORMAL, TRUSTED, manifest
@@ -30,6 +31,7 @@ PACKAGE = "aevotum-vault-desktop"
 
 
 def check_config():
+    check_desktop_locales()
     config = json.loads((APP / "src-tauri/tauri.conf.json").read_bytes())
     app = config["app"]
     security = app["security"]
@@ -48,9 +50,9 @@ def check_config():
             or custody.get("remote") or custody.get("webviews") or [w["label"] for w in app["windows"]] != ["main","custody"]
             or any(w.get("create",True) for w in app["windows"]) or app["windows"][1]["url"]!="index.html"):
         raise ValueError("Unexpected signing-window privileges")
-    windows = config["bundle"]["windows"]
-    if windows["nsis"]["installMode"] != "currentUser" or windows["webviewInstallMode"] != {"type":"skip"}:
-        raise ValueError("Expected a current-user installer with a preinstalled WebView2 runtime")
+    windows_shell=json.loads((APP/"windows-shell/package.json").read_bytes())
+    if windows_shell["version"] != config["version"] or windows_shell["main"]!="main.cjs":
+        raise ValueError("Windows shell version or entry point differs")
     directives = dict((parts[0], set(parts[1:])) for chunk in security["csp"].split(";") if (parts := chunk.split()))
     expected_csp = {k: {"'none'"} for k in ("default-src", "object-src", "base-uri", "frame-src", "frame-ancestors", "form-action")}
     expected_csp.update({k: {"'self'"} for k in ("script-src", "style-src", "img-src", "font-src")})
@@ -209,11 +211,13 @@ def main():
     run(["cargo", "test", "--release", "--locked", "-p", PACKAGE], log="rust-command-tests.log")
     run(["cargo", "build", "--release", "--locked", "-p", "aevotum-cli"])
     run(["cargo","build","--release","--locked","-p","aevotum-sdk","--no-default-features","--features","verify","--example","inspect_history"])
-    bundle_args = ["--no-bundle"] if win else ["--bundles", "app"]
-    run([npm, "run", "tauri", "--", "build", *bundle_args, "--", "--locked"], cwd=APP)
+    if win:
+        from desktop_windows import check
+        return check(out,env,npm,run,output,rust,target,timings,frontend_licenses,args,prepare)
+    run([npm,"run","tauri","--","build","--bundles","app","--","--locked"],cwd=APP)
     run(["cargo", "build", "--release", "--locked", "-p", PACKAGE, "--example", "native_smoke"])
     release = Path(json.loads(output("cargo", "metadata", "--locked", "--format-version", "1", "--no-deps"))["target_directory"]) / "release"
-    suffix = ".exe" if win else ""
+    suffix = ""
     cli = release / ("aevotum" + suffix)
     fixture = out / "fixture"
     fixture.mkdir()
@@ -225,25 +229,11 @@ def main():
     smoke = [driver, fixture]
     if args.capture_views:
         smoke.append("--capture")
-    if win:
-        # This proxy is confined to the test WebView. Tauri IPC and embedded assets
-        # are served by WebView2's local protocol handler.
-        env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--disable-background-networking --proxy-server=http://127.0.0.1:9 --proxy-bypass-list=<-loopback>"
-        offline = "WebView2 closed local proxy and production CSP"
-        if env.get("GITHUB_ACTIONS") == "true":
-            env["AEVOTUM_SMOKE_BIN"] = str(driver)
-            env["AEVOTUM_SMOKE_FIXTURE"] = str(fixture)
-            env["AEVOTUM_CAPTURE_VIEWS"] = "1" if args.capture_views else "0"
-            smoke = ["powershell","-NoProfile","-NonInteractive","-Command",
-                     "$ErrorActionPreference='Stop'; $id='Aevotum-G14-'+$PID; "
-                     "$null=New-NetFirewallRule -Name $id -DisplayName $id -Direction Outbound -Program $env:AEVOTUM_SMOKE_BIN -Action Block; "
-                     "try { $arguments=@($env:AEVOTUM_SMOKE_FIXTURE); if ($env:AEVOTUM_CAPTURE_VIEWS -eq '1') { $arguments+='--capture' }; "
-                     "& $env:AEVOTUM_SMOKE_BIN @arguments; $code=$LASTEXITCODE } "
-                     "finally { Remove-NetFirewallRule -Name $id }; exit $code"]
-            offline += "; per-process outbound firewall rule on the CI runner"
-    else:
-        smoke = ["/usr/bin/sandbox-exec","-p",'(version 1)(allow default)(deny network-outbound (remote ip "*:*"))',*smoke]
-        offline = "macOS per-process outbound IP sandbox and production CSP"
+    profile_home = fixture / "webview-home"
+    profile_home.mkdir()
+    smoke = ["/usr/bin/sandbox-exec","-p",'(version 1)(allow default)(deny network-outbound (remote ip "*:*"))',
+             "/usr/bin/env", f"CFFIXED_USER_HOME={profile_home}", *smoke]
+    offline = "macOS per-process outbound IP sandbox and production CSP"
     env.pop("AEVOTUM_SMOKE_PHASE", None)
     run(smoke, timeout=240)
     book_file = fixture / "wallet-profile/watch-addresses.json"
@@ -272,43 +262,24 @@ def main():
     results = {label: json.loads((fixture / (label + ".json")).read_bytes()) for label in ("main","unprivileged")}
     if not all(r["passed"] and r["cases"] for r in results.values()):
         raise ValueError("Incomplete native window checks")
-    app = release / (PACKAGE + suffix) if win else release / "bundle/macos/Aevotum Vault.app"
-    if win:
-        executable = app
-        with executable.open("rb") as stream:
-            if stream.read(2) != b"MZ":
-                raise ValueError("Missing PE header")
-            stream.seek(0x3c)
-            offset, = struct.unpack("<I", stream.read(4))
-            stream.seek(offset)
-            if stream.read(6) != b"PE\0\0\x64\x86":
-                raise ValueError("Expected AMD64 PE machine")
-    else:
-        info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
-        executable = app / "Contents/MacOS" / info["CFBundleExecutable"]
-        with executable.open("rb") as stream:
-            if struct.unpack("<II", stream.read(8)) != (0xfeedfacf, 0x0100000c):
-                raise ValueError("Expected ARM64 Mach-O header")
+    app = release / "bundle/macos/Aevotum Vault.app"
+    info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    executable = app / "Contents/MacOS" / info["CFBundleExecutable"]
+    with executable.open("rb") as stream:
+        if struct.unpack("<II", stream.read(8)) != (0xfeedfacf, 0x0100000c):
+            raise ValueError("Expected ARM64 Mach-O header")
     rust_notice = out / "THIRD-PARTY-RUST.txt"
     rust_notice.write_bytes(rust_notices(output, target, PACKAGE))
     archive = out / ("Vault-Desktop-" + target + ".zip")
-    if win:
-        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zipped:
-            zipped.write(app, "Aevotum Vault.exe")
-            zipped.write(APP / "dist/frontend-licenses.txt", "frontend-licenses.txt")
-            for p in [ROOT / "LICENSE", ROOT / "NOTICE", APP / "src/dm-sans-OFL.txt", *sorted((ROOT / "third-party").rglob("*"))]:
-                if p.is_file():
-                    zipped.write(p, p.relative_to(ROOT).as_posix())
-    else:
-        shutil.copyfile(rust_notice, app / "Contents/Resources/licenses/THIRD-PARTY-RUST.txt")
-        # Seal the complete .app, including its Info.plist and bundled resources.
-        # The linker's ad-hoc executable signature alone does not seal a bundle.
-        run(["codesign", "--force", "--sign", "-", "--timestamp=none", app])
-        run(["codesign", "--verify", "--deep", "--strict", app])
-        run(["ditto", "-c", "-k", "--keepParent", app, archive])
+    shutil.copyfile(rust_notice, app / "Contents/Resources/licenses/THIRD-PARTY-RUST.txt")
+    # Seal the complete .app, including its Info.plist and bundled resources.
+    # The linker's ad-hoc executable signature alone does not seal a bundle.
+    run(["codesign", "--force", "--sign", "-", "--timestamp=none", app])
+    run(["codesign", "--verify", "--deep", "--strict", app])
+    run(["ditto", "-c", "-k", "--keepParent", app, archive])
     with zipfile.ZipFile(archive, "a", zipfile.ZIP_DEFLATED) as zipped:
         zipped.write(rust_notice, "THIRD-PARTY-RUST.txt")
-    installer = create_installer(out, app, rust_notice, run, npm, release)
+    installer = create_macos_installer(out,app,run)
     version = json.loads((APP / "src-tauri/tauri.conf.json").read_bytes())["version"]
     components = re.findall(r"^ok \d+ - (.+)$", (out/"component-tests.tap").read_text(encoding="utf-8"), re.MULTILINE)
     tests = re.findall(r"^test (\S+) \.\.\. ok$", (out/"rust-command-tests.log").read_text(encoding="utf-8"), re.MULTILINE)
@@ -331,7 +302,7 @@ def main():
             gate["installed_ui"] = receipt
     record = {"target": target, "system": platform.platform(), "source_commit": output("git","rev-parse","HEAD"),
               "versions": {"rust": rust, "node": output("node","--version"), "npm": output(npm,"--version")},
-              "webview": "WebView2" if win else "WKWebView",
+              "webview": "WKWebView",
               "webview_version": (fixture / "webview-version.txt").read_text().strip(),
               "source_dirty": bool(output("git", "status", "--porcelain")), "cases":results, "source_sha256":hashes,
               "native_and_cli_exports_byte_equal": ["matched","mismatched"], "archive":archive.name,

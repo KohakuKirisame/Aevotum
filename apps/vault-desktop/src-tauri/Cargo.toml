@@ -7,6 +7,14 @@ authors.workspace = true
 license.workspace = true
 publish.workspace = true
 description = "Offline Aevotum verification, signing and recovery"
+default-run = "aevotum-vault-desktop"
+
+[features]
+windows-service-probe = []
+
+[[example]]
+name = "windows_service_probe"
+required-features = ["windows-service-probe"]
 
 [dependencies]
 aevotum-sdk = { workspace = true, features = ["verify", "agreements", "client"] }
@@ -14,20 +22,29 @@ aevotum-vault = { workspace = true, features = ["agreements", "n1-wallet"] }
 zeroize = { version = "=1.9.2", default-features = false, features = ["alloc"] }
 tempfile = "=3.27.0"
 serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = { version = "=1.0.154" }
+serde_json = { version = "=1.0.154", features = ["raw_value"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+tauri = { version = "=2.13.0", default-features = false, features = ["wry", "custom-protocol"] }
+dispatch2 = { version = "=0.3.1", default-features = false, features = ["std", "objc2"] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
+    "std", "NSAccessibilityProtocols", "NSAlert", "NSApplication", "NSButton", "NSControl",
+    "NSResponder", "NSScrollView", "NSSecureTextField", "NSText", "NSTextField", "NSTextView",
+    "NSView", "NSWindow",
+] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSGeometry", "NSString", "objc2-core-foundation"] }
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "=1.1.6", features = ["fs"] }
 
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
-tauri = { version = "=2.13.0", default-features = false, features = ["wry", "custom-protocol"] }
 rfd = { version = "=0.18.0", default-features = false }
 
-[target.'cfg(any(target_os = "macos", target_os = "windows"))'.build-dependencies]
+[target.'cfg(target_os = "macos")'.build-dependencies]
 tauri-build = { version = "=2.8.0", features = [] }
 
 [lints]
 workspace = true
 
-[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dev-dependencies]
+[target.'cfg(target_os = "macos")'.dev-dependencies]
 tauri = { version = "=2.13.0", default-features = false, features = ["test"] }

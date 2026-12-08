@@ -58,7 +58,7 @@ def exercise(application, fixture, out, cli):
         step("type", "Account address|" + addresses[role])
         select("Verify account proof", wallet / (role + ".avproof"))
         step("expect", addresses[role])
-        step("expect", "Account authority")
+        step("expect", "Spending authority")
     step("click", "Transfer")
     step("expect", "Prepare a transfer")
     for name, role in (("From account", "sender"), ("To account", "recipient")):
@@ -136,15 +136,20 @@ def exercise(application, fixture, out, cli):
         ]
         offline = "macOS per-process outbound IP sandbox"
     else:
-        env["WEBVIEW2_USER_DATA_FOLDER"] = str(profile / "WebView2")
-        env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = (
-            "--force-renderer-accessibility --disable-background-networking --proxy-server=http://127.0.0.1:9 --proxy-bypass-list=<-loopback>"
-        )
+        # An empty OS profile, a non-existent WebView2 runtime path and a monitored
+        # process tree distinguish bundled Chromium from the runner's installed browser.
+        env["LOCALAPPDATA"] = str(profile)
+        env["WEBVIEW2_BROWSER_EXECUTABLE_FOLDER"] = str(out / "unavailable-webview2")
+        env["WEBVIEW2_USER_DATA_FOLDER"] = str(out / "unused-edge-profile")
         executable = [str(application)]
-        offline = "WebView2 closed local proxy"
+        offline = "bundled Chromium and the installed application's outbound firewall rule"
     started = time.monotonic()
     child = subprocess.Popen(executable, cwd=work, env=env)
     try:
+        runtime = None
+        if not mac:
+            runtime = json.loads(subprocess.check_output(["powershell","-NoProfile","-NonInteractive",
+                "-File",str(DRIVERS / "windows-runtime.ps1"),str(child.pid),str(application)],env=env,timeout=60))
         if mac:
             driver = ["osascript", "-l", "JavaScript", DRIVERS / "macos.js"]
         else:
@@ -211,12 +216,14 @@ def exercise(application, fixture, out, cli):
     if set(out.rglob(REPORT_NAME)) != set(outputs.values()):
         raise ValueError("Unexpected report destination")
     profile_entries = sorted(p.name for p in profile.iterdir())
-    if not mac and not (profile / "WebView2").is_dir():
-        raise ValueError("WebView2 did not initialize the fresh profile")
+    if not mac and (not (profile/"org.aevotum.vault.desktop"/"chromium-profile").is_dir()
+                    or (out/"unused-edge-profile").exists() or (out/"unavailable-webview2").exists()):
+        raise ValueError("The installed Chromium profile or runtime isolation did not match")
     verified = out / "n1" / "verification"
     subprocess.run([sys.executable, ROOT / "scripts/desktop_wallet_fixtures.py", verified,
                     "--verify-export", signed_payment], check=True, timeout=600)
     return {
+        "runtime_observation": runtime,
         "wallet": {"watched": addresses, "signed_payment_sha256": checksum(signed_payment),
                    "native_payment_check": json.loads((verified / "application-result.json").read_bytes()),
                    "system_key_dialog": True},

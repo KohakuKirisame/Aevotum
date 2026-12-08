@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./bridge";
 import type { Language } from "./messages";
 import { AddressBook, sameNetwork, type BookEntry, type NetworkIdentity } from "./address-book";
 import { Fields } from "./review-fields";
@@ -148,7 +148,7 @@ export function Wallet({ active, lang, openCustody }: {
         : new Intl.NumberFormat(lang).format(BigInt(overview.balance));
     const task = (next: typeof tab) => { setTab(next); setError(""); };
     return <>
-        <div className="intro"><div><h1 id="workspace-title">{t("title")}</h1><p>{t("intro")}</p></div></div>
+        <div className="intro"><div><h1 id="workspace-title">{t("title")}</h1></div></div>
         <section className="network-sheet" aria-labelledby="network-label">
             <div className="network-top"><h2 id="network-label"><Glyph name={balance === null ? "network" : "wallet"} />
                 {t(balance === null ? "network" : "balance")}</h2><span>{t("devnet")}</span></div>

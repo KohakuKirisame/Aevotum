@@ -181,6 +181,9 @@ version = "0.5.0"
 dependencies = [
  "aevotum-sdk",
  "aevotum-vault",
+ "dispatch2",
+ "objc2-app-kit",
+ "objc2-foundation",
  "rfd",
  "rustix",
  "serde",

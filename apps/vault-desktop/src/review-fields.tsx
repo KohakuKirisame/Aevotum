@@ -8,7 +8,7 @@ export function Fields({ rows }: { rows: [string, ReactNode][] }) {
                 .map(([label, value]) => (
                     <div key={label}>
                         <dt>{label}</dt>
-                        <dd>{value}</dd>
+                        <dd><bdi dir={typeof value === "string" && /^(?:[0-9a-f]{16,}|[0-9]+(?::[0-9a-z]+)+|aevotum-n1-)/.test(value) ? "ltr" : "auto"}>{value}</bdi></dd>
                     </div>
                 ))}
         </dl>

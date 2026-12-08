@@ -15,7 +15,7 @@ jobs:
           - os: windows-2022
             target: x86_64-pc-windows-msvc
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       CARGO_INCREMENTAL: "0"
       PYTHONUTF8: "1"
@@ -35,6 +35,20 @@ jobs:
         with:
           path: ~/.cargo/registry
           key: vault-registry-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - name: Locate NSIS for the offline Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $bin = Join-Path ${env:ProgramFiles(x86)} 'NSIS/makensis.exe'
+          if (!(Test-Path $bin)) { choco install nsis --version=3.11 --yes --no-progress }
+          if (!(Test-Path $bin)) { throw "NSIS is required to build the installer" }
+          & $bin /VERSION
+      - name: Cache the pinned Chromium archive
+        if: runner.os == 'Windows'
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: .tools/electron/45.6.1
+          key: vault-electron-45.6.1-win32-x64-e7677a96d51a3c6f
       - name: Run real WebView and public fixture checks
         run: python scripts/check_desktop.py --installed --output .local/native
       - name: Archive the tested application and native results
@@ -49,6 +63,9 @@ jobs:
             .local/native/component-tests.tap
             .local/native/rust-command-tests.log
             .local/native/license-tests.log
+            .local/native/chromium-payload.json
+            .local/native/windows-service-graph.txt
+            .local/native/electron-isolation/*.json
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 30

@@ -143,7 +143,12 @@ impl Wallet {
     pub fn stage_payment(&self, custody: &mut crate::custody::Custody) {
         custody.set_payment(self.draft.clone());
     }
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    #[cfg(any(
+        test,
+        feature = "windows-service-probe",
+        target_os = "macos",
+        target_os = "windows"
+    ))]
     pub(crate) fn finish_payment(&mut self) {
         self.draft = None;
     }

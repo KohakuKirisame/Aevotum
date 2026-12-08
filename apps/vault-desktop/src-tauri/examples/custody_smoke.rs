@@ -1,5 +1,5 @@
 //! Native WebView test host. Only this separate executable accepts a scripted picker.
-#[cfg(any(target_os = "macos", target_os = "windows"))]
+#[cfg(target_os = "macos")]
 fn main() {
     use aevotum_vault_desktop::native;
     use serde_json::Value;
@@ -99,7 +99,7 @@ fn main() {
     .run(tauri::generate_context!())
     .expect("native custody test host");
 }
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+#[cfg(not(target_os = "macos"))]
 fn main() {
     eprintln!("Requires a supported native WebView");
     std::process::exit(2);

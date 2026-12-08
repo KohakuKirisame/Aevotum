@@ -98,6 +98,7 @@ impl Action {
 pub struct Preview {
     pub ticket: String,
     pub summary: String,
+    pub(crate) lines: crate::review_copy::Lines,
     pub confirmation: &'static str,
 }
 #[derive(Serialize)]
@@ -155,14 +156,24 @@ impl Custody {
         }
         self.n1_payment = draft;
     }
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    #[cfg(any(
+        test,
+        feature = "windows-service-probe",
+        target_os = "macos",
+        target_os = "windows"
+    ))]
     pub(crate) fn n1_review(&self) -> Result<String> {
         self.n1_payment
             .as_ref()
             .map(|p| p.review())
             .ok_or("WALLET_DRAFT_REQUIRED")
     }
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    #[cfg(any(
+        test,
+        feature = "windows-service-probe",
+        target_os = "macos",
+        target_os = "windows"
+    ))]
     pub(crate) fn n1_key_count(&self) -> usize {
         self.n1_keys.len()
     }
@@ -424,6 +435,7 @@ impl Custody {
         });
         Ok(Preview {
             ticket: token,
+            lines: crate::review_copy::lines(&summary),
             summary,
             confirmation: action.verb(),
         })

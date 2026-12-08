@@ -1,4 +1,4 @@
-# Drive the installed WebView2 application and the Win32 Common Item Dialog with UI Automation.
+# Drive the installed Chromium windows and their Rust-owned system dialogs with UI Automation.
 param([int]$TargetPid, [string]$PlanFile)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
@@ -38,6 +38,17 @@ function Wait-For($label, [scriptblock]$read) {
     throw "Did not observe $label"
 }
 $proc = Get-Process -Id $TargetPid
+$serviceName = 'aevotum-vault-windows-service.exe'
+$expectedService = Join-Path (Split-Path -Parent $proc.Path) ('resources\native\' + $serviceName)
+$service = Wait-For 'bundled Rust child process' {
+    foreach ($candidate in (Get-CimInstance Win32_Process -Filter "ParentProcessId = $TargetPid AND Name = '$serviceName'")) {
+        if ([string]::Equals($candidate.ExecutablePath,$expectedService,[StringComparison]::OrdinalIgnoreCase)) {
+            return Get-Process -Id $candidate.ProcessId
+        }
+    }
+}
+$servicePid = $service.Id
+$expectedUnlock = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $main = Wait-For 'Vault launch' { $proc.Refresh(); if ($proc.MainWindowHandle -ne 0) { $ui::FromHandle($proc.MainWindowHandle) } }
 function Vault-Windows {
     $root = $ui::RootElement
@@ -53,12 +64,86 @@ function Find-Element($name, $button, $edit=$false) {
         }
     }
 }
+function Find-AccountSelector($name, $id) {
+    $labels = [System.Windows.Automation.ControlType]
+    foreach ($window in (Vault-Windows)) {
+        foreach ($el in $window.FindAll($scope::Descendants, $any)) {
+            $c = $el.Current
+            if (!$c.IsEnabled -or ($c.Name -cne $name -and $c.AutomationId -cne $id)) {continue}
+            # The visible text label precedes the select and has the same accessible name.
+            if ($c.ControlType -in @($labels::ComboBox, $labels::List) -or
+                $el.GetCurrentPropertyValue($ui::IsExpandCollapsePatternAvailableProperty) -or
+                ($c.AutomationId -ceq $id -and $c.IsKeyboardFocusable)) {return $el}
+        }
+    }
+}
+function Write-SelectorDiagnostic {
+    # Only public field names from this form, known IDs and control types go to CI.
+    $names = @('From account','To account','Select account','Appearance','Language','Prepare a transfer')
+    $ids = @('transfer-subject','transfer-recipient','theme','language')
+    foreach ($window in (Vault-Windows)) {
+        foreach ($el in $window.FindAll($scope::Descendants, $any)) {
+            $c = $el.Current
+            if ($c.Name -notin $names -and $c.AutomationId -notin $ids -and
+                $c.ControlType -notin @([System.Windows.Automation.ControlType]::ComboBox,[System.Windows.Automation.ControlType]::List)) {continue}
+            $label = if ($c.Name -in $names) {$c.Name} else {'<other>'}
+            $id = if ($c.AutomationId -in $ids) {$c.AutomationId} else {'<other>'}
+            Write-Host "Account selector: type=$($c.ControlType.ProgrammaticName) label=$label id=$id enabled=$($c.IsEnabled) focusable=$($c.IsKeyboardFocusable)"
+        }
+    }
+}
+function Select-VaultAccount($name,$option) {
+    $ids = @{'From account'='transfer-subject';'To account'='transfer-recipient'}
+    if (!$ids.ContainsKey($name)) {throw 'Unknown account selector'}
+    $known = @(foreach ($item in $plan) {
+        if ($item[0] -ceq 'expect' -and $item[1] -cmatch '^[0-9a-f]{96}$') {
+            $address = [string]$item[1]
+            if (($address.Substring(0,10) + [char]0x2026 + $address.Substring(88)) -ceq $option) {$address}
+        }
+    })
+    if ($known.Count -ne 1) {throw 'Expected one verified fixture address for this option'}
+    $address = $known[0]
+    try {
+        $box = Wait-For $name { Find-AccountSelector $name $ids[$name] }
+        $expand = $null
+        if ($box.TryGetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern,[ref]$expand)) {
+            try {
+                $expand.Expand()
+                $byName = [System.Windows.Automation.PropertyCondition]::new($ui::NameProperty,$option)
+                $item = $box.FindFirst($scope::Descendants,$byName)
+                $choice = $null
+                if ($item -and $item.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern,[ref]$choice)) {
+                    $choice.Select()
+                    Start-Sleep -Milliseconds 150
+                }
+            } catch [System.InvalidOperationException] { }
+            # Some Chromium versions expose the popup outside the combo's UIA subtree.
+            if ($expand.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Expanded) {$expand.Collapse()}
+        }
+        if (!(Find-Element $address $false)) {
+            $box.SetFocus()
+            $null = Wait-For "focused $name" {
+                $focused = $ui::FocusedElement
+                for ($depth=0; $focused -and $depth -lt 8; $depth++) {
+                    if ([System.Windows.Automation.Automation]::Compare($focused,$box)) {return $true}
+                    $focused = [System.Windows.Automation.TreeWalker]::RawViewWalker.GetParent($focused)
+                }
+            }
+            [System.Windows.Forms.SendKeys]::SendWait('{HOME}' + $address.Substring(0,10))
+        }
+        # The shipped form renders this full address only after React accepts the selection.
+        $null = Wait-For "selected address in $name" { Find-Element $address $false }
+    } catch {
+        Write-SelectorDiagnostic
+        throw
+    }
+}
 function Set-VaultField($name,$text,$password) {
     $null=Wait-For "writable $name" {
         $el=Find-Element $name $false $true
         if (!$el -or !$el.Current.IsEnabled) {return}
         if ($password -and !$el.Current.IsPassword) {throw "Unmasked password field"}
-        # A newly re-enabled WebView2 edit can expose ValuePattern before it accepts focus.
+        # A newly re-enabled Chromium edit can expose ValuePattern before it accepts focus.
         # Route input to the exact edit. Never send a password to an unconfirmed foreground field.
         $set=$false
         try {
@@ -82,11 +167,14 @@ function Set-VaultField($name,$text,$password) {
     }
 }
 function Find-Panel {
-    foreach ($el in $ui::RootElement.FindAll($scope::Children, $any)) {
-        if ($el.Current.ProcessId -eq $TargetPid -and $el.Current.ClassName -eq '#32770') {return $el}
+    if ($service.HasExited) {throw 'The bundled Rust process exited'}
+    $processFilter = [System.Windows.Automation.PropertyCondition]::new($ui::ProcessIdProperty,[int]$servicePid)
+    $dialogFilter = [System.Windows.Automation.PropertyCondition]::new($ui::ClassNameProperty,'#32770')
+    foreach ($window in $ui::RootElement.FindAll($scope::Children,$processFilter)) {
+        if ($window.Current.ClassName -eq '#32770') {return $window}
+        $panel = $window.FindFirst($scope::Descendants,$dialogFilter)
+        if ($panel -and $panel.Current.ProcessId -eq $servicePid) {return $panel}
     }
-    $cond = [System.Windows.Automation.PropertyCondition]::new($ui::ClassNameProperty, '#32770')
-    return $main.FindFirst($scope::Descendants, $cond)
 }
 function Press($el) {
     $pattern=$null
@@ -106,17 +194,13 @@ foreach ($step in $plan) {
         'wrong_secret' { Set-VaultField $value 'wrong-synthetic-password' $true }
         'choose' {
             $name, $option = $value -split '\|', 2
-            $box = Wait-For $name {
-                $el = Find-Element $name $false
-                if ($el -and $el.Current.ControlType -eq [System.Windows.Automation.ControlType]::ComboBox) { return $el }
-            }
-            $box.SetFocus()
-            if (!$box.Current.HasKeyboardFocus) {throw 'Account selector lost focus'}
-            [System.Windows.Forms.SendKeys]::SendWait($option.Substring(0,10))
+            Select-VaultAccount $name $option
         }
         'unlock_n1' {
             $dialog = Wait-For 'Vault N1 system password dialog' {
-                foreach ($p in (Get-CimInstance Win32_Process -Filter "ParentProcessId = $TargetPid AND Name = 'powershell.exe'")) {
+                if ($service.HasExited) {throw 'The bundled Rust process exited'}
+                foreach ($p in (Get-CimInstance Win32_Process -Filter "ParentProcessId = $servicePid AND Name = 'powershell.exe'")) {
+                    if (![string]::Equals($p.ExecutablePath,$expectedUnlock,[StringComparison]::OrdinalIgnoreCase)) {continue}
                     $cond = [System.Windows.Automation.PropertyCondition]::new($ui::ProcessIdProperty,[int]$p.ProcessId)
                     foreach ($window in $ui::RootElement.FindAll($scope::Children,$cond)) {
                         if ($window.Current.Name -ceq ('Aevotum ' + [char]0x00b7 + ' Authorize N1 payment')) {return $window}

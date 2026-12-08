@@ -4,26 +4,26 @@ Vault Desktop 0.5.0 is a personal wallet for the Aevotum N1 development network.
 
 ## Install
 
-Choose the Vault Desktop release for your platform and compare the installer with the SHA-256 digest published alongside it. On macOS use `shasum -a 256 FILE.dmg`, then mount the image, copy **Aevotum Vault.app** to Applications and eject it. On Windows use `Get-FileHash FILE.exe -Algorithm SHA256` in PowerShell, then run the current-user NSIS installer. Install the Microsoft Edge WebView2 runtime before taking the computer offline. [Vault Desktop releases](https://github.com/KohakuKirisame/Aevotum/releases)
+Choose the Vault Desktop release for your platform and compare the installer with the SHA-256 digest published alongside it. On macOS use `shasum -a 256 FILE.dmg`, then mount the image, copy **Aevotum Vault.app** to Applications and eject it. On Windows use `Get-FileHash FILE.exe -Algorithm SHA256` in PowerShell, then run the current-user NSIS installer. The Windows installer includes Chromium 156 via Electron 45.6.1 and runs offline. [Vault Desktop releases](https://github.com/KohakuKirisame/Aevotum/releases)
 
 ## Watch assets and check account authority
 
 1. Obtain a header checkpoint through an independent trusted source. **Wallet → Load checkpoint** reads its network, chain ID, genesis digest, header height and AppHash. In the N1 tools, `n1-comet wallet-checkpoint INDEPENDENT_PIN NEW_MANIFEST` converts an existing authenticated header pin to this JSON format.
 2. Enter the complete 96-character lowercase account address and choose **Verify account proof** to open its `.avproof`. The app checks both the network metadata and that exact account’s state at the block immediately preceding the pinned header. It reports either a proven absence or the account’s native balance, spending policy, authorization epoch and recovery status. A matching policy opening reveals the payment and recovery thresholds. Expand either participant list to inspect its public key fingerprints and required signature algorithms.
-3. Select an entry under **Accounts at this checkpoint** to read its full address, payment policy digest, nonce, recovery commitment and any pending frozen recovery. A proven spending policy describes ledger authority. Identifying the person who holds its keys requires separate evidence. Account observations last for this session and apply to the displayed state height. Replacing the checkpoint clears them.
+3. Select an entry under **Accounts at this checkpoint** to read its full address, payment policy digest, nonce, recovery commitment and any pending frozen recovery. To approve a payment, unlock the encrypted keys listed in the spending policy. Account observations last for this session and apply to the displayed state height. Replacing the checkpoint clears them.
 4. To keep an address for later, open **Address book** below the proof button. Enter an optional alias and choose **Save address**. Each record is stored locally in plain text and contains the public network identifier, chain ID, genesis digest, full subject address and alias. Select the entry on a later launch to fill the address field. It shows **Re-verification required** until a matching independent checkpoint and fresh account proof pass. Select a saved entry to update its alias or remove it.
 
 A network operator can package the account and metadata proof bundles with `n1-comet wallet-proof RUSTBIN GENESIS ANCHOR_OR_genesis STATE_HEIGHT SUBJECT META_BUNDLE ACCOUNT_BUNDLE OUT.avproof [AUTHORITY_INTENT.cbor]`. Supply the canonical account creation or recovery intent to include the policy opening for a sender. Transport the proof and obtain the checkpoint independently. For a self-contained synthetic example, run `python3 scripts/desktop_wallet_fixtures.py .local/wallet-example` from the repository root. The generated `subjects.json` identifies the two demonstration addresses.
+
+## Language and appearance
+
+Vault follows the system language and appearance on first launch. Choose **Language** or **Appearance** in either window to update both immediately. The 17 languages are English, Simplified and Traditional Chinese, French, German, Russian, Japanese, Arabic, Spanish, Korean, Dutch, Danish, Norwegian Bokmål, Swedish, Finnish, Italian and Ukrainian. Arabic uses right-to-left layout. Addresses, digests and confirmation words retain their protocol spelling. Quoted documents and exported reports retain their original content. Native file dialogs use localized captions and the operating system’s standard controls.
 
 ## Prepare and sign an N1 transfer
 
 1. Verify the sender and recipient at the same checkpoint. The sender needs an active account and its spending policy opening. In **Wallet → Transfer**, select both addresses, enter an integer amount in base units of native test asset 0, and choose the last valid block height. The transfer fee is one base unit.
 2. Choose **Prepare transfer** and compare the unsigned intent ID. Open **Signing and recovery → Sign N1 transfer**, add the encrypted spending keys for the required participants, and select **Review operation**. Check the full addresses, amount, fee, epoch, nonce, validity window and intent ID.
 3. Enter the confirmation word, choose a new output file, and unlock each key in the system password dialog. The resulting `.n1tx` contains the signed transaction for a separate network submission. The wallet verifies balances at a supplied historical checkpoint. A later account change can affect whether the network accepts the payment.
-
-## Appearance and language
-
-The workspace follows the system theme and language on first launch. The appearance and language selectors also let you choose light or dark and English, Simplified Chinese or Traditional Chinese. The workspace remembers these display preferences and any public addresses you explicitly save in the address book. You can switch while inspecting a file or reading a result. The checkpoint, report bytes, fixed diagnostic codes and canonical English signing review keep their protocol representation. Native file dialogs use localized prompts and the operating system’s standard controls.
 
 ## Open a file
 
@@ -60,9 +60,9 @@ On Unix, restore encrypted keys with owner-only permissions. On Windows, use an 
 
 ## Build and run
 
-Use Node.js 24.17.0 with npm, Python 3.11+, and the Rust toolchain pinned at the repository root. macOS requires Xcode Command Line Tools. Windows requires the x64 MSVC C++ build tools, Windows SDK, rustup and the Microsoft Edge WebView2 runtime.
+Use Node.js 24.17.0 with npm, Python 3.11+, and the Rust toolchain pinned at the repository root. macOS requires Xcode Command Line Tools. Windows builds use the x64 MSVC toolchain, Windows SDK and NSIS 3. The first build fetches the pinned Electron release. The compiled Rust service runs separately from the sandboxed renderer.
 
-From the repository root, an end-to-end check builds the native application, runs the test suite and opens the bundled React interface in WKWebView or WebView2. It creates a new output directory.
+From the repository root, an end-to-end check builds the native application, runs the test suite and opens the shared React interface in WKWebView on macOS and bundled Chromium on Windows. It creates a new output directory.
 
 ```sh
 python3 scripts/check_desktop.py --output .local/desktop-check

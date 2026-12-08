@@ -3,7 +3,7 @@ async function nativeChecks(context, restricted, matrix, checkViews, capture, re
     let step = "startup";
     let responsiveness;
     const invoke = (name, input = {}) =>
-        window.__TAURI_INTERNALS__.invoke(name, { input });
+        window.vaultDesktop ? window.vaultDesktop.invoke(name, input) : window.__TAURI_INTERNALS__.invoke(name, { input });
     const check = (condition, name) => {
         if (!condition) throw Error(name);
         cases.push(name);
@@ -12,7 +12,10 @@ async function nativeChecks(context, restricted, matrix, checkViews, capture, re
         try {
             await invoke(name, input);
         } catch (error) {
-            if (reason && !String(error).includes(reason))
+            const expected = window.vaultDesktop
+                ? ({"not allowed":"WINDOW_SCOPE", "unknown field":"INVALID_INPUT"}[reason] ?? reason)
+                : reason;
+            if (expected && !String(error).includes(expected))
                 throw Error(name + " unexpected rejection: " + error);
             return;
         }
@@ -107,7 +110,8 @@ async function nativeChecks(context, restricted, matrix, checkViews, capture, re
                 await preference("language", "zh-Hant");
                 await palette("dark");
                 sessionStorage.setItem("test-reloaded", "1");
-                location.reload();
+                if (window.vaultDesktop) document.title = "G14.reload";
+                else location.reload();
                 return;
             }
             check(
@@ -119,9 +123,27 @@ async function nativeChecks(context, restricted, matrix, checkViews, capture, re
                 document.querySelector("h1").textContent === "個人錢包",
                 "traditional Chinese workspace",
             );
+            const languages = [...document.querySelector("#language").options].map(option => option.value);
+            check(languages.length === 18, "17 languages plus system preference");
+            for (const language of languages.filter(code => code !== "system")) {
+                await preference("language", language);
+                if (window.expectNativePreferencePeer) {
+                    const expected=[language,document.documentElement.dir,document.documentElement.dataset.theme].join("|");
+                    try { await until(() => window.nativePeerPrefs === expected); }
+                    catch {throw Error("Custody preferences: expected " + expected + ", observed " + window.nativePeerPrefs);}
+                }
+                check(document.documentElement.dir === (language === "ar" ? "rtl" : "ltr") &&
+                    document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2 &&
+                    document.getElementById("wallet-address").dir === "ltr",
+                    "live language and layout " + language);
+            }
             const light = await palette("light");
             const dark = await palette("dark");
             check(light !== dark, "light and dark palettes");
+            if (window.expectNativePreferencePeer) {
+                await until(() => window.nativePeerPrefs === [document.documentElement.lang,document.documentElement.dir,"dark"].join("|"));
+                cases.push("open custody window follows language, direction and theme");
+            }
             await palette("system");
             cases.push("system color scheme");
             await preference("language", "system");
@@ -147,7 +169,9 @@ async function nativeChecks(context, restricted, matrix, checkViews, capture, re
             }
             async function captureWallet(name) {
                 if (!capture) return;
-                for (const [language, code] of [["en","en"],["zh-Hans","zh"],["zh-Hant","hant"]]) {
+                const locales = [["en","en"],["zh-Hans","zh"],["zh-Hant","hant"],["ar","ar"],["de","de"]];
+                if (window.vaultDesktop) locales.push(["uk","uk"]);
+                for (const [language, code] of locales) {
                     await preference("language", language);
                     for (const theme of ["light", "dark"]) {
                         await palette(theme);

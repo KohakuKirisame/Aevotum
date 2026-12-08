@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./bridge";
 import { Fields } from "./review-fields";
 import type { Language } from "./messages";
 import { walletTranslator, walletErrors } from "./wallet-messages";

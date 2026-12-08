@@ -202,7 +202,7 @@ test("wallet starts empty, preserves verified addresses during navigation, and d
     await choosePin();
     await inspectAddress(sender, () => account(sender));
     assert.match(document.querySelector(".portfolio-amount").textContent, /18,446,744,073,709,551,615/);
-    assert.match(document.querySelector(".account-details").textContent, /separate evidence/);
+    assert.match(document.querySelector(".account-details").textContent, /keys listed in the spending policy/);
     assert.match(document.querySelector(".wallet-members").textContent, /ML-DSA-65/);
     await click("Verification");
     await click("Wallet");
@@ -302,4 +302,24 @@ test("saved labels restore only addresses; a different network cannot verify a r
     enqueue("wallet_book_remove", () => [], {entry: updated});
     await click("Remove saved address");
     assert.equal(document.querySelector(".book-list"), null);
+});
+
+test("all offline catalogs share their keys, resolve system locales and switch without restart", async () => {
+    const {catalogs, languages, resolveLanguage} = await server.ssrLoadModule("/src/locales.ts");
+    assert.equal(languages.length, 17);
+    for (const [preferences, expected] of [
+        [["zh-HK"],"zh-Hant"],[["zh_Hans_HK"],"zh-Hans"],[["zh-SG"],"zh-Hans"],
+        [["no-NO"],"nb"],[["fr-CA"],"fr"],[["xx-ZZ","uk-UA"],"uk"],[["xx-ZZ"],"en"],
+    ]) assert.equal(resolveLanguage(preferences),expected);
+    const keys = catalog => Object.entries(catalog).flatMap(([s,group])=>Object.keys(group).map(k=>s+"."+k)).sort();
+    for(const lang of languages) {
+        assert.deepEqual(keys(catalogs[lang]),keys(catalogs.en));
+        assert.ok(Object.values(catalogs[lang]).every(group=>Object.values(group).every(v=>typeof v==="string" && v.trim())));
+        await setValue(document.getElementById("language"),lang);
+        assert.equal(document.documentElement.lang,lang);
+        assert.equal(document.documentElement.dir,lang==="ar"?"rtl":"ltr");
+        assert.equal(document.querySelector("h1").textContent,catalogs[lang].wallet.title);
+        assert.equal(document.getElementById("wallet-address").dir,"ltr");
+        assert.equal(document.getElementById("nav-custody").textContent,catalogs[lang].custody.heading);
+    }
 });

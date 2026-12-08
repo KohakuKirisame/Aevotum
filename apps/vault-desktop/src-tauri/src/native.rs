@@ -1,6 +1,6 @@
-mod unlock;
 use crate::address_book::{AddressBook, Entry};
 use crate::custody::{Action, Custody, Preview, Saved, Slot};
+use crate::unlock;
 use crate::workspace::{Checkpoint, Kind, Result, Review, Selection, Workspace};
 use serde::Deserialize;
 use std::{
@@ -14,105 +14,7 @@ use tauri::Manager;
 use tauri::{State, WebviewWindowBuilder, Wry, webview::NewWindowResponse};
 use zeroize::Zeroizing;
 
-#[derive(Clone, Copy, Debug)]
-pub enum Dialog {
-    Input(Kind),
-    Checkpoint,
-    WalletPin,
-    WalletProof,
-    Report,
-    CustodyInput(Slot),
-    CustodyOutput(&'static str, &'static str),
-}
-
-#[derive(Clone, Copy, Default, Deserialize)]
-pub enum Language {
-    #[default]
-    #[serde(rename = "en")]
-    English,
-    #[serde(rename = "zh-Hans")]
-    Simplified,
-    #[serde(rename = "zh-Hant")]
-    Traditional,
-}
-
-impl Language {
-    fn text(
-        self,
-        en: &'static str,
-        simplified: &'static str,
-        traditional: &'static str,
-    ) -> &'static str {
-        match self {
-            Self::English => en,
-            Self::Simplified => simplified,
-            Self::Traditional => traditional,
-        }
-    }
-}
-
-// The picker is the only source of paths. Its captions come from a closed locale enum.
-pub fn pick(dialog: Dialog, lang: Language) -> Option<PathBuf> {
-    let chooser = rfd::FileDialog::new();
-    match dialog {
-        Dialog::WalletPin => chooser
-            .set_title(lang.text(
-                "Select an independently authenticated N1 checkpoint",
-                "选择独立认证的 N1 检查点",
-                "選取獨立認證的 N1 檢查點",
-            ))
-            .add_filter("N1 checkpoint", &["json"])
-            .pick_file(),
-        Dialog::WalletProof => chooser
-            .set_title(lang.text("Select the account proof", "选择账户证明", "選取帳戶證明"))
-            .add_filter("N1 account proof", &["avproof"])
-            .pick_file(),
-        Dialog::CustodyInput(slot) => chooser
-            .set_title(lang.text("Select custody input", "选择保管文件", "選取保管檔案"))
-            .add_filter("Aevotum", &[slot.extension()])
-            .pick_file(),
-        Dialog::CustodyOutput(extension, name) => chooser
-            .set_title(lang.text(
-                "Save a new local file",
-                "保存新的本地文件",
-                "儲存新的本機檔案",
-            ))
-            .add_filter("Aevotum", &[extension])
-            .set_file_name(name)
-            .save_file(),
-        Dialog::Input(kind) => chooser
-            .set_title(lang.text(
-                "Select a local input",
-                "选择本地输入文件",
-                "選取本機輸入檔案",
-            ))
-            .add_filter(
-                lang.text("Aevotum file", "Aevotum 文件", "Aevotum 檔案"),
-                &[kind.extension()],
-            )
-            .pick_file(),
-        Dialog::Checkpoint => chooser
-            .set_title(lang.text(
-                "Select an independent checkpoint",
-                "选择独立保存的检查点",
-                "選取獨立保存的檢查點",
-            ))
-            .add_filter(lang.text("Checkpoint", "检查点", "檢查點"), &["json"])
-            .pick_file(),
-        Dialog::Report => chooser
-            .set_title(lang.text(
-                "Export VerificationReport v1",
-                "导出核验报告 v1",
-                "匯出核驗報告 v1",
-            ))
-            .add_filter(
-                lang.text("JSON report", "JSON 报告", "JSON 報告"),
-                &["json"],
-            )
-            .set_file_name("verification-report.json")
-            .save_file(),
-    }
-}
+pub use crate::dialogs::{Dialog, Language, pick};
 
 struct Host {
     address_directory: Option<PathBuf>,

@@ -128,33 +128,63 @@ function run(argv) {
             delay(.2);
             enter();
         } else if (action === "unlock_n1") {
-            const prompt = waitFor("Vault N1 system password dialog", () => {
-                const task = $.NSTask.alloc.init;
-                task.launchPath = "/usr/bin/pgrep";
-                task.arguments = ["-P", argv[0], "-x", "osascript"];
-                const pipe = $.NSPipe.pipe;
-                task.standardOutput = pipe;
-                task.launch; task.waitUntilExit;
-                const text = ObjC.unwrap($.NSString.alloc.initWithDataEncoding(
-                    pipe.fileHandleForReading.readDataToEndOfFile, $.NSUTF8StringEncoding));
-                for (const id of text.trim().split(/\s+/).filter(Boolean)) {
-                    const process = se.processes.whose({unixId: Number(id)})[0];
-                    if (!process.exists()) continue;
-                    for (const w of process.windows()) {
-                        if (w.name() !== "Aevotum · Authorize N1 payment") continue;
-                        const elements = w.entireContents();
-                        const secret = elements.find(e => e.role() === "AXSecureTextField" ||
-                            (e.role() === "AXTextField" && String(e.subrole()).includes("Secure")));
-                        const ok = elements.find(e => e.role() === "AXButton" && e.name() === "OK");
-                        if (secret && ok) return {process, secret, ok};
+            const title = "Aevotum · Authorize N1 payment";
+            let diagnostic = "windows=0";
+            function attribute(node, key) {
+                try { return String(node.attributes.byName(key).value() || ""); }
+                catch { return ""; }
+            }
+            function isSecure(node) {
+                const role = node.role();
+                return role === "AXSecureTextField" ||
+                    (role === "AXTextField" && String(node.subrole()) === "AXSecureTextField");
+            }
+            function locate() {
+                const all = app.windows();
+                const candidates = all.slice();
+                for (const w of all) candidates.push(...w.uiElements().filter(e => e.role() === "AXSheet"));
+                let matched = 0, secureCount = 0, confirmCount = 0;
+                const modalRoles = new Set();
+                for (const w of candidates) {
+                    const role = String(w.role()), subrole = String(w.subrole());
+                    modalRoles.add(role + "/" + subrole);
+                    if (role !== "AXSheet" && subrole !== "AXDialog" && subrole !== "AXSystemDialog") continue;
+                    if (attribute(w, "AXIdentifier") !== "aevotum-n1-unlock" &&
+                        attribute(w, "AXTitle") !== title && String(w.name()) !== title) continue;
+                    matched++;
+                    // AppKit can expose the AX cells of the secure field and
+                    // button instead of their views. Cells retain the native
+                    // roles and button title but may omit the view identifiers.
+                    const fields = [], buttons = [];
+                    const queue = [w];
+                    for (let i = 0; i < queue.length && i < 160; i++) {
+                        const node = queue[i], childRole = String(node.role());
+                        if (childRole === "AXWebArea") continue;
+                        if (isSecure(node)) fields.push(node);
+                        if (childRole === "AXButton" && (String(node.name()) === "OK" ||
+                                attribute(node, "AXIdentifier") === "aevotum-n1-unlock-confirm")) {
+                            buttons.push(node);
+                        }
+                        queue.push(...node.uiElements());
                     }
+                    secureCount += fields.length; confirmCount += buttons.length;
+                    if (fields.length === 1 && buttons.length === 1) return {field: fields[0], confirm: buttons[0]};
                 }
-            });
-            prompt.process.frontmost = true;
-            prompt.secret.focused = true;
-            if (!prompt.process.frontmost() || !prompt.secret.focused()) throw Error("Password field lost focus");
+                diagnostic = "windows=" + all.length + ", matching native dialogs=" + matched +
+                    ", secure fields=" + secureCount + ", confirm buttons=" + confirmCount +
+                    ", window roles=" + Array.from(modalRoles).sort().join(",");
+                return null;
+            }
+            let prompt;
+            try { prompt = waitFor("Vault N1 system password dialog", locate); }
+            catch (e) { throw Error(String(e) + " (Vault pid=" + argv[0] + ", " + diagnostic + ")"); }
+            app.frontmost = true;
+            if (!prompt.field.focused()) prompt.field.focused = true;
+            waitFor("focused native Vault secure input", () =>
+                app.frontmost() && prompt.field.focused() && isSecure(prompt.field));
             se.keystroke("public-synthetic-demo-passphrase");
-            prompt.ok.actions.byName("AXPress").perform();
+            if (!app.frontmost() || !prompt.field.focused()) throw Error("Vault secure input lost focus");
+            prompt.confirm.actions.byName("AXPress").perform();
         } else if (action === "click") {
             const b = waitFor(value, () => {
                 const e = find(value, true);

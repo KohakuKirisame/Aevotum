@@ -56,13 +56,9 @@
       "../src/dm-sans-OFL.txt": "licenses/apps/vault-desktop/src/dm-sans-OFL.txt",
       "../dist/frontend-licenses.txt": "licenses/frontend-licenses.txt"
     },
-    "windows": {
-      "nsis": {
-        "installMode": "currentUser"
-      },
-      "webviewInstallMode": {
-        "type": "skip"
-      }
-    }
+    "targets": [
+      "app",
+      "dmg"
+    ]
   }
 }

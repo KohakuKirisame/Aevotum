@@ -41,8 +41,11 @@ async function exercise(steps, capture) {
             await delay(30);
         }
         let denied=false;
-        try { await window.__TAURI_INTERNALS__.invoke("review_input",{input:{id:"0",checkpoint:{trusted_genesis:"",expected_endpoint:""}}}); }
-        catch(e){denied=/not allowed|denied/i.test(String(e));}
+        try {
+            const input={id:"0",checkpoint:{trusted_genesis:"",expected_endpoint:""}};
+            if(window.vaultDesktop) await window.vaultDesktop.invoke("review_input",input);
+            else await window.__TAURI_INTERNALS__.invoke("review_input",{input});
+        } catch(e){denied=window.vaultDesktop ? String(e)==="WINDOW_SCOPE" : /not allowed|denied/i.test(String(e));}
         if(!denied)throw Error("Read-only command accessible in custody window");
         window.custodyResult={passed:true,steps:steps.length,maskedInputs:masked,readonlyCommandDenied:denied};
     } catch(e) {window.custodyResult={passed:false,step,error:String(e)};}

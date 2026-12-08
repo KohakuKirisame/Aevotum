@@ -2,11 +2,9 @@
 
 from contextlib import contextmanager
 import hashlib
-import json
 import os
 from pathlib import Path
 import plistlib
-import shutil
 import subprocess
 import tempfile
 import uuid
@@ -74,59 +72,31 @@ def outbound_block(executable):
         powershell("Remove-NetFirewallRule -Name $env:AEVOTUM_RULE_NAME")
 
 
-def create_installer(out, application, rust_notice, run, npm, release):
-    if os.name == "nt":
-        config = json.loads((APP / "src-tauri/tauri.conf.json").read_bytes())
-        resources = dict(config["bundle"]["resources"])
-        resources[rust_notice.as_posix()] = "licenses/THIRD-PARTY-RUST.txt"
-        override = {"bundle": {"resources": resources}}
+def create_macos_installer(out, application, run):
+    installer = out / "Vault-Desktop-macOS-arm64.dmg"
+    with tempfile.TemporaryDirectory(dir=out) as folder:
+        staging = Path(folder)
+        run(["ditto", application, staging / application.name])
+        (staging / "Applications").symlink_to(
+            "/Applications", target_is_directory=True
+        )
         run(
             [
-                npm,
-                "run",
-                "tauri",
-                "--",
-                "bundle",
-                "--bundles",
-                "nsis",
-                "--no-binary-patching",
-                "--config",
-                json.dumps(override),
-            ],
-            cwd=APP,
+                "hdiutil",
+                "create",
+                "-quiet",
+                "-volname",
+                "Aevotum Vault",
+                "-fs",
+                "HFS+",
+                "-format",
+                "UDZO",
+                "-srcfolder",
+                staging,
+                installer,
+            ]
         )
-        installers = list(
-            (release / "bundle/nsis").glob("*_" + config["version"] + "_x64-setup.exe")
-        )
-        if len(installers) != 1:
-            raise ValueError("Expected one native x64 NSIS installer for this version")
-        installer = out / "Vault-Desktop-Windows-x86_64-setup.exe"
-        shutil.copyfile(installers[0], installer)
-    else:
-        installer = out / "Vault-Desktop-macOS-arm64.dmg"
-        with tempfile.TemporaryDirectory(dir=out) as folder:
-            staging = Path(folder)
-            run(["ditto", application, staging / application.name])
-            (staging / "Applications").symlink_to(
-                "/Applications", target_is_directory=True
-            )
-            run(
-                [
-                    "hdiutil",
-                    "create",
-                    "-quiet",
-                    "-volname",
-                    "Aevotum Vault",
-                    "-fs",
-                    "HFS+",
-                    "-format",
-                    "UDZO",
-                    "-srcfolder",
-                    staging,
-                    installer,
-                ]
-            )
-        run(["hdiutil", "verify", "-quiet", installer])
+    run(["hdiutil", "verify", "-quiet", installer])
     return installer
 
 
