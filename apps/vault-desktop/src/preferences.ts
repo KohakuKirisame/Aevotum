@@ -21,11 +21,12 @@ function read<T extends string>(
     }
     return fallback;
 }
-function store(key: string, value: string) {
+function store(key: string, value: string): boolean {
     try {
         localStorage.setItem("vault." + key, value);
+        return true;
     } catch {
-        /* Private sessions still work. */
+        return false;
     }
 }
 function systemLanguage(): Language {
@@ -45,28 +46,46 @@ export function usePreferences() {
         window.addEventListener("languagechange", update);
         return () => window.removeEventListener("languagechange", update);
     }, []);
-    useEffect(() => {
-        const sync = (event: StorageEvent) => {
-            if (event.key === "vault.theme" || event.key === null) setTheme(read("theme", themes, "system"));
-            if (event.key === "vault.language" || event.key === null) setChoice(read("language", choices, "system"));
-        };
-        window.addEventListener("storage", sync);
-        return () => window.removeEventListener("storage", sync);
-    }, []);
     const channel = useRef<BroadcastChannel | null>(null);
     useEffect(() => {
-        if (typeof window.BroadcastChannel !== "function") return;
-        const bus = new window.BroadcastChannel("aevotum-vault-display-v1");
+        function refresh(key: string | null, resetMissing: boolean) {
+            if (key === null || key === "vault.theme") {
+                setTheme(current => read("theme", themes, resetMissing ? "system" : current));
+            }
+            if (key === null || key === "vault.language") {
+                setChoice(current => read("language", choices, resetMissing ? "system" : current));
+            }
+        }
+        const storageChanged = (event: StorageEvent) => refresh(event.key, true);
+        const resumed = () => refresh(null, false);
+        const visible = () => { if (!document.hidden) resumed(); };
+        window.addEventListener("storage", storageChanged);
+        window.addEventListener("focus", resumed);
+        window.addEventListener("pageshow", resumed);
+        document.addEventListener("visibilitychange", visible);
+        const bus = typeof window.BroadcastChannel === "function"
+            ? new window.BroadcastChannel("aevotum-vault-display-v1") : null;
         channel.current = bus;
-        bus.onmessage = ({data}) => {
+        // The channel is a wake-up signal for durable preferences. A delayed
+        // signal must never write an older value over the latest user choice.
+        if (bus) bus.onmessage = ({data}) => {
             if (data?.key === "language" && choices.includes(data.value)) {
-                store("language",data.value); setChoice(data.value);
+                setChoice(data.persisted ? read("language", choices, data.value) : data.value);
             }
             if (data?.key === "theme" && themes.includes(data.value)) {
-                store("theme",data.value); setTheme(data.value);
+                setTheme(data.persisted ? read("theme", themes, data.value) : data.value);
             }
         };
-        return () => {channel.current=null;bus.close();};
+        // A preference can change between the initial render and subscription.
+        resumed();
+        return () => {
+            window.removeEventListener("storage", storageChanged);
+            window.removeEventListener("focus", resumed);
+            window.removeEventListener("pageshow", resumed);
+            document.removeEventListener("visibilitychange", visible);
+            channel.current = null;
+            bus?.close();
+        };
     }, []);
     useLayoutEffect(() => {
         document.documentElement.lang = lang;
@@ -80,13 +99,13 @@ export function usePreferences() {
             });
     }, [theme]);
     function changeTheme(value: Theme) {
-        store("theme", value);
-        channel.current?.postMessage({key:"theme",value});
+        const persisted = store("theme", value);
+        channel.current?.postMessage({key:"theme",value,persisted});
         setTheme(value);
     }
     function changeLanguage(value: LanguageChoice) {
-        store("language", value);
-        channel.current?.postMessage({key:"language",value});
+        const persisted = store("language", value);
+        channel.current?.postMessage({key:"language",value,persisted});
         setChoice(value);
     }
     return {

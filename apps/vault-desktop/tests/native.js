@@ -49,6 +49,29 @@ async function nativeChecks(context, restricted, matrix, checkViews, capture, re
                 : value === "system" || document.documentElement.lang === value,
         );
     }
+    let peerSequence = 0;
+    async function checkNativePeer() {
+        if (!window.expectNativePreferencePeer) return;
+        const html = document.documentElement;
+        const choice = document.getElementById("language").value;
+        const expected = {
+            lang: html.lang, dir: html.dir, theme: html.dataset.theme, choice,
+            heading: document.getElementById("nav-custody").textContent.trim(),
+            stored: choice, storedTheme: html.dataset.theme,
+        };
+        const deadline = Date.now() + 15000;
+        while (Date.now() < deadline) {
+            const id = ++peerSequence;
+            document.title = "G14.read-peer." + id;
+            while (window.nativePeerReading?.id !== id && Date.now() < deadline) {
+                await new Promise(resolve => setTimeout(resolve,25));
+            }
+            const actual = window.nativePeerReading?.state;
+            if (window.nativePeerReading?.id === id && actual?.heading &&
+                Object.keys(expected).every(key => expected[key] === actual[key])) return;
+        }
+        throw Error("Custody preference readback: " + JSON.stringify({expected,observed:window.nativePeerReading}));
+    }
     async function palette(choice) {
         await preference("theme", choice);
         await invoke("set_appearance", { theme: choice });
@@ -127,21 +150,34 @@ async function nativeChecks(context, restricted, matrix, checkViews, capture, re
             check(languages.length === 18, "17 languages plus system preference");
             for (const language of languages.filter(code => code !== "system")) {
                 await preference("language", language);
-                if (window.expectNativePreferencePeer) {
-                    const expected=[language,document.documentElement.dir,document.documentElement.dataset.theme].join("|");
-                    try { await until(() => window.nativePeerPrefs === expected); }
-                    catch {throw Error("Custody preferences: expected " + expected + ", observed " + window.nativePeerPrefs);}
-                }
+                await checkNativePeer();
                 check(document.documentElement.dir === (language === "ar" ? "rtl" : "ltr") &&
                     document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2 &&
                     document.getElementById("wallet-address").dir === "ltr",
                     "live language and layout " + language);
             }
+            if (window.expectNativePreferencePeer) {
+                await preference("language","en");
+                await checkNativePeer();
+                const selector=document.getElementById("language");
+                for (const language of ["de","ar","ru","es","fi","uk"]) {
+                    selector.value=language;
+                    selector.dispatchEvent(new Event("change",{bubbles:true}));
+                }
+                const theme=document.getElementById("theme");
+                for (const value of ["light","system","dark","light"]) {
+                    theme.value=value;
+                    theme.dispatchEvent(new Event("change",{bubbles:true}));
+                }
+                await until(()=>document.documentElement.lang==="uk" && document.documentElement.dataset.theme==="light");
+                await checkNativePeer();
+                cases.push("rapid locale changes converge on the final user choice");
+            }
             const light = await palette("light");
             const dark = await palette("dark");
             check(light !== dark, "light and dark palettes");
             if (window.expectNativePreferencePeer) {
-                await until(() => window.nativePeerPrefs === [document.documentElement.lang,document.documentElement.dir,"dark"].join("|"));
+                await checkNativePeer();
                 cases.push("open custody window follows language, direction and theme");
             }
             await palette("system");

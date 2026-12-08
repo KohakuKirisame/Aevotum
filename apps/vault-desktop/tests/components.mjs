@@ -323,3 +323,29 @@ test("all offline catalogs share their keys, resolve system locales and switch w
         assert.equal(document.getElementById("nav-custody").textContent,catalogs[lang].custody.heading);
     }
 });
+
+test("a delayed cross-window message rereads the latest stored choice without writing it back", async () => {
+    let receiver;
+    class TestChannel {
+        constructor() {receiver=this;}
+        postMessage() {}
+        close() {}
+    }
+    const before = window.BroadcastChannel;
+    window.BroadcastChannel = TestChannel;
+    try {
+        await act(() => root.unmount());
+        const {createRoot} = await import("react-dom/client");
+        root=createRoot(document.querySelector("#root"));
+        await act(() => root.render(createElement(Vault)));
+        await setValue(document.getElementById("language"),"es");
+        await act(() => receiver.onmessage({data:{key:"language", value:"ar", persisted:true}}));
+        assert.equal(document.documentElement.lang,"es");
+        assert.equal(document.getElementById("language").value,"es");
+        assert.equal(localStorage.getItem("vault.language"),"es");
+        await setValue(document.getElementById("theme"),"dark");
+        await act(() => receiver.onmessage({data:{key:"theme",value:"light",persisted:true}}));
+        assert.equal(document.documentElement.dataset.theme,"dark");
+        assert.equal(localStorage.getItem("vault.theme"),"dark");
+    } finally {window.BroadcastChannel=before;}
+});

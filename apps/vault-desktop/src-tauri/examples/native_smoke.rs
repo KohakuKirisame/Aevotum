@@ -60,28 +60,25 @@ fn main() {
     );
     builder
         .setup(move |app| {
-            // Both real roles share this run's own WKWebsiteDataStore. The extra
-            // observer reports only the public locale, layout and theme.
-            let store_id = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_nanos().to_be_bytes();
+            // Isolate this pair of real windows in a shared test data store.
+            let store_id = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_nanos()
+                .to_be_bytes();
             if !restart {
-                let mut peer=app.config().app.windows.iter().find(|w|w.label=="custody").unwrap().clone();
-                peer.profile_identifier=Some(store_id);peer.focus=false;peer.width=380.;peer.height=280.;
-                native::window(app,&peer)?
-                    .on_page_load(|w,event| {
-                        if event.event()==PageLoadEvent::Finished {
-                            w.eval(r#"(() => {
-                                const publish=()=>{document.title='G14.pref|'+[document.documentElement.lang,document.documentElement.dir,document.documentElement.dataset.theme].join('|');};
-                                new MutationObserver(publish).observe(document.documentElement,{attributes:true,attributeFilter:['lang','dir','data-theme']});
-                                publish();
-                            })()"#).unwrap();
-                        }
-                    })
-                    .on_document_title_changed(|w,title|{
-                        if let Some(value)=title.strip_prefix("G14.pref|")
-                            && let Some(main)=w.get_webview_window("main") {
-                            main.eval(format!("window.nativePeerPrefs={}",serde_json::to_string(value).unwrap())).unwrap();
-                        }
-                    }).build()?;
+                let mut peer = app
+                    .config()
+                    .app
+                    .windows
+                    .iter()
+                    .find(|window| window.label == "custody")
+                    .unwrap()
+                    .clone();
+                peer.profile_identifier = Some(store_id);
+                peer.focus = false;
+                peer.width = 380.0;
+                peer.height = 280.0;
+                native::window(app, &peer)?.build()?;
             }
             let passed = Arc::new(Mutex::new(Vec::new()));
             for (label, script) in [("main", script), ("unprivileged", restricted)] {
@@ -90,7 +87,11 @@ fn main() {
                 }
                 let mut config = app.config().app.windows[0].clone();
                 config.label = label.into();
-                if label=="main" {config.profile_identifier=Some(store_id);} else {config.incognito=true;}
+                if label == "main" {
+                    config.profile_identifier = Some(store_id);
+                } else {
+                    config.incognito = true;
+                }
                 // Hidden WKWebViews throttle timers. Keep the main UI and the small ACL probe visible.
                 if label != "main" {
                     config.width = 220.0;
@@ -102,11 +103,44 @@ fn main() {
                 native::window(app, &config)?
                     .on_page_load(move |window, event| {
                         if event.event() == PageLoadEvent::Finished {
-                            if window.label()=="main" && !restart {window.eval("window.expectNativePreferencePeer=true").unwrap();}
+                            if window.label() == "main" && !restart {
+                                window
+                                    .eval("window.expectNativePreferencePeer=true")
+                                    .unwrap();
+                            }
                             window.eval(&script).expect("run WebView probe");
                         }
                     })
                     .on_document_title_changed(move |window, title| {
+                        if label == "main"
+                            && !restart
+                            && let Some(number) = title.strip_prefix("G14.read-peer.")
+                            && let Ok(number) = number.parse::<u32>()
+                            && let Some(peer) = window.get_webview_window("custody")
+                        {
+                            let main = window.clone();
+                            // Sample the real peer after each request. Reading does not apply
+                            // the expected preferences or depend on an accessibility/title event.
+                            peer.eval_with_callback(
+                                r#"({
+                                lang:document.documentElement.lang,dir:document.documentElement.dir,
+                                theme:document.documentElement.dataset.theme,
+                                choice:document.getElementById('language')?.value,
+                                heading:document.querySelector('h1')?.textContent,
+                                stored:localStorage.getItem('vault.language'),
+                                storedTheme:localStorage.getItem('vault.theme')
+                            })"#,
+                                move |json| {
+                                    let state: Value =
+                                        serde_json::from_str(&json).unwrap_or(Value::Null);
+                                    let response =
+                                        serde_json::json!({"id": number, "state": state});
+                                    let _ =
+                                        main.eval(format!("window.nativePeerReading={response}"));
+                                },
+                            )
+                            .expect("read native peer display");
+                        }
                         if capture
                             && label == "main"
                             && let Some(name) = title.strip_prefix("capture:")

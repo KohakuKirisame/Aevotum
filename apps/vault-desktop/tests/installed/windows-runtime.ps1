@@ -52,5 +52,9 @@ $browser=Get-Process -Id $TargetPid
 if(![string]::Equals($browser.MainModule.FileName,$exe,[StringComparison]::OrdinalIgnoreCase)){throw 'Installed Chromium image path mismatch'}
 $modules=@($browser.Modules | ForEach-Object {$_.ModuleName})
 if(($modules|Where-Object {$_ -match '(?i)msedge|webview2'})){throw 'Unexpected Edge browser module'}
+$stream=[System.IO.File]::OpenRead($exe)
+$algorithm=[System.Security.Cryptography.SHA256]::Create()
+try { $imageHash=([System.BitConverter]::ToString($algorithm.ComputeHash($stream))).Replace('-','').ToLowerInvariant() }
+finally { $algorithm.Dispose(); $stream.Dispose() }
 @{engine='Chromium';renderers=$render.Count;renderer_integrity=$levels;processes=@($own.Name|Sort-Object -Unique);
-  runtime_module=$browser.MainModule.ModuleName;browser_sha256=(Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant();edge_processes=0;edge_modules=0;service_in_installed_payload=$true}|ConvertTo-Json -Compress
+  runtime_module=$browser.MainModule.ModuleName;browser_sha256=$imageHash;edge_processes=0;edge_modules=0;service_in_installed_payload=$true}|ConvertTo-Json -Compress
